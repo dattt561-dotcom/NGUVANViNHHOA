@@ -18,11 +18,6 @@
     .hv-hero::before,.cm-hero::before{content:'';position:absolute;inset:0;background-image:paint(hvDots);--hv-dot-color:rgba(255,255,255,.55);--hv-dot-gap:22;opacity:.4;pointer-events:none;}
   }
 }
-@property --hv-a{syntax:'<angle>';inherits:false;initial-value:0deg;}
-@supports (translate:calc(sin(1rad)*1px)){
-  .cm-float{animation:cmFloatTrig 7s linear infinite;translate:calc(sin(var(--hv-a))*10px) calc(cos(var(--hv-a))*14px);}
-  @keyframes cmFloatTrig{to{--hv-a:360deg;}}
-}
 @supports (transition-behavior:allow-discrete){
   .mat-modal{transition:opacity .22s ease,display .22s allow-discrete;}
   .mat-modal[style*="none"]{opacity:0;}

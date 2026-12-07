@@ -15,3 +15,14 @@ a,button,input,select,textarea,label,summary,[onclick],[role="button"],.hv-tile,
 .confirm-modal.show{-webkit-backdrop-filter:blur(10px);backdrop-filter:blur(10px);visibility:visible;transition:opacity .3s ease,visibility 0s;}
 /* Quầng sáng hero: gradient tròn đã tự mềm, bỏ blur(60px) 800x800 đang chạy liên tục */
 .landing-hero-glow{filter:none;will-change:transform,opacity;}
+
+/* ===== v5.0 · Nền chạy trên GPU + mọi hoạt ảnh lặp chỉ dùng transform/opacity (chạy trên compositor, đủ 60/120Hz) ===== */
+html.hv-gpu-bg .ultra-bg .aurora{display:none;}
+html.hv-gpu-bg #bgCanvasLines{display:none;}
+#bgCanvas{transform:translateZ(0);}
+.chat-widget-btn{animation:none;position:relative;}
+.chat-widget-btn::after{content:'';position:absolute;inset:0;border-radius:50%;border:2px solid rgba(220,38,38,.55);animation:hvRing 2.4s ease-out infinite;pointer-events:none;will-change:transform,opacity;}
+.realtime-dot,.online-dot{animation:none;box-shadow:none;position:relative;}
+.realtime-dot::after,.online-dot::after{content:'';position:absolute;inset:0;border-radius:50%;background:rgba(16,185,129,.55);animation:hvDotRing 1.5s ease-out infinite;pointer-events:none;will-change:transform,opacity;}
+@keyframes hvRing{0%{opacity:.8;transform:scale(1);}100%{opacity:0;transform:scale(1.55);}}
+@keyframes hvDotRing{0%{opacity:.7;transform:scale(1);}100%{opacity:0;transform:scale(2.6);}}
