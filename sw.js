@@ -1,5 +1,5 @@
 /* HỌC VĂN – Service Worker v4.9 (giới hạn cache, hạn dùng TTL, Navigation Preload, Background Sync) */
-const VERSION = 'hv-4.9.9';
+const VERSION = 'hv-5.0.0';
 const SHELL_CACHE = 'hv-shell-' + VERSION;
 const ASSET_CACHE = 'hv-assets-' + VERSION;
 const SHELL = [
@@ -14,8 +14,8 @@ const SHELL = [
   './css/08-workspace.css?v=bc44ace8',
   './css/09-intro.css?v=bba81c0a',
   './css/10-focus-login.css?v=4a0e0189',
-  './css/11-perf-modern.css?v=8ab91aa2',
-  './css/12-smooth.css?v=164a7878',
+  './css/11-perf-modern.css?v=89ec47fc',
+  './css/12-smooth.css?v=58c9b225',
   './js/core/01-boot.js?v=08b0ddba',
   './js/core/02-storage-sound-theme.js?v=277a3313',
   './js/core/03-supabase.js?v=48c76c15',
@@ -34,7 +34,7 @@ const SHELL = [
   './js/pages/20-social.js?v=199fbaf2',
   './js/pages/21-analytics.js?v=1bb980bd',
   './js/pages/22-landing-init.js?v=37bc868a',
-  './js/features/30-community.js?v=8d022e09',
+  './js/features/30-community.js?v=7492d4d2',
   './js/features/31-feedback-pwa.js?v=28d6709a',
   './js/features/32-effects-landing.js?v=bd1633a0',
   './js/features/33-accounts-session.js?v=f8348b2f',
@@ -46,7 +46,8 @@ const SHELL = [
   './js/features/39-perf-extras.js?v=d814ede4',
   './js/features/40-modern-apis.js?v=495df959',
   './js/features/41-login-sync-password.js?v=e3c82561',
-  './js/core/99-sw-register.js?v=789ca898'
+  './js/features/42-gpu-bg.js?v=7bfd04f9',
+  './js/core/99-sw-register.js?v=e32160b5'
 ];
 const MAX_ASSETS = 80;                    // số tệp tối đa trong cache tài nguyên
 const TTL = 7 * 24 * 3600 * 1000;         // hạn dùng cache tài nguyên: 7 ngày
