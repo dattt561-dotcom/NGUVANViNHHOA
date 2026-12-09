@@ -16,7 +16,7 @@
 <meta property="og:type" content="website">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="mobile-web-app-capable" content="yes">
-<title>KHTN HUB 5.4.0 — THCS & THPT Vĩnh Hòa</title>
+<title>KHTN HUB 5.5.0 — THCS & THPT Vĩnh Hòa</title>
 <link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'><text y='.9em' font-size='90'>🔬</text></svg>">
 <script src="https://cdn.tailwindcss.com"></script>
 <script src="https://cdnjs.cloudflare.com/ajax/libs/gsap/3.12.5/gsap.min.js"></script>
@@ -57,22 +57,22 @@ tailwind.config = {
 <link rel="stylesheet" href="css/06-materials.css?v=ec65457f">
 <link rel="stylesheet" href="css/07-hubs.css?v=39adb494">
 <link rel="stylesheet" href="css/08-workspace.css?v=bf0144fc">
-<link rel="stylesheet" href="css/09-intro.css?v=193b5b1b">
+<link rel="stylesheet" href="css/09-intro.css?v=91aab36a">
 <link rel="stylesheet" href="css/10-focus-login.css?v=c667d3f4">
 <link rel="stylesheet" href="css/11-perf-modern.css?v=bddbb8d0">
 <link rel="stylesheet" href="css/12-smooth.css?v=c3918398">
-<link rel="stylesheet" href="css/13-device-adaptive.css?v=0227b507">
-<meta name="hv-version" content="5.4.0">
-<!-- hv-compat: const HV_VERSION='5.4.0'; (giữ dòng này để các tab đang mở bản cũ nhận ra có bản mới) -->
+<link rel="stylesheet" href="css/13-device-adaptive.css?v=4bc6c13e">
+<meta name="hv-version" content="5.5.0">
+<!-- hv-compat: const HV_VERSION='5.5.0'; (giữ dòng này để các tab đang mở bản cũ nhận ra có bản mới) -->
 
 <script type="speculationrules">{"prefetch":[{"source":"document","where":{"href_matches":"/*"},"eagerness":"moderate"}]}</script>
 <!-- JS (defer: chạy đúng thứ tự như bản 1 tệp) -->
-<script defer src="js/core/01-boot.js?v=a056a6ca"></script>
+<script defer src="js/core/01-boot.js?v=fdfba28b"></script>
 <script defer src="js/core/02-storage-sound-theme.js?v=e0e4c592"></script>
 <script defer src="js/core/03-supabase.js?v=ebe16bc1"></script>
-<script defer src="js/core/04-ai-auth.js?v=27e129d6"></script>
+<script defer src="js/core/04-ai-auth.js?v=02e308de"></script>
 <script defer src="js/core/05-ui-realtime-intro.js?v=a208dc14"></script>
-<script defer src="js/pages/10-nav-tabs.js?v=21043636"></script>
+<script defer src="js/pages/10-nav-tabs.js?v=db390e55"></script>
 <script defer src="js/pages/11-student-submit.js?v=14b779c9"></script>
 <script defer src="js/pages/12-teacher-assignments.js?v=26961e47"></script>
 <script defer src="js/pages/13-classes-accounts.js?v=1ae507f4"></script>
@@ -84,15 +84,15 @@ tailwind.config = {
 <script defer src="js/pages/19-games-voice.js?v=45a5c2f2"></script>
 <script defer src="js/pages/20-social.js?v=1437c2b3"></script>
 <script defer src="js/pages/21-analytics.js?v=b00f25f2"></script>
-<script defer src="js/pages/22-landing-init.js?v=cf78da9c"></script>
-<script defer src="js/features/30-community.js?v=feb0836a"></script>
+<script defer src="js/pages/22-landing-init.js?v=8f476ca9"></script>
+<script defer src="js/features/30-community.js?v=89e74a38"></script>
 <script defer src="js/features/31-feedback-pwa.js?v=9ab7693d"></script>
 <script defer src="js/features/32-effects-landing.js?v=18a0b142"></script>
 <script defer src="js/features/33-accounts-session.js?v=8ef5f410"></script>
 <script defer src="js/features/34-materials.js?v=d4492f32"></script>
 <script defer src="js/features/35-hubs.js?v=8a47b8de"></script>
 <script defer src="js/features/36-realtime-assignments.js?v=9ac0ba45"></script>
-<script defer src="js/features/37-workspace-worklog.js?v=c77772cd"></script>
+<script defer src="js/features/37-workspace-worklog.js?v=5ce48ace"></script>
 <script defer src="js/features/38-focus-timer.js?v=845786e4"></script>
 <script defer src="js/features/39-perf-extras.js?v=d814ede4"></script>
 <script defer src="js/features/40-modern-apis.js?v=c1c93a74"></script>
@@ -109,10 +109,12 @@ tailwind.config = {
     <div class="intro-layout">
         <div class="intro-visual" aria-hidden="true">
             <div class="intro-aura intro-aura-one"></div><div class="intro-aura intro-aura-two"></div>
-            <div class="science-orbit orbit-one"><span class="orbit-node node-physics"><i class="fa-solid fa-atom"></i></span></div>
-            <div class="science-orbit orbit-two"><span class="orbit-node node-chemistry"><i class="fa-solid fa-flask"></i></span></div>
-            <div class="science-orbit orbit-three"><span class="orbit-node node-biology"><i class="fa-solid fa-dna"></i></span></div>
-            <div class="intro-core"><div class="core-glass"><div class="core-cross"></div><div class="core-symbol"><i class="fa-solid fa-microscope"></i></div><span class="core-label">KHTN</span></div></div>
+            <div class="solar-system" aria-label="Ba hành tinh đại diện cho ba phân môn KHTN quay quanh Mặt Trời trung tâm">
+                <div class="science-orbit orbit-biology"><span class="orbit-node node-biology" title="Sinh học"><i class="fa-solid fa-dna"></i></span></div>
+                <div class="science-orbit orbit-chemistry"><span class="orbit-node node-chemistry" title="Hóa học"><i class="fa-solid fa-flask"></i></span></div>
+                <div class="science-orbit orbit-physics"><span class="orbit-node node-physics" title="Vật lí"><i class="fa-solid fa-atom"></i></span></div>
+                <div class="intro-core" aria-label="Mặt Trời KHTN"><div class="core-glass"><div class="core-cross"></div><div class="core-symbol"><i class="fa-solid fa-sun"></i></div><span class="core-label">KHTN</span></div></div>
+            </div>
             <span class="intro-coordinate coordinate-a">LAB NODE · 01</span><span class="intro-coordinate coordinate-b">DISCOVERY / 2026</span>
         </div>
         <div class="intro-content">
@@ -125,7 +127,7 @@ tailwind.config = {
                 <span class="discipline-chip chemistry-chip"><i class="fa-solid fa-flask"></i> Hóa học</span>
                 <span class="discipline-chip biology-chip"><i class="fa-solid fa-dna"></i> Sinh học</span>
             </div>
-            <span class="badge-version"><i class="fa-solid fa-sparkles"></i> VERSION 5.4.0 <b>•</b> DISCOVERY EDITION</span>
+            <span class="badge-version"><i class="fa-solid fa-sparkles"></i> VERSION 5.5.0 <b>•</b> ORBIT EDITION</span>
             <div class="intro-progress-wrap"><div class="intro-progress-heading"><span id="introLoadingText" aria-live="polite">Đang đánh thức phòng thí nghiệm số…</span><span class="intro-live-indicator"><i></i> READYING</span></div><div class="loader-track" role="progressbar" aria-label="Tiến trình khởi tạo" aria-valuemin="0" aria-valuemax="100" aria-valuenow="0"><div class="loader-bar"></div></div><p class="loader-pct">0%</p></div>
             <div class="intro-footnote"><span><i class="fa-solid fa-cloud-arrow-up"></i> CLOUD CONNECT</span><span><i class="fa-solid fa-shield-halved"></i> SAFE LEARNING</span><span><i class="fa-solid fa-bolt"></i> FAST EXPERIENCE</span></div>
         </div>
@@ -159,7 +161,7 @@ tailwind.config = {
             <button onclick="toggleChatWidget()" style="background:rgba(255,255,255,.2); border:none; color:white; width:32px; height:32px; border-radius:10px; cursor:pointer;"><i class="fa-solid fa-xmark"></i></button>
         </div>
         <div class="chat-messages custom-scrollbar" id="chatMessagesWidget">
-            <div class="chat-msg bot">Xin chào! Tôi là trợ lý ảo KHTN HUB 5.4.0. Bạn cần tìm mục nào? <br>💡 Gợi ý: <b>"chấm bài"</b>, <b>"học bạ"</b>, <b>"khám phá thí nghiệm"</b>, <b>"phòng thi"</b>...</div>
+            <div class="chat-msg bot">Xin chào! Tôi là trợ lý ảo KHTN HUB 5.5.0. Bạn cần tìm mục nào? <br>💡 Gợi ý: <b>"chấm bài"</b>, <b>"học bạ"</b>, <b>"khám phá thí nghiệm"</b>, <b>"phòng thi"</b>...</div>
         </div>
         <div class="chat-quick" id="chatQuickBtns">
             <button onclick="quickChat('Chấm bài ở đâu?')">Chấm bài</button>
@@ -556,26 +558,32 @@ tailwind.config = {
                 <button type="button" id="authTabParentBtn" onclick="switchAuthTab('parent')" class="auth-tab">Phụ huynh</button>
             </div>
             <form id="loginForm" onsubmit="handleLogin(event)" class="auth-form">
-                <section id="loginRoleStage" class="auth-stage">
-                    <div class="auth-step-label"><span>01</span><div><b>Bạn đăng nhập với vai trò nào?</b><small>Chọn vai trò trước. Mã xác nhận chỉ xuất hiện ở bước tiếp theo.</small></div></div>
-                    <div class="auth-role-grid">
-                        <button type="button" class="auth-role-card" data-login-role="student" aria-pressed="false" onclick="hvChooseLoginRole('student')"><span class="auth-role-icon student"><i class="fa-solid fa-user-graduate"></i></span><b>Học sinh</b><small>Vào lớp học · Làm bài · Khám phá</small><i class="fa-solid fa-arrow-right auth-role-arrow"></i></button>
-                        <button type="button" class="auth-role-card" data-login-role="teacher" aria-pressed="false" onclick="hvChooseLoginRole('teacher')"><span class="auth-role-icon teacher"><i class="fa-solid fa-chalkboard-user"></i></span><b>Giáo viên</b><small>Quản lí lớp · Giao bài · Đánh giá</small><i class="fa-solid fa-arrow-right auth-role-arrow"></i></button>
-                    </div>
-                    <p class="auth-switchline">Chưa có tài khoản? <a href="javascript:switchAuthTab('register')">Tạo tài khoản / lấy tài khoản</a></p>
-                </section>
-                <section id="loginCredentialsStage" class="auth-stage hidden">
-                    <div class="auth-step-label"><span>02</span><div><b id="loginCredentialHeading">Thông tin đăng nhập</b><small id="loginCredentialSubtitle">Nhập thông tin và mã theo vai trò đã chọn.</small></div></div>
+                <section id="loginCredentialsStage" class="auth-stage">
+                    <div class="auth-step-label"><span>01</span><div><b>Thông tin tài khoản</b><small>Nhập email và mật khẩu trước. Vai trò sẽ được hỏi ở bước kế tiếp.</small></div></div>
                     <div class="auth-field"><label for="loginEmail">EMAIL / TÀI KHOẢN</label><div class="auth-input-wrap"><i class="fa-solid fa-at"></i><input type="email" id="loginEmail" required autocomplete="username" placeholder="email@vinhhoa.edu.vn"></div></div>
                     <div class="auth-field"><label for="loginPassword">MẬT KHẨU</label><div class="auth-input-wrap password-wrap"><i class="fa-solid fa-lock"></i><input type="password" id="loginPassword" required autocomplete="current-password" placeholder="Nhập mật khẩu"><button type="button" class="password-toggle" onclick="togglePasswordVisibility('loginPassword', this)" aria-label="Hiện hoặc ẩn mật khẩu"><i class="fa-solid fa-eye"></i></button></div></div>
+                    <button type="button" class="auth-primary-btn" onclick="hvProceedToLoginRoles()"><span>Tiếp tục</span><i class="fa-solid fa-arrow-right"></i></button>
+                    <p class="auth-switchline">Thông tin đăng nhập được xác minh an toàn qua hệ thống.</p>
+                </section>
+                <section id="loginRoleStage" class="auth-stage hidden">
+                    <div class="auth-step-label"><span>02</span><div><b>Bạn là ai?</b><small>Chọn đúng vai trò đang được cấp cho tài khoản này.</small></div></div>
+                    <div class="auth-role-grid">
+                        <button type="button" class="auth-role-card" data-login-role="student" aria-pressed="false" onclick="hvChooseLoginRole('student')"><span class="auth-role-icon student"><i class="fa-solid fa-user-graduate"></i></span><span class="auth-role-copy"><b>Học sinh</b><small>Vào lớp học · Làm bài · Khám phá</small></span><i class="fa-solid fa-arrow-right auth-role-arrow"></i></button>
+                        <button type="button" class="auth-role-card" data-login-role="teacher" aria-pressed="false" onclick="hvChooseLoginRole('teacher')"><span class="auth-role-icon teacher"><i class="fa-solid fa-chalkboard-user"></i></span><span class="auth-role-copy"><b>Giáo viên</b><small>Quản lí lớp · Giao bài · Đánh giá</small></span><i class="fa-solid fa-arrow-right auth-role-arrow"></i></button>
+                    </div>
+                    <button type="button" class="auth-text-btn" onclick="hvBackToLoginCredentials()"><i class="fa-solid fa-arrow-left"></i> Quay lại tài khoản</button>
+                </section>
+                <section id="loginRoleCodeStage" class="auth-stage hidden">
+                    <div class="auth-step-label"><span>03</span><div><b id="loginCredentialHeading">Xác minh vai trò</b><small id="loginCredentialSubtitle">Nhập mã xác nhận được cấp cho bạn.</small></div></div>
                     <div id="loginRoleCodeWrap" class="auth-code-panel">
                         <label id="loginRoleCodeLabel" for="loginRoleCode">MÃ XÁC NHẬN</label>
                         <div class="auth-input-wrap"><i id="loginRoleCodeIcon" class="fa-solid fa-key"></i><input type="text" id="loginRoleCode" autocomplete="off" autocapitalize="characters" spellcheck="false" placeholder="Nhập mã theo vai trò đã chọn"></div>
                         <p id="loginRoleCodeHint">Mã được yêu cầu theo vai trò.</p>
                     </div>
                     <button type="submit" class="auth-primary-btn"><span>Đăng nhập vào KHTN HUB</span><i class="fa-solid fa-arrow-right-to-bracket"></i></button>
-                    <button type="button" class="auth-text-btn" onclick="hvBackLoginCredentials()"><i class="fa-solid fa-arrow-left"></i> Chọn lại vai trò</button>
+                    <div class="auth-back-actions"><button type="button" class="auth-text-btn" onclick="hvBackLoginCredentials()"><i class="fa-solid fa-arrow-left"></i> Đổi vai trò</button><button type="button" class="auth-text-btn" onclick="hvBackToLoginCredentials()">Đổi tài khoản</button></div>
                 </section>
+                <p class="auth-switchline">Chưa có tài khoản? <a href="javascript:switchAuthTab('register')">Đăng ký / lấy tài khoản</a><span class="auth-divider-dot">·</span><a href="javascript:switchAuthTab('parent')">Cổng phụ huynh</a></p>
             </form>
             <form id="registerForm" onsubmit="handleRegister(event)" class="auth-form hidden">
                 <section id="registerRoleStage" class="auth-stage">
@@ -608,6 +616,7 @@ tailwind.config = {
                 <div class="auth-field"><label for="parentCode">MÃ PHỤ HUYNH</label><div class="auth-input-wrap"><i class="fa-solid fa-people-roof"></i><input type="text" id="parentCode" required placeholder="PH-XXXXXX-XXXX" autocomplete="off"></div></div>
                 <div class="auth-field"><label for="parentPassword">MẬT KHẨU PHỤ HUYNH</label><div class="auth-input-wrap password-wrap"><i class="fa-solid fa-lock"></i><input type="password" id="parentPassword" required autocomplete="current-password"><button type="button" class="password-toggle" onclick="togglePasswordVisibility('parentPassword', this)" aria-label="Hiện hoặc ẩn mật khẩu"><i class="fa-solid fa-eye"></i></button></div></div>
                 <button type="submit" class="auth-primary-btn"><span>Xem kết quả học tập</span><i class="fa-solid fa-arrow-right"></i></button>
+                <p class="auth-switchline"><a href="javascript:switchAuthTab('login')">Quay lại đăng nhập học sinh / giáo viên</a></p>
             </form>
         </div>
         <div class="auth-security-row"><span><i class="fa-solid fa-lock"></i> Bảo mật HTTPS</span><span><i class="fa-solid fa-cloud"></i> Đồng bộ Supabase</span><span><i class="fa-solid fa-shield-halved"></i> Phân quyền rõ ràng</span></div>
