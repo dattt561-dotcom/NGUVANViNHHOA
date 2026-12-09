@@ -304,24 +304,25 @@ HV_INFO.worklog={d:['Nhật ký làm bài: xem học sinh nào rời màn hình,
 /* ----- Intro v5.3: thanh tiến trình đi theo trạng thái khởi tạo thật, không chạy giả ----- */
 function hvEnhanceIntro(){
     const sp=document.getElementById('introSplash');if(!sp||sp.dataset.v52)return;sp.dataset.v52='1';
-    const vb=sp.querySelector('.badge-version');if(vb)vb.innerHTML='<i class="fa-solid fa-sparkles"></i> VERSION 5.3.0 · SUPABASE REALTIME';
+    const vb=sp.querySelector('.badge-version');if(vb)vb.innerHTML='<i class="fa-solid fa-sparkles"></i> VERSION 5.4.0 <b>•</b> DISCOVERY EDITION';
     const track=sp.querySelector('.loader-track'),bar=sp.querySelector('.loader-bar');if(!track||!bar)return;
     bar.style.transformOrigin='left center';bar.style.transform='scaleX(0)';bar.style.width='100%';
     bar.setAttribute('role','progressbar');bar.setAttribute('aria-valuemin','0');bar.setAttribute('aria-valuemax','100');
     let pct=sp.querySelector('.loader-pct');if(!pct){pct=document.createElement('p');pct.className='loader-pct';pct.textContent='0%';track.parentNode.insertBefore(pct,track.nextSibling);}
-    let shown=0,last=performance.now();
+    let shown=0,last=performance.now(),frame=0;
+    const reduced=window.matchMedia&&window.matchMedia('(prefers-reduced-motion: reduce)').matches;
     const draw=function(now){
-        if(!sp.isConnected||sp.classList.contains('hide'))return;
-        const dt=Math.min(80,now-last);last=now;
-        const target=Math.max(0,Math.min(100,Number(window.__hvIntroTarget)||8));
-        const blend=1-Math.exp(-dt/145);shown+=(target-shown)*blend;
-        if(Math.abs(target-shown)<0.18)shown=target;
-        bar.style.transform='scaleX('+(shown/100).toFixed(4)+')';
+        if(!sp.isConnected||sp.classList.contains('hide')){frame=0;return;}
+        const dt=Math.min(100,now-last);last=now;
+        const target=Math.max(0,Math.min(100,Number(window.__hvIntroTarget)||6));
+        const blend=1-Math.exp(-dt/(reduced?1:105));shown+=(target-shown)*blend;
+        if(Math.abs(target-shown)<0.12)shown=target;
+        bar.style.transform='scaleX('+Math.max(0,Math.min(1,shown/100)).toFixed(4)+')';
         const n=Math.round(shown);if(pct.textContent!==n+'%')pct.textContent=n+'%';
         bar.setAttribute('aria-valuenow',String(n));
-        requestAnimationFrame(draw);
+        if(!reduced||n<100)frame=requestAnimationFrame(draw);else frame=0;
     };
-    requestAnimationFrame(draw);
+    frame=requestAnimationFrame(draw);
 }
 function hvHideIntro(sp){
     if(!sp||sp.classList.contains('hide'))return;

@@ -49,8 +49,9 @@ document.addEventListener('visibilitychange',function(){if(!document.hidden)hvCh
     const set=function(id,attrs){const e=document.getElementById(id);if(!e)return;Object.keys(attrs).forEach(function(k){e.setAttribute(k,attrs[k]);});};
     set('loginEmail',{autocapitalize:'off',autocorrect:'off',spellcheck:'false',autocomplete:'username',inputmode:'email'});
     set('loginPassword',{autocapitalize:'off',autocorrect:'off',spellcheck:'false',autocomplete:'current-password'});
-    set('loginTeacherCode',{autocapitalize:'off',autocorrect:'off',spellcheck:'false',autocomplete:'off'});
-    set('loginClassCode',{autocapitalize:'characters',autocorrect:'off',spellcheck:'false',autocomplete:'off'});
+    set('loginRoleCode',{autocapitalize:'characters',autocorrect:'off',spellcheck:'false',autocomplete:'off'});
+    set('regTeacherCode',{autocapitalize:'off',autocorrect:'off',spellcheck:'false',autocomplete:'off'});
+    set('regStudentClassCode',{autocapitalize:'characters',autocorrect:'off',spellcheck:'false',autocomplete:'off'});
 })();
 
 /* =====================================================================
