@@ -49,7 +49,7 @@ function getWeeklyMedals() { try { return JSON.parse(safeGetItem('hv_weekly_meda
 function saveWeeklyMedals(m) { safeSetItem('hv_weekly_medals', JSON.stringify(m)); }
 function getSchedule() { try { return JSON.parse(safeGetItem('hv_admin_schedule')||'[]'); } catch(e) { return []; } }
 function saveSchedule(l) { safeSetItem('hv_admin_schedule', JSON.stringify(l)); }
-function loadDiscussionFromStorage() { try { const r = safeGetItem('hv_discussion'); if (r) { discussionData = JSON.parse(r); return; } } catch(e){} discussionData = [{ id:'d1', title:'Cách phân tích Tây Tiến?', author:'Đặng Khánh Linh', ts:Date.now()-7200000, likes:12, likedBy:[], replies:[] }]; saveDiscussionToStorage(); }
+function loadDiscussionFromStorage() { try { const r = safeGetItem('hv_discussion'); if (r) { discussionData = JSON.parse(r); return; } } catch(e){} discussionData = [{ id:'d1', title:'Cách xác định gia tốc từ đồ thị vận tốc – thời gian?', author:'Đặng Khánh Linh', ts:Date.now()-7200000, likes:12, likedBy:[], replies:[] }]; saveDiscussionToStorage(); }
 function saveDiscussionToStorage() { safeSetItem('hv_discussion', JSON.stringify(discussionData)); }
 function loadChatFromStorage() { try { chatData = JSON.parse(safeGetItem('hv_livechat')||'[]'); } catch(e) { chatData = []; } }
 function saveChatToStorage() { safeSetItem('hv_livechat', JSON.stringify(chatData)); }

@@ -1,6 +1,6 @@
 
 /* ============================================================
-   HỌC VĂN 4.8 — JAVASCRIPT PHẦN 1
+   VẬT LÍ HUB 5.1 — JAVASCRIPT PHẦN 1
    ============================================================ */
 
 /* ⚠️ Bọc try/catch chống crash khi CDN lỗi */
@@ -33,14 +33,14 @@ function uid(){ return Date.now().toString(36) + Math.random().toString(36).slic
 const SUPER_ADMIN_CODE = "bogiaoduc";
 const TEACHER_CODE_PREFIX = "bogiaoduc";
 const RUBRIC_CRITERIA = [
-    { id:1, name:"1. Xác định vấn đề nghị luận" },
-    { id:2, name:"2. Hệ thống luận điểm" },
-    { id:3, name:"3. Lập luận logic" },
-    { id:4, name:"4. Dẫn chứng" },
-    { id:5, name:"5. Bàn luận mở rộng" },
-    { id:6, name:"6. Bố cục & Mạch liên kết" },
-    { id:7, name:"7. Diễn đạt & Chính tả" },
-    { id:8, name:"8. Sáng tạo & Cảm xúc" }
+    { id:1, name:"1. Tóm tắt dữ kiện và xác định đại lượng cần tìm" },
+    { id:2, name:"2. Hiểu đúng khái niệm và hiện tượng Vật lí" },
+    { id:3, name:"3. Chọn định luật và công thức phù hợp" },
+    { id:4, name:"4. Biến đổi biểu thức và thiết lập phương trình" },
+    { id:5, name:"5. Thay số và thực hiện phép tính chính xác" },
+    { id:6, name:"6. Ghi đúng đơn vị SI và đổi đơn vị" },
+    { id:7, name:"7. Lập luận, chiều và dấu của đại lượng" },
+    { id:8, name:"8. Kết luận và đánh giá tính hợp lí của kết quả" }
 ];
 const DEFAULT_CLASSES = [
     { id:'C_10A1', name:'10A1', code:'LOP-10A1-A3F2', teacherCode:'bogiaoduc1', grade:10, createdAt:new Date().toISOString() },
@@ -48,11 +48,11 @@ const DEFAULT_CLASSES = [
     { id:'C_11A1', name:'11A1', code:'LOP-11A1-D9E4', teacherCode:'bogiaoduc1', grade:11, createdAt:new Date().toISOString() },
     { id:'C_12A1', name:'12A1', code:'LOP-12A1-G3H7', teacherCode:'bogiaoduc2', grade:12, createdAt:new Date().toISOString() }
 ];
-const DEFAULT_USERS = [{ name:"Tổ trưởng Tổ Ngữ Văn", email:"tongvan@vinhhoa.edu.vn", password:"123456", role:"superadmin", teacherCode:"bogiaoduc", school:"THCS & THPT Vĩnh Hòa" }];
+const DEFAULT_USERS = [{ name:"Tổ trưởng Tổ Vật lí", email:"tovatly@vinhhoa.edu.vn", password:"123456", role:"superadmin", teacherCode:"bogiaoduc", school:"THCS & THPT Vĩnh Hòa" }];
 const DEFAULT_TEACHERS = {
-    "bogiaoduc":{name:"Tổ trưởng", email:"tongvan@vinhhoa.edu.vn"},
-    "bogiaoduc1":{name:"Cô Trần Thu Hà", email:"ha.nguvan@vinhhoa.edu.vn"},
-    "bogiaoduc2":{name:"Thầy Nguyễn Đình Khoa", email:"khoa.nguvan@vinhhoa.edu.vn"}
+    "bogiaoduc":{name:"Tổ trưởng", email:"tovatly@vinhhoa.edu.vn"},
+    "bogiaoduc1":{name:"Cô Trần Thu Hà", email:"ha.vatly@vinhhoa.edu.vn"},
+    "bogiaoduc2":{name:"Thầy Nguyễn Đình Khoa", email:"khoa.vatly@vinhhoa.edu.vn"}
 };
 const DEFAULT_STUDENTS = [
     { id:"HS001", name:"Đặng Khánh Linh", classId:"C_10A1", tx1:7.5, tx2:8.0, tx3:8.5, tx4:8.0, gk:8.5, ck:9.0, tbm:8.4, nhanXet:"Nắm chắc kiến thức", rubricScores:[4,3,4,4,3,4,4,3], target:"Rèn phản biện", b1:7.5,b2:8,b3:8.5,b4:8,b5:9 }

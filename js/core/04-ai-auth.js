@@ -8,9 +8,9 @@ const GeminiAI = {
     async chat({history=[],userMessage,systemPrompt='',temperature=0.75}){ const key=this.getApiKey(); if(!key)throw new Error('Chưa cấu hình Key'); const url=`${this.ENDPOINT}/${this.getModel()}:generateContent?key=${encodeURIComponent(key)}`; const contents=[...history.map(h=>({role:h.role,parts:[{text:h.text}]})),{role:'user',parts:[{text:userMessage}]}]; const body={contents,generationConfig:{temperature,maxOutputTokens:2500}}; if(systemPrompt)body.systemInstruction={parts:[{text:systemPrompt}]}; const res=await fetch(url,{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(body)}); if(!res.ok){const err=await res.json().catch(()=>({}));throw new Error(err.error?.message||`HTTP ${res.status}`);} const d=await res.json(); return (d?.candidates?.[0]?.content?.parts||[]).map(p=>p.text||'').join('').trim(); }
 };
 const AIChatState = { history: [] };
-const CHATBOT_SYSTEM_PROMPT = `Bạn là "Cô giáo Ngữ Văn" của trường THCS & THPT Vĩnh Hòa. Phong cách: thân thiện, học thuật, dẫn chứng cụ thể. NGUYÊN TẮC: KHÔNG viết bài hộ HS. Chỉ gợi mở, phân tích, định hướng. Trả lời Markdown có cấu trúc. Xưng "Cô", gọi HS là "em".`;
+const CHATBOT_SYSTEM_PROMPT = `Bạn là trợ lý giáo viên Vật lí THPT của trường THCS & THPT Vĩnh Hòa. Phong cách: chính xác, thân thiện, khoa học và sư phạm. Khi giải bài: tóm tắt dữ kiện, xác định đại lượng cần tìm, đổi về đơn vị SI, chọn định luật/công thức phù hợp, trình bày phép biến đổi, thay số, ghi đơn vị và kết luận. Không tự bịa dữ kiện; nếu đề thiếu thông tin hãy chỉ rõ. Giải thích bản chất hiện tượng, nêu giả thiết và kiểm tra tính hợp lí của kết quả. Không làm hộ bài kiểm tra đang diễn ra; hãy gợi mở để học sinh tự tư duy. Trả lời Markdown có cấu trúc, xưng Cô và gọi học sinh là em.`;
 async function geminiScoreRubric({topic, answerKey, rubricGuide, essay, rubric}) {
-    const sys = `Bạn là GV chấm Ngữ Văn. NHIỆM VỤ: Chấm bài HS DỰA TRÊN ĐÁP ÁN VÀ HƯỚNG DẪN CHẤM của GV. KHÔNG được tự suy diễn ngoài đáp án.
+    const sys = `Bạn là giáo viên Vật lí THPT có kinh nghiệm chấm lời giải. NHIỆM VỤ: Đánh giá bài làm theo đáp án và hướng dẫn chấm của giáo viên. Chú ý tóm tắt dữ kiện, chọn định luật, lập công thức, biến đổi, thay số, phép tính, đơn vị SI, chiều/dấu và kết luận. Chỉ cho điểm phần học sinh thể hiện; không tự thêm dữ kiện hoặc tự suy diễn đáp án ngoài hướng dẫn chấm.
 Trả về DUY NHẤT object JSON: {"totalScore":number,"criteria":[{"name":"","score":0,"max":4,"comment":"","matchedAnswer":"yes|partial|no"}],"strengths":[],"improvements":[],"overallFeedback":"","matchWithAnswer":number}`;
     const user = `ĐỀ BÀI: ${topic}\n\n📌 ĐÁP ÁN MẪU / TIÊU CHÍ CỦA GV:\n"""\n${answerKey || '(GV chưa cung cấp đáp án)'}\n"""\n\n📌 HƯỚNG DẪN CHẤM CHI TIẾT:\n"""\n${rubricGuide || '(Chưa có)'}\n"""\n\n📌 RUBRIC 8 TIÊU CHÍ:\n${JSON.stringify(rubric)}\n\n📌 BÀI LÀM HS:\n"""\n${essay}\n"""\n\nHãy chấm THEO ĐÁP ÁN TRÊN. Trả về JSON.`;
     const raw = await GeminiAI.generate({prompt:user,systemPrompt:sys,temperature:0.3,maxTokens:3000});
@@ -19,7 +19,7 @@ Trả về DUY NHẤT object JSON: {"totalScore":number,"criteria":[{"name":"","
 }
 function refreshGeminiUI(){ const inp=document.getElementById('geminiApiKeyInput'),mdl=document.getElementById('geminiModelInput'),st=document.getElementById('geminiStatus'); if(inp)inp.value=GeminiAI.getApiKey(); if(mdl)mdl.value=GeminiAI.getModel(); if(st){ if(GeminiAI.hasKey())st.innerHTML=`<span class="text-emerald-700 font-bold"><i class="fa-solid fa-check-circle"></i> Sẵn sàng • ${escapeHtml(GeminiAI.getModel())}</span>`; else st.innerHTML=`<span class="text-amber-700 font-bold"><i class="fa-solid fa-triangle-exclamation"></i> Chưa có Key</span>`; } }
 function saveGeminiConfig(){ const k=document.getElementById('geminiApiKeyInput')?.value||''; const m=document.getElementById('geminiModelInput')?.value||''; GeminiAI.setApiKey(k); GeminiAI.setModel(m); refreshGeminiUI(); showToast(k?'Đã lưu Gemini Key!':'Đã xoá Key',k?'success':'error'); }
-async function testGeminiConfig(){ const st=document.getElementById('geminiStatus'); st.innerHTML='<span class="text-red-600"><i class="fa-solid fa-circle-notch fa-spin"></i> Đang test...</span>'; try{ const r=await GeminiAI.generate({prompt:'Trả lời đúng 1 từ: OK',temperature:0,maxTokens:5}); st.innerHTML=`<span class="text-emerald-700 font-bold"><i class="fa-solid fa-check-circle"></i> OK! "${escapeHtml(r.substring(0,30))}"</span>`; SoundEngine.play('success'); }catch(e){ st.innerHTML=`<span class="text-rose-600 font-bold">${escapeHtml(e.message)}</span>`; SoundEngine.play('error'); } }
+async function testGeminiConfig(){ const st=document.getElementById('geminiStatus'); st.innerHTML='<span class="text-cyan-700"><i class="fa-solid fa-circle-notch fa-spin"></i> Đang test...</span>'; try{ const r=await GeminiAI.generate({prompt:'Trả lời đúng 1 từ: OK',temperature:0,maxTokens:5}); st.innerHTML=`<span class="text-emerald-700 font-bold"><i class="fa-solid fa-check-circle"></i> OK! "${escapeHtml(r.substring(0,30))}"</span>`; SoundEngine.play('success'); }catch(e){ st.innerHTML=`<span class="text-rose-600 font-bold">${escapeHtml(e.message)}</span>`; SoundEngine.play('error'); } }
 
 /* ========== AUTH HELPERS ========== */
 function isSuperAdmin(){return currentUser&&currentUser.role==='superadmin';}
@@ -140,7 +140,7 @@ function portalLookup(){
         return `<button class="portal-student-btn ${isTaken?'chosen':''}" onclick="${canTake?`portalChoose('${cls.id}','${s.id}')`:''}" ${canTake?'':'disabled'}>
             <div style="display:flex; justify-content:space-between; align-items:center; gap:12px;">
                 <div style="display:flex; align-items:center; gap:10px;">
-                    <div style="width:32px; height:32px; border-radius:50%; background:linear-gradient(135deg,#dc2626,#059669); display:flex; align-items:center; justify-content:center; font-size:12px; font-weight:900;">${(s.name||'').split(' ').map(n=>n[0]).slice(-2).join('').toUpperCase()}</div>
+                    <div style="width:32px; height:32px; border-radius:50%; background:linear-gradient(135deg,#0891b2,#059669); display:flex; align-items:center; justify-content:center; font-size:12px; font-weight:900;">${(s.name||'').split(' ').map(n=>n[0]).slice(-2).join('').toUpperCase()}</div>
                     <div style="text-align:left;">
                         <div style="font-size:13px; font-weight:800;">${escapeHtml(s.name)}</div>
                         <div style="font-size:10px; color:rgba(255,255,255,.5); font-family:monospace;">${s.id}</div>
@@ -191,7 +191,7 @@ function switchAuthTab(tab){
     const tabs={login:'authTabLoginBtn',register:'authTabRegisterBtn',parent:'authTabParentBtn'};
     Object.values(tabs).forEach(id=>{const el=document.getElementById(id);if(el)el.style.cssText='background:transparent;color:rgba(255,255,255,.6);box-shadow:none;';});
     const act=document.getElementById(tabs[tab]);
-    if(act)act.style.cssText='background:linear-gradient(135deg,#dc2626,#b91c1c);color:white;box-shadow:0 4px 12px rgba(220,38,38,.4);';
+    if(act)act.style.cssText='background:linear-gradient(135deg,#0891b2,#0e7490);color:white;box-shadow:0 4px 12px rgba(8,145,178,.4);';
     ['loginForm','registerForm','parentForm'].forEach(id=>document.getElementById(id).classList.add('hidden'));
     const fid={login:'loginForm',register:'registerForm',parent:'parentForm'}[tab]||'loginForm';
     document.getElementById(fid).classList.remove('hidden');
