@@ -13,7 +13,7 @@ async function geminiScoreRubric({topic, answerKey, rubricGuide, essay, rubric})
     const sys = `Bạn là giáo viên KHTN THPT có kinh nghiệm chấm lời giải. NHIỆM VỤ: Đánh giá bài làm theo đáp án và hướng dẫn chấm của giáo viên. Chú ý tóm tắt dữ kiện, chọn định luật, lập công thức, biến đổi, thay số, phép tính, đơn vị SI, chiều/dấu và kết luận. Chỉ cho điểm phần học sinh thể hiện; không tự thêm dữ kiện hoặc tự suy diễn đáp án ngoài hướng dẫn chấm.
 Trả về DUY NHẤT object JSON: {"totalScore":number,"criteria":[{"name":"","score":0,"max":4,"comment":"","matchedAnswer":"yes|partial|no"}],"strengths":[],"improvements":[],"overallFeedback":"","matchWithAnswer":number}`;
     const user = `ĐỀ BÀI: ${topic}\n\n📌 ĐÁP ÁN MẪU / TIÊU CHÍ CỦA GV:\n"""\n${answerKey || '(GV chưa cung cấp đáp án)'}\n"""\n\n📌 HƯỚNG DẪN CHẤM CHI TIẾT:\n"""\n${rubricGuide || '(Chưa có)'}\n"""\n\n📌 RUBRIC 8 TIÊU CHÍ:\n${JSON.stringify(rubric)}\n\n📌 BÀI LÀM HS:\n"""\n${essay}\n"""\n\nHãy chấm THEO ĐÁP ÁN TRÊN. Trả về JSON.`;
-    const raw = await GeminiAI.generate({prompt:user,systemPrompt:sys,temperature:0.3,maxTokens:3000});
+    const raw = await GeminiAI.generate({prompt:user,systemPrompt:sys,temperature:0.3,maxTokens:3000,task:'grading'});
     const cleaned = raw.replace(/^```json\s*/i,'').replace(/^```\s*/,'').replace(/```\s*$/i,'').trim();
     try{return JSON.parse(cleaned);}catch(e){const m=cleaned.match(/\{[\s\S]*\}/);if(m)return JSON.parse(m[0]);throw new Error('AI trả về không đúng JSON');}
 }
