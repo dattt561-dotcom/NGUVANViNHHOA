@@ -1,6 +1,6 @@
 
 /* ============================================================
-   KHTN HUB 6.0.0 — JAVASCRIPT PHẦN 1
+   KHTN HUB 6.0.1 — JAVASCRIPT PHẦN 1
    ============================================================ */
 
 /* ⚠️ Bọc try/catch chống crash khi CDN lỗi */
@@ -48,7 +48,7 @@ const DEFAULT_CLASSES = [
     { id:'C_11A1', name:'11A1', code:'LOP-11A1-D9E4', teacherCode:'bogiaoduc1', grade:11, createdAt:new Date().toISOString() },
     { id:'C_12A1', name:'12A1', code:'LOP-12A1-G3H7', teacherCode:'bogiaoduc2', grade:12, createdAt:new Date().toISOString() }
 ];
-const DEFAULT_USERS = [{ name:"Tổ trưởng Tổ KHTN", email:"tovatly@vinhhoa.edu.vn", password:"123456", role:"superadmin", teacherCode:"bogiaoduc", school:"THCS & THPT Vĩnh Hòa" }];
+const DEFAULT_USERS = []; // Không nhúng tài khoản/mật khẩu quản trị mặc định trong mã công khai.
 const DEFAULT_TEACHERS = {
     "bogiaoduc":{name:"Tổ trưởng", email:"tovatly@vinhhoa.edu.vn"},
     "bogiaoduc1":{name:"Cô Trần Thu Hà", email:"ha.vatly@vinhhoa.edu.vn"},

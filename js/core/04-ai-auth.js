@@ -328,9 +328,10 @@ async function handleLogin(e){
             currentUser={name:profile.full_name||meta.full_name||email,email:r.user.email,role:profile.role||meta.role||'teacher',teacherCode:profile.teacher_code||meta.teacher_code||'',school:profile.school||meta.school||'THCS & THPT Vĩnh Hòa',authId:r.user.id};
             const profCode=String(profile.teacher_code||meta.teacher_code||'').toLowerCase();
             const profRole=String(profile.role||meta.role||'').toLowerCase();
-            if(profCode&&profCode!==String(parsed.teacherCode).toLowerCase()){try{SupabaseDB.client.auth.signOut({scope:'local'});}catch(_){}currentUser=null;SoundEngine.play('error');showToast('Mã giáo viên không khớp với tài khoản này.','error');return;}
-            if(!profCode&&parsed.role==='superadmin'&&profRole!=='superadmin'&&profRole!=='admin'){try{SupabaseDB.client.auth.signOut({scope:'local'});}catch(_){}currentUser=null;SoundEngine.play('error');showToast('Tài khoản này không có quyền quản trị.','error');return;}
-            currentUser.role=parsed.role;currentUser.teacherCode=parsed.teacherCode;if(currentUser.teacherCode===SUPER_ADMIN_CODE)currentUser.role='superadmin';
+            const validRole=parsed.role==='superadmin' ? ['superadmin','admin'].includes(profRole) : profRole==='teacher';
+            if(!validRole){try{await SupabaseDB.client.auth.signOut({scope:'local'});}catch(_){}currentUser=null;SoundEngine.play('error');showToast('Vai trò của tài khoản trên Cloud không khớp với lựa chọn. Hãy liên hệ quản trị viên.','error');return;}
+            if(!profCode||profCode!==String(parsed.teacherCode).toLowerCase()){try{await SupabaseDB.client.auth.signOut({scope:'local'});}catch(_){}currentUser=null;SoundEngine.play('error');showToast('Mã giáo viên không khớp với hồ sơ Cloud.','error');return;}
+            currentUser.role=parsed.role==='superadmin'?'superadmin':'teacher';currentUser.teacherCode=parsed.teacherCode;
             safeSessionSet('hv_current_user',JSON.stringify(currentUser));try{await SupabaseDB.syncFromCloud();}catch(_){}try{SupabaseDB.startRealtime();}catch(_){}hideAuth();
             setTimeout(()=>{showApp();setupNavigationByRole();updateUserUI();showToast('Chào '+currentUser.name+'!','success');},180);return;
         }
@@ -340,8 +341,11 @@ async function handleLogin(e){
     if(!u)u=DEFAULT_USERS.find(x=>String(x.email||'').toLowerCase()===email.toLowerCase()&&x.password===pass);
     if(!u){SoundEngine.play('error');showToast(hvCloudErrMsg(cloudErr)||'Email hoặc mật khẩu không đúng.','error');return;}
     currentUser={...u};
-    if(currentUser.teacherCode&&String(currentUser.teacherCode).toLowerCase()!==String(parsed.teacherCode).toLowerCase()){currentUser=null;SoundEngine.play('error');showToast('Mã giáo viên không khớp với tài khoản này.','error');return;}
-    currentUser.role=parsed.role;currentUser.teacherCode=parsed.teacherCode;
+    const localRole=String(currentUser.role||'').toLowerCase();
+    const localCode=String(currentUser.teacherCode||'').toLowerCase();
+    const localRoleAllowed=parsed.role==='superadmin' ? ['superadmin','admin'].includes(localRole) : localRole==='teacher';
+    if(!localRoleAllowed||!localCode||localCode!==String(parsed.teacherCode).toLowerCase()){currentUser=null;SoundEngine.play('error');showToast('Vai trò hoặc mã giáo viên không khớp với hồ sơ tài khoản.','error');return;}
+    currentUser.role=parsed.role==='superadmin'?'superadmin':'teacher';currentUser.teacherCode=parsed.teacherCode;
     const teacher=getTeacherByCode(parsed.teacherCode);if(teacher){if(!currentUser.name)currentUser.name=teacher.name;if(!currentUser.school)currentUser.school=teacher.school||'';}
     safeSessionSet('hv_current_user',JSON.stringify(currentUser));
     if(cloudErr&&SupabaseDB.online){try{hvMigrateToast(await hvMigrateLocalTeacher(u,pass,tcode));}catch(_){}}
@@ -359,6 +363,7 @@ async function handleRegister(e){
     if(!name||!tcode||!email||!password){showToast('Vui lòng nhập đầy đủ thông tin giáo viên.','error');return;}
     if(password.length<6){showToast('Mật khẩu tối thiểu 6 ký tự.','error');return;}
     const p=parseTeacherCode(tcode);if(!p.valid){showToast('Mã giáo viên không hợp lệ.','error');return;}
+    if(p.role==='superadmin'||p.teacherCode===SUPER_ADMIN_CODE){showToast('Mã quản trị không dùng để tự đăng ký. Hãy nhờ quản trị viên tạo hoặc cấp quyền tài khoản.','error');return;}
     if(SupabaseDB.online){
         const r=await SupabaseDB.signUpTeacher({email,password,name,teacherCode:p.teacherCode,school});
         if(!r.ok){showToast('Lỗi đăng ký: '+(r.error||''),'error');SoundEngine.play('error');return;}

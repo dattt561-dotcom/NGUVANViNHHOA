@@ -56,7 +56,7 @@ const SupabaseDB = {
             if(data.user){
                 await this.client.from('profiles').upsert([{
                     id:data.user.id, email, full_name:name,
-                    role: teacherCode===SUPER_ADMIN_CODE ? 'superadmin' : 'teacher',
+                    role:'teacher', // Quyền quản trị chỉ được cấp bởi superadmin hiện hữu.
                     teacher_code:teacherCode, school:school||'THCS & THPT Vĩnh Hòa'
                 }], { onConflict:'id' });
             }
