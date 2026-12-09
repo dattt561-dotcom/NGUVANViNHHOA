@@ -14,7 +14,7 @@ def repl(m):
 html=re.sub(r'((?:href|src)=")((?:css|js)/[^"?]+)(?:\?v=[0-9a-f]*)?"',repl,html)
 if new_ver:
     html=re.sub(r'(name="hv-version" content=")[\d.]+(")',r'\g<1>'+new_ver+r'\2',html)
-    html=re.sub(r'(<title>HỌC VĂN )[\d.]+',r'\g<1>'+new_ver,html)
+    html=re.sub(r'(<title>[^<]*? )([\d.]+)( — THCS & THPT Vĩnh Hòa</title>)',r'\g<1>'+new_ver+r'\3',html)
     html=re.sub(r"(hv-compat: const HV_VERSION=')[\d.]+(')",r'\g<1>'+new_ver+r'\2',html)
     for dp,_,fs in os.walk(os.path.join(root,'js')):
         for f in fs:
