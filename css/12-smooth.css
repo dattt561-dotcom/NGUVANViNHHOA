@@ -26,3 +26,18 @@ html.hv-gpu-bg #bgCanvasLines{display:none;}
 .realtime-dot::after,.online-dot::after{content:'';position:absolute;inset:0;border-radius:50%;background:rgba(16,185,129,.55);animation:hvDotRing 1.5s ease-out infinite;pointer-events:none;will-change:transform,opacity;}
 @keyframes hvRing{0%{opacity:.8;transform:scale(1);}100%{opacity:0;transform:scale(1.55);}}
 @keyframes hvDotRing{0%{opacity:.7;transform:scale(1);}100%{opacity:0;transform:scale(2.6);}}
+
+/* KHTN HUB 6.0 — Lenis native-scroll enhancement */
+html.lenis, html.lenis body { height: auto; }
+html.lenis.lenis-smooth { scroll-behavior: auto !important; }
+html.lenis.lenis-smooth [data-lenis-prevent],
+html.lenis.lenis-smooth .overflow-y-auto,
+html.lenis.lenis-smooth .custom-scrollbar,
+html.lenis.lenis-smooth .modal-backdrop,
+html.lenis.lenis-smooth .exam-overlay { overscroll-behavior: contain; }
+html.lenis.lenis-stopped { overflow: hidden; }
+[data-gsap-reveal] { will-change: transform, opacity; }
+@media (prefers-reduced-motion: reduce) {
+  html.lenis, html.lenis body { scroll-behavior: auto !important; }
+  [data-gsap-reveal] { will-change: auto; }
+}
