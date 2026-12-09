@@ -32,7 +32,7 @@ submit:{d:['Viết hoặc dán bài làm rồi nộp cho giáo viên. Thấy th�
 mindmap:{d:['Vẽ sơ đồ tư duy để hệ thống kiến thức khái niệm và định luật.','Dùng khi: ôn bài hoặc lập dàn ý']},
 flashcards:{d:['Thẻ ghi nhớ 3D để ôn công thức, đơn vị SI và định luật.','Dùng khi: cần học thuộc nhanh']},
 creative:{d:['Gợi ý và trình bày lời giải mở bài sáng tạo.','Dùng khi: bí ý khi viết bài']},
-library:{d:['Thư viện công thức, lời giải mẫu và phiếu thí nghiệm.','Dùng khi: muốn tìm hiểu thêm kiến thức Vật lí']},
+library:{d:['Thư viện công thức, lời giải mẫu và phiếu thí nghiệm.','Dùng khi: muốn tìm hiểu thêm kiến thức KHTN']},
 kahoot:{d:['Đấu trường: thi đua trả lời câu hỏi và xem bảng xếp hạng.','Dùng khi: muốn thi đua vui cùng bạn']},
 examroom:{d:['Phòng thi thử tính giờ, có giám sát chống gian lận.','Dùng khi: muốn thử sức như thi thật']},
 voice:{d:['Ghi âm phần thuyết minh thí nghiệm hoặc giải thích hiện tượng.','Dùng khi: thuyết minh quy trình thí nghiệm']},

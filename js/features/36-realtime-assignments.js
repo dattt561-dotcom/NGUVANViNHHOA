@@ -40,7 +40,7 @@ function hvFixAssignmentDeadlines(){
 async function hvSyncClock(){
     try{
         const c=SupabaseDB.client;if(!c||navigator.onLine===false)return;
-        const t0=Date.now();const r=await fetch((c.supabaseUrl||'')+'/rest/v1/',{method:'HEAD',headers:{apikey:c.supabaseKey||''},cache:'no-store',signal:(AbortSignal.timeout?AbortSignal.timeout(8000):undefined)});const t1=Date.now();
+        const t0=Date.now();const key=c.supabaseKey||SupabaseDB.getKey();const url=c.supabaseUrl||SupabaseDB.getUrl();const r=await fetch(url+'/rest/v1/',{method:'HEAD',headers:{apikey:key,Authorization:'Bearer '+key,Accept:'application/openapi+json'},cache:'no-store',signal:(AbortSignal.timeout?AbortSignal.timeout(8000):undefined)});const t1=Date.now();
         const dh=r.headers.get('date');if(!dh)return;
         const off=new Date(dh).getTime()+(t1-t0)/2-t1;hvClockOffset=Math.abs(off)>2500?off:0;
     }catch(_){}

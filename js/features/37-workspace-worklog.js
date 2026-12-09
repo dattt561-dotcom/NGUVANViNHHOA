@@ -301,38 +301,49 @@ function hvWLExport(){
 }
 HV_INFO.worklog={d:['Nhật ký làm bài: xem học sinh nào rời màn hình, bao nhiêu lần, bao lâu khi làm bài — như Azota.','Dùng khi: muốn kiểm tra tính trung thực lúc làm bài']};
 
-/* ----- Intro siêu mượt: thêm lớp hiệu ứng, giữ nguyên toàn bộ nội dung cũ ----- */
+/* ----- Intro v5.3: thanh tiến trình đi theo trạng thái khởi tạo thật, không chạy giả ----- */
 function hvEnhanceIntro(){
-    const sp=document.getElementById('introSplash');if(!sp||sp.dataset.v49)return;sp.dataset.v49='1';
-    const vb=sp.querySelector('.badge-version');if(vb&&typeof HV_VERSION==='string')vb.textContent='VERSION '+HV_VERSION.split('.').slice(0,2).join('.')+' · AI POWERED · 2026';
+    const sp=document.getElementById('introSplash');if(!sp||sp.dataset.v52)return;sp.dataset.v52='1';
+    const vb=sp.querySelector('.badge-version');if(vb)vb.innerHTML='<i class="fa-solid fa-sparkles"></i> VERSION 5.3.0 · SUPABASE REALTIME';
     const track=sp.querySelector('.loader-track'),bar=sp.querySelector('.loader-bar');if(!track||!bar)return;
-    const pct=document.createElement('p');pct.className='loader-pct';pct.textContent='0%';track.parentNode.insertBefore(pct,track.nextSibling);
-    const t0=performance.now();let shown=0,last=t0,shownInt=0;
-    const step=function(now){
-        if(sp.classList.contains('hide'))return;
-        const el=now-t0,dt=Math.min(64,now-last);last=now;
-        let target=el<350?0:Math.min(92,((el-350)/1750)*92);
-        if((window.__hvBootDone||(!SupabaseDB._bootP&&el>1900))&&el>=1900)target=100;
-        shown+=(target-shown)*(1-Math.pow(0.002,dt/1000));if(target>=100&&shown>99.5)shown=100;
-        bar.style.transform='scaleX('+(shown/100).toFixed(3)+')';
-        const n=Math.round(shown);if(n!==shownInt){shownInt=n;pct.textContent=n+'%';}
-        requestAnimationFrame(step);
+    bar.style.transformOrigin='left center';bar.style.transform='scaleX(0)';bar.style.width='100%';
+    bar.setAttribute('role','progressbar');bar.setAttribute('aria-valuemin','0');bar.setAttribute('aria-valuemax','100');
+    let pct=sp.querySelector('.loader-pct');if(!pct){pct=document.createElement('p');pct.className='loader-pct';pct.textContent='0%';track.parentNode.insertBefore(pct,track.nextSibling);}
+    let shown=0,last=performance.now();
+    const draw=function(now){
+        if(!sp.isConnected||sp.classList.contains('hide'))return;
+        const dt=Math.min(80,now-last);last=now;
+        const target=Math.max(0,Math.min(100,Number(window.__hvIntroTarget)||8));
+        const blend=1-Math.exp(-dt/145);shown+=(target-shown)*blend;
+        if(Math.abs(target-shown)<0.18)shown=target;
+        bar.style.transform='scaleX('+(shown/100).toFixed(4)+')';
+        const n=Math.round(shown);if(pct.textContent!==n+'%')pct.textContent=n+'%';
+        bar.setAttribute('aria-valuenow',String(n));
+        requestAnimationFrame(draw);
     };
-    requestAnimationFrame(step);
+    requestAnimationFrame(draw);
 }
 function hvHideIntro(sp){
+    if(!sp||sp.classList.contains('hide'))return;
     sp.classList.add('hide');
-    setTimeout(function(){sp.style.display='none';const ic=document.getElementById('introCanvas');if(ic)ic.remove();},650);
+    setTimeout(function(){sp.style.display='none';const ic=document.getElementById('introCanvas');if(ic)ic.remove();},480);
 }
 function hvHideIntroWhenReady(min,max){
     const t0=performance.now();
     const tick=function(){
         const sp=document.getElementById('introSplash');if(!sp||sp.classList.contains('hide'))return;
-        const el=performance.now()-t0;const booting=SupabaseDB._bootP&&!window.__hvBootDone;
-        if(el>=min&&(!booting||el>=max)){hvHideIntro(sp);return;}
-        setTimeout(tick,100);
+        const elapsed=performance.now()-t0;
+        const pending=!!(SupabaseDB&&SupabaseDB._bootP&&!window.__hvBootDone);
+        if(elapsed>=min&&(!pending||elapsed>=max)){
+            if(pending){hvIntroSetProgress(100,'Giao diện đã sẵn sàng · Supabase tiếp tục đồng bộ nền');}
+            else if(!window.__hvBootDone){
+                const msg=(typeof SupabaseDB!=='undefined'&&SupabaseDB.getSyncMessage)?SupabaseDB.getSyncMessage():'Giao diện đã sẵn sàng';
+                hvIntroSetProgress(100,msg+' · Có thể tiếp tục sử dụng');
+            }else if((Number(window.__hvIntroTarget)||0)<100){hvIntroSetProgress(100,'Giao diện đã sẵn sàng');}
+            setTimeout(function(){hvHideIntro(sp);},220);return;
+        }
+        setTimeout(tick,70);
     };
     setTimeout(tick,min);
 }
 (function(){const _ri=runIntroAnimation;runIntroAnimation=function(){const r=_ri.apply(this,arguments);try{hvEnhanceIntro();}catch(e){console.warn('intro',e);}return r;};})();
-

@@ -1,5 +1,5 @@
 /* =====================================================================
-   v5.1 · HỌC LIỆU VẬT LÍ (bài giảng · mô phỏng · thí nghiệm · dữ liệu · video · hình ảnh)
+   v5.3 · HỌC LIỆU VẬT LÍ (bài giảng · mô phỏng · thí nghiệm · dữ liệu · video · hình ảnh)
    ===================================================================== */
 let materialsData=[];
 try{materialsData=JSON.parse(safeGetItem('hv_materials','[]'))||[];}catch(_){materialsData=[];}
