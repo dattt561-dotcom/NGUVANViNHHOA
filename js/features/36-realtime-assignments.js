@@ -70,11 +70,11 @@ function hvAsgBrief(a,opts){
     const E=escapeHtml;const atts=(a.attachments||[]).filter(function(x){return hvSafeSrc(x.dataUrl||x.url);});
     const imgs=atts.filter(function(x){return /^image\//.test(x.type||'');});const files=atts.filter(function(x){return imgs.indexOf(x)===-1;});
     const ts=hvParseDate(a.createdAt);
-    let h='<div style="display:flex;flex-wrap:wrap;gap:6px 14px;font-size:11.5px" class="text-ink-500"><span><i class="fa-solid fa-paper-plane text-blue-500"></i> Giao lúc <b>'+E(formatCreated(a.createdAt))+'</b> <span class="hv-ago" data-ts="'+(isNaN(ts)?'':ts)+'">('+E(hvAgo(a.createdAt))+')</span></span><span><i class="fa-solid fa-calendar-day text-red-500"></i> Hạn <b>'+E(formatDeadline(a.deadline))+'</b></span><span><i class="fa-solid fa-hourglass-half text-amber-500"></i> '+E(formatCountdown(a.deadline))+'</span>'+(a.timeLimit>0?'<span><i class="fa-regular fa-clock text-emerald-600"></i> Giới hạn <b>'+a.timeLimit+' phút</b></span>':'')+'</div>';
+    let h='<div style="display:flex;flex-wrap:wrap;gap:6px 14px;font-size:11.5px" class="text-ink-500"><span><i class="fa-solid fa-paper-plane text-blue-500"></i> Giao lúc <b>'+E(formatCreated(a.createdAt))+'</b> <span class="hv-ago" data-ts="'+(isNaN(ts)?'':ts)+'">('+E(hvAgo(a.createdAt))+')</span></span><span><i class="fa-solid fa-calendar-day text-cyan-600"></i> Hạn <b>'+E(formatDeadline(a.deadline))+'</b></span><span><i class="fa-solid fa-hourglass-half text-amber-500"></i> '+E(formatCountdown(a.deadline))+'</span>'+(a.timeLimit>0?'<span><i class="fa-regular fa-clock text-emerald-600"></i> Giới hạn <b>'+a.timeLimit+' phút</b></span>':'')+'</div>';
     if(a.description)h+='<div class="ex-body">'+hvFormatExamHtml(a.description)+'</div>';
-    if(a.readingPassage)h+='<details style="margin-top:12px"'+((opts&&opts.open)?' open':'')+'><summary style="cursor:pointer;font-weight:800;font-size:13px">📖 Ngữ liệu đọc hiểu</summary><div class="ex-body">'+hvFormatExamHtml(a.readingPassage)+'</div></details>';
+    if(a.readingPassage)h+='<details style="margin-top:12px"'+((opts&&opts.open)?' open':'')+'><summary style="cursor:pointer;font-weight:800;font-size:13px">📊 Dữ kiện / mô tả hiện tượng</summary><div class="ex-body">'+hvFormatExamHtml(a.readingPassage)+'</div></details>';
     if(imgs.length)h+='<div class="mat-imgs">'+imgs.map(function(x){return '<img src="'+E(x.dataUrl||x.url)+'" alt="'+E(x.name||'Ảnh đề')+'" loading="lazy" decoding="async" onclick="hvLightbox(this.src)">';}).join('')+'</div>';
-    if(files.length)h+='<div style="margin-top:12px">'+files.map(function(x){const u=x.dataUrl||x.url;return '<a class="mat-file" style="text-decoration:none;color:inherit" href="'+E(u)+'" download="'+E(x.name||'file')+'" target="_blank" rel="noopener noreferrer"><i class="fa-solid fa-file-arrow-down" style="color:#2563eb"></i><span class="n">'+E(x.name||'file')+'</span><span class="text-ink-400">'+(x.size?Math.max(1,Math.round(x.size/1024))+' KB':'')+'</span><b style="color:#dc2626;font-size:11px">Tải về</b></a>';}).join('')+'</div>';
+    if(files.length)h+='<div style="margin-top:12px">'+files.map(function(x){const u=x.dataUrl||x.url;return '<a class="mat-file" style="text-decoration:none;color:inherit" href="'+E(u)+'" download="'+E(x.name||'file')+'" target="_blank" rel="noopener noreferrer"><i class="fa-solid fa-file-arrow-down" style="color:#2563eb"></i><span class="n">'+E(x.name||'file')+'</span><span class="text-ink-400">'+(x.size?Math.max(1,Math.round(x.size/1024))+' KB':'')+'</span><b style="color:#0891b2;font-size:11px">Tải về</b></a>';}).join('')+'</div>';
     if(!a.description&&!a.readingPassage&&!atts.length)h+='<p class="text-xs text-ink-400 italic" style="margin-top:10px">Giáo viên chưa đính kèm nội dung đề — hãy xem tiêu đề, đề tài và hạn nộp.</p>';
     return h;
 }
@@ -82,7 +82,7 @@ function hvRenderAssignmentBrief(id){
     const p=document.getElementById('assignmentBriefPanel');if(!p)return;
     const a=assignmentsData.find(function(x){return x.id===id;});
     if(!a){p.classList.add('hidden');p.innerHTML='';return;}
-    p.innerHTML='<div style="display:flex;align-items:center;gap:8px;margin-bottom:8px"><i class="fa-solid fa-file-lines text-red-500"></i><b style="font-size:15px">Đề bài: '+escapeHtml(a.title||'')+'</b></div>'+hvAsgBrief(a);
+    p.innerHTML='<div style="display:flex;align-items:center;gap:8px;margin-bottom:8px"><i class="fa-solid fa-file-lines text-cyan-600"></i><b style="font-size:15px">Đề bài: '+escapeHtml(a.title||'')+'</b></div>'+hvAsgBrief(a);
     const _sv=document.getElementById('splitView');p.classList.toggle('hidden',!!(_sv&&!_sv.classList.contains('hidden')));
 }
 function hvOpenAssignmentView(id){
@@ -90,7 +90,7 @@ function hvOpenAssignmentView(id){
     let m=document.getElementById('hvAsgView');
     if(!m){m=document.createElement('div');m.id='hvAsgView';m.className='mat-modal';m.onclick=function(e){if(e.target===m)hvCloseAssignmentView();};m.innerHTML='<div class="mat-box wide"><div id="hvAsgViewBody"></div></div>';document.body.appendChild(m);}
     const E=escapeHtml;const canDo=!isTeacherRole();
-    document.getElementById('hvAsgViewBody').innerHTML='<div style="display:flex;justify-content:space-between;gap:10px;align-items:flex-start"><div style="min-width:0"><span class="mat-tag" style="background:rgba(220,38,38,.12);color:#dc2626">'+E(a.type||'')+'</span><h3 style="font-family:Outfit,sans-serif;font-weight:900;font-size:21px;line-height:1.25;margin-top:6px;word-break:break-word">'+E(a.title||'')+'</h3><div class="text-ink-500" style="font-size:12px;margin-top:2px">Đề tài: '+E(a.topic||'—')+'</div></div><button onclick="hvCloseAssignmentView()" aria-label="Đóng" style="background:none;border:0;font-size:18px;cursor:pointer;color:inherit"><i class="fa-solid fa-xmark"></i></button></div><div style="margin-top:12px">'+hvAsgBrief(a)+'</div>'+(canDo?'<div style="margin-top:16px;display:flex;justify-content:flex-end"><button class="cm-go" onclick="hvCloseAssignmentView();startSubmitFromAssignment(\''+E(a.id)+'\')"><i class="fa-solid fa-pen-nib"></i> Làm bài này</button></div>':'');
+    document.getElementById('hvAsgViewBody').innerHTML='<div style="display:flex;justify-content:space-between;gap:10px;align-items:flex-start"><div style="min-width:0"><span class="mat-tag" style="background:rgba(8,145,178,.12);color:#0891b2">'+E(a.type||'')+'</span><h3 style="font-family:Outfit,sans-serif;font-weight:900;font-size:21px;line-height:1.25;margin-top:6px;word-break:break-word">'+E(a.title||'')+'</h3><div class="text-ink-500" style="font-size:12px;margin-top:2px">Đề tài: '+E(a.topic||'—')+'</div></div><button onclick="hvCloseAssignmentView()" aria-label="Đóng" style="background:none;border:0;font-size:18px;cursor:pointer;color:inherit"><i class="fa-solid fa-xmark"></i></button></div><div style="margin-top:12px">'+hvAsgBrief(a)+'</div>'+(canDo?'<div style="margin-top:16px;display:flex;justify-content:flex-end"><button class="cm-go" onclick="hvCloseAssignmentView();startSubmitFromAssignment(\''+E(a.id)+'\')"><i class="fa-solid fa-pen-nib"></i> Làm bài này</button></div>':'');
     m.style.display='flex';
 }
 function hvCloseAssignmentView(){const m=document.getElementById('hvAsgView');if(m)m.style.display='none';}
@@ -125,7 +125,7 @@ function initBgCanvasMain(canvasArg){
     const P=[];for(let i=0;i<target;i++)P.push(mk());
     let dark=document.documentElement.getAttribute('data-theme')==='dark';
     const setCols=function(){
-        window.__hvCols=dark?['rgba(239,68,68,0.5)','rgba(16,185,129,0.5)','rgba(37,99,235,0.4)']:['rgba(220,38,38,0.35)','rgba(5,150,105,0.3)','rgba(37,99,235,0.25)'];
+        window.__hvCols=dark?['rgba(239,68,68,0.5)','rgba(16,185,129,0.5)','rgba(37,99,235,0.4)']:['rgba(8,145,178,0.35)','rgba(5,150,105,0.3)','rgba(37,99,235,0.25)'];
         const base=dark?0.15:0.1,rgb=dark?'239,68,68':'220,38,38';window.__hvLines=[0.8,0.45,0.15].map(function(k){return 'rgba('+rgb+','+(base*k).toFixed(3)+')';});
     };setCols();
     const mouse={x:-9999,y:-9999};
@@ -173,7 +173,7 @@ function initIntroCanvas(){
         ctx.fillStyle='rgba(10,5,20,0.15)';ctx.fillRect(0,0,w,h);
         for(let i=0;i<N;i++){const p=P[i];p.x+=p.vx*dt;p.y+=p.vy*dt;if(p.x<0||p.x>w)p.vx*=-1;if(p.y<0||p.y>h)p.vy*=-1;const gs=p.r*8+10;ctx.drawImage(sprites[p.k],p.x-gs/2,p.y-gs/2,gs,gs);}
         for(let b=0;b<3;b++){
-            ctx.strokeStyle='rgba(220,38,38,'+[0.16,0.09,0.03][b]+')';ctx.lineWidth=0.5;ctx.beginPath();
+            ctx.strokeStyle='rgba(8,145,178,'+[0.16,0.09,0.03][b]+')';ctx.lineWidth=0.5;ctx.beginPath();
             for(let i=0;i<N;i++){const a=P[i];for(let j=i+1;j<N;j++){const q=P[j];const dx=a.x-q.x,dy=a.y-q.y,d2=dx*dx+dy*dy;if(d2>=10000)continue;const bb=d2<1600?0:(d2<4900?1:2);if(bb!==b)continue;ctx.moveTo(a.x,a.y);ctx.lineTo(q.x,q.y);}}
             ctx.stroke();
         }

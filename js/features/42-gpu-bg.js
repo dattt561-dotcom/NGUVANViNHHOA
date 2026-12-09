@@ -9,9 +9,9 @@
 const HV_GPU_WORKER = String.raw`
 var KEEP={},cv=null,W=0,H=0,dpr=1,dark=false,run=true,be=null,backend='',P=[],mouse={x:-9999,y:-9999};
 var LEVELS=[{s:1,n:64},{s:0.75,n:44},{s:0.5,n:28},{s:0.35,n:20}],lvl=0,t0=0,last=0;
-var DOT_L=[[0.86,0.15,0.15,0.38],[0.02,0.59,0.41,0.34],[0.15,0.39,0.92,0.3]];
-var DOT_D=[[0.94,0.27,0.27,0.5],[0.06,0.72,0.5,0.5],[0.15,0.39,0.92,0.42]];
-var BCOL=[[0.937,0.267,0.267],[0.063,0.725,0.506],[0.231,0.51,0.965],[0.961,0.62,0.043]];
+var DOT_L=[[0.03,0.57,0.70,0.38],[0.02,0.42,0.60,0.34],[0.15,0.39,0.72,0.3]];
+var DOT_D=[[0.25,0.75,0.88,0.5],[0.06,0.58,0.72,0.5],[0.15,0.39,0.82,0.42]];
+var BCOL=[[0.03,0.57,0.70],[0.02,0.42,0.60],[0.14,0.39,0.85],[0.22,0.74,0.90]];
 var G={win:[],wt:0,warm:0,fastMin:99,hz:0,bad:0,good:0,cool:0};
 function snapHz(x){var c=[60,75,90,100,120,144,165,240],b=60,d=1e9;for(var i=0;i<c.length;i++){var e=Math.abs(c[i]-x);if(e<d){d=e;b=c[i];}}return b;}
 function mkP(){var r=Math.random()*1.8+0.5;return {x:Math.random()*W,y:Math.random()*H,vx:(Math.random()-0.5)*0.4,vy:(Math.random()-0.5)*0.4,r:r,k:Math.floor(r*3)%3};}
@@ -62,7 +62,7 @@ function mkGL(canvas){
     draw:function(t,k,nd,nl,bl){
       gl.clearColor(0,0,0,0);gl.clear(gl.COLOR_BUFFER_BIT);
       gl.useProgram(aur);gl.uniform2f(uA.res,canvas.width,canvas.height);gl.uniform1f(uA.k,k);gl.uniform4fv(uA.b,bl);gl.uniform3fv(uA.c,colArr);gl.bindVertexArray(null);gl.drawArrays(gl.TRIANGLES,0,3);
-      if(nl){gl.useProgram(lin);gl.uniform2f(uL.v,W,H);gl.uniform3f(uL.c,dark?0.94:0.86,dark?0.27:0.15,dark?0.27:0.15);gl.bindVertexArray(vaoL);gl.bindBuffer(gl.ARRAY_BUFFER,bufL);gl.bufferData(gl.ARRAY_BUFFER,linesBuf.subarray(0,nl*6),gl.DYNAMIC_DRAW);gl.drawArrays(gl.LINES,0,nl*2);}
+      if(nl){gl.useProgram(lin);gl.uniform2f(uL.v,W,H);gl.uniform3f(uL.c,dark?0.25:0.03,dark?0.75:0.57,dark?0.88:0.70);gl.bindVertexArray(vaoL);gl.bindBuffer(gl.ARRAY_BUFFER,bufL);gl.bufferData(gl.ARRAY_BUFFER,linesBuf.subarray(0,nl*6),gl.DYNAMIC_DRAW);gl.drawArrays(gl.LINES,0,nl*2);}
       gl.useProgram(dot);gl.uniform2f(uD.v,W,H);gl.uniform1f(uD.k,k);gl.bindVertexArray(vaoD);gl.bindBuffer(gl.ARRAY_BUFFER,bufD);gl.bufferData(gl.ARRAY_BUFFER,dotsBuf.subarray(0,nd*7),gl.DYNAMIC_DRAW);gl.drawArrays(gl.POINTS,0,nd);
     }};
 }

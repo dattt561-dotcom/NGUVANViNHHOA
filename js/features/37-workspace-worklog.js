@@ -61,7 +61,7 @@ function hvFormatExamHtml(text){
 }
 function hvFormatField(id){
     const el=document.getElementById(id);if(!el)return;const v=el.value;if(!v.trim()){showToast('Chưa có nội dung để định dạng','error');return;}
-    el.value=hvAutoBreakText(v);el.rows=Math.min(20,Math.max(6,el.value.split('\n').length+1));showToast('Đã tự định dạng thơ/văn — thầy/cô có thể chỉnh lại','success');
+    el.value=hvAutoBreakText(v);el.rows=Math.min(20,Math.max(6,el.value.split('\n').length+1));showToast('Đã chuẩn hóa trình bày nội dung — thầy/cô có thể chỉnh lại','success');
 }
 
 /* ----- Bàn làm bài 2 bên ----- */
@@ -151,7 +151,7 @@ function hvResumeHtml(){
     if(typeof hvRoleKey!=='function'||hvRoleKey()!=='s')return '';const list=hvDraftList();if(!list.length)return '';const E=escapeHtml;
     return '<div class="hv-sec">📝 Bài đang làm dở</div><div class="hv-tiles" style="margin-top:6px">'+list.map(function(d,i){
         const a=d.aid?assignmentsData.find(function(x){return x.id===d.aid;}):null;const title=a?a.title:'Bài viết nháp';
-        return '<button class="hv-tile" style="animation-delay:'+i*60+'ms" onclick="'+(d.aid&&a?'startSubmitFromAssignment(\''+E(d.aid)+'\')':'switchTab(\'submit\')')+'"><div class="hv-tile-ic" style="background:linear-gradient(135deg,#f59e0b,#dc2626)"><i class="fa-solid fa-pen-nib"></i></div><div style="min-width:0;flex:1"><b>'+E(title)+'</b><p>Em đã viết <b>'+d.words+'</b> từ. Bấm để viết tiếp — nội dung đã được tự lưu.</p><div class="meta"><span class="hv-stat">Lưu '+E(hvAgo(d.ts))+'</span><span class="hv-go">Viết tiếp →</span></div></div></button>';
+        return '<button class="hv-tile" style="animation-delay:'+i*60+'ms" onclick="'+(d.aid&&a?'startSubmitFromAssignment(\''+E(d.aid)+'\')':'switchTab(\'submit\')')+'"><div class="hv-tile-ic" style="background:linear-gradient(135deg,#f59e0b,#0891b2)"><i class="fa-solid fa-pen-nib"></i></div><div style="min-width:0;flex:1"><b>'+E(title)+'</b><p>Em đã viết <b>'+d.words+'</b> từ. Bấm để viết tiếp — nội dung đã được tự lưu.</p><div class="meta"><span class="hv-stat">Lưu '+E(hvAgo(d.ts))+'</span><span class="hv-go">Viết tiếp →</span></div></div></button>';
     }).join('')+'</div>';
 }
 (function(){
@@ -275,7 +275,7 @@ function hvWLDraw(aid){
     const cnt=function(s){return rows.filter(function(r){return r.status===s;}).length;};
     const totalLeaves=rows.reduce(function(a,r){return a+(r.ag?r.ag.leaves:0);},0);const risky=rows.filter(function(r){return r.ag&&r.ag.leaves>=3;}).length;
     const card=function(l,v,c){return '<div class="glass-card p-4 rounded-2xl"><p class="text-[10px] font-black uppercase tracking-widest text-ink-500">'+l+'</p><p class="text-2xl font-black mt-1 '+c+'">'+v+'</p></div>';};
-    sm.innerHTML=card('Đang làm',cnt('doing'),'text-blue-600')+card('Đã nộp',cnt('done'),'text-emerald-600')+card('Chưa vào',cnt('none'),'text-ink-500')+card('Tổng lượt thoát',totalLeaves,'text-amber-600')+card('HS thoát ≥ 3 lần',risky,'text-red-600');
+    sm.innerHTML=card('Đang làm',cnt('doing'),'text-blue-600')+card('Đã nộp',cnt('done'),'text-emerald-600')+card('Chưa vào',cnt('none'),'text-ink-500')+card('Tổng lượt thoát',totalLeaves,'text-amber-600')+card('HS thoát ≥ 3 lần',risky,'text-cyan-700');
     const stl={doing:['wl-ok','🟢 Đang làm'],abandon:['wl-warn','🟠 Bỏ dở'],done:['wl-ok','✅ Đã nộp'],none:['wl-mute','⚪ Chưa vào']};
     if(window.__wlErr){tb.innerHTML='<tbody><tr><td class="cm-empty">⚠️ Chưa đọc được nhật ký: '+E(window.__wlErr)+'<br>Hãy chạy SQL tạo bảng <b>work_logs</b> trong Supabase.</td></tr></tbody>';return;}
     tb.innerHTML='<thead><tr><th>#</th><th>Học sinh</th><th>Trạng thái</th><th>Số lần thoát</th><th>Tổng thời gian ngoài màn hình</th><th>Lần thoát gần nhất</th><th>Đã viết</th><th></th></tr></thead><tbody>'+(rows.length?rows.map(function(r,i){
@@ -289,7 +289,7 @@ function hvWLDetail(sid){
     let m=document.getElementById('hvWLView');
     if(!m){m=document.createElement('div');m.id='hvWLView';m.className='mat-modal';m.onclick=function(e){if(e.target===m)m.style.display='none';};m.innerHTML='<div class="mat-box"><div id="hvWLViewBody"></div></div>';document.body.appendChild(m);}
     const E=escapeHtml;const lab={start:'🚀 Bắt đầu làm bài',hide:'🚪 Rời màn hình / chuyển tab',blur:'🪟 Chuyển sang cửa sổ khác',back:'↩️ Quay lại màn hình',close:'❌ Đóng trang'};
-    document.getElementById('hvWLViewBody').innerHTML='<div style="display:flex;justify-content:space-between;align-items:center"><h3 style="font-family:Outfit,sans-serif;font-weight:900;font-size:19px">🕒 Nhật ký: '+E(ag.name)+'</h3><button onclick="document.getElementById(\'hvWLView\').style.display=\'none\'" style="background:none;border:0;font-size:18px;cursor:pointer;color:inherit"><i class="fa-solid fa-xmark"></i></button></div><p class="text-xs text-ink-500" style="margin:6px 0 10px">Thoát <b>'+ag.leaves+'</b> lần · tổng <b>'+hvFmtDur(ag.away)+'</b> ngoài màn hình · đã viết '+ag.len+' ký tự'+(ag.lim?' · giới hạn <b>'+ag.lim+' phút</b>'+(ag.to?' · <b style="color:#dc2626">hết giờ, hệ thống tự nộp</b>':''):'')+'</p>'+ag.events.map(function(e){return '<div class="wl-tl"><span class="tm">'+E(hvFmtClock(e.t))+'</span><span>'+(lab[e.k]||E(e.k))+(e.k==='back'?' <b>(vắng '+hvFmtDur(e.d||0)+')</b>':'')+'</span></div>';}).join('');
+    document.getElementById('hvWLViewBody').innerHTML='<div style="display:flex;justify-content:space-between;align-items:center"><h3 style="font-family:Outfit,sans-serif;font-weight:900;font-size:19px">🕒 Nhật ký: '+E(ag.name)+'</h3><button onclick="document.getElementById(\'hvWLView\').style.display=\'none\'" style="background:none;border:0;font-size:18px;cursor:pointer;color:inherit"><i class="fa-solid fa-xmark"></i></button></div><p class="text-xs text-ink-500" style="margin:6px 0 10px">Thoát <b>'+ag.leaves+'</b> lần · tổng <b>'+hvFmtDur(ag.away)+'</b> ngoài màn hình · đã viết '+ag.len+' ký tự'+(ag.lim?' · giới hạn <b>'+ag.lim+' phút</b>'+(ag.to?' · <b style="color:#0891b2">hết giờ, hệ thống tự nộp</b>':''):'')+'</p>'+ag.events.map(function(e){return '<div class="wl-tl"><span class="tm">'+E(hvFmtClock(e.t))+'</span><span>'+(lab[e.k]||E(e.k))+(e.k==='back'?' <b>(vắng '+hvFmtDur(e.d||0)+')</b>':'')+'</span></div>';}).join('');
     m.style.display='flex';
 }
 function hvWLExport(){

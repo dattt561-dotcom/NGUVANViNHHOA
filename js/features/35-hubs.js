@@ -2,7 +2,7 @@
    v4.6 · CHIA NHỎ CHỨC NĂNG: Trang chủ → Nhóm → Ô chức năng
    ===================================================================== */
 let HV_HUBS=[],hvHubQ='';
-const HV_HUB_COLORS=[['#dc2626','#f97316'],['#059669','#14b8a6'],['#2563eb','#6366f1'],['#7c3aed','#db2777'],['#d97706','#eab308'],['#0891b2','#2563eb']];
+const HV_HUB_COLORS=[['#0891b2','#f97316'],['#059669','#14b8a6'],['#2563eb','#6366f1'],['#7c3aed','#db2777'],['#d97706','#eab308'],['#0891b2','#2563eb']];
 const HV_HUB_DESC={'Dạy học':'Soạn, giao và chấm bài cho học sinh','Lớp & HS':'Quản lý lớp, học sinh, điểm số và học bạ','Tương tác':'Trao đổi, học online và khen thưởng','Hệ thống':'Công cụ, lịch sử, nhập file và cài đặt','Tổng quan':'Bức tranh toàn trường bằng số liệu','Quản lý':'Giáo viên, học sinh, lớp, lịch và học liệu','Học vụ':'Lịch sử điểm và học bạ số','Học tập':'Làm bài, ôn kiến thức và đọc tài liệu','Luyện tập':'Thi đua, thi thử và rèn kỹ năng','Cá nhân':'Năng lực và thành tích của riêng em','Kết nối':'Hỏi thầy cô, trò chuyện và nhờ trợ lý AI','Chức năng':'Các chức năng của tài khoản'};
 /* mô tả: d = chung, t = giáo viên, s = học sinh, a = admin; mỗi mục [mô tả, "Dùng khi…"] */
 const HV_INFO={
@@ -10,7 +10,7 @@ assignments:{t:['Giao bài tập mới cho lớp: nhập đề, thêm file Word/
 submissions:{d:['Xem bài học sinh đã nộp, chấm điểm, viết nhận xét; xuất tài khoản lớp (Xuất TK).','Dùng khi: cần chấm bài hoặc xem ai đã nộp']},
 rubric:{d:['Chấm theo tiêu chí (Rubric) cho từng học sinh để đánh giá năng lực chi tiết.','Dùng khi: muốn chấm kỹ theo từng tiêu chí']},
 khbd:{d:['Soạn và lưu kế hoạch bài dạy (giáo án) của thầy/cô.','Dùng khi: chuẩn bị tiết dạy mới']},
-materials:{t:['Đăng bài giảng, tiết dạy online, tác phẩm, video, hình ảnh minh họa cho học sinh tham khảo.','Dùng khi: muốn chia sẻ tài liệu cho lớp'],s:['Học liệu thầy cô đăng: bài giảng, tiết dạy online, tác phẩm, video, hình ảnh.','Dùng khi: cần tài liệu để học hoặc xem lại bài'],a:['Xem và quản lý học liệu mà các giáo viên đã đăng.','Dùng khi: kiểm tra học liệu của trường']},
+materials:{t:['Đăng bài giảng, tiết dạy online, thí nghiệm, mô phỏng, dữ liệu và hình ảnh minh họa cho học sinh tham khảo.','Dùng khi: muốn chia sẻ tài liệu cho lớp'],s:['Học liệu thầy cô đăng: bài giảng, tiết dạy online, thí nghiệm, mô phỏng, dữ liệu và hình ảnh.','Dùng khi: cần tài liệu để học hoặc xem lại bài'],a:['Xem và quản lý học liệu mà các giáo viên đã đăng.','Dùng khi: kiểm tra học liệu của trường']},
 classes:{t:['Tạo lớp, xem mã lớp, xem danh sách và tài khoản học sinh từng lớp.','Dùng khi: tạo lớp mới hoặc thêm học sinh'],a:['Xem và quản lý tất cả các lớp trong trường.','Dùng khi: cần kiểm tra lớp của giáo viên']},
 students:{t:['Sổ điểm & tài khoản học sinh: nhập điểm TX/GK/CK, xuất tài khoản theo lớp, xóa danh sách lớp.','Dùng khi: nhập điểm hoặc phát tài khoản cho lớp'],a:['Danh sách học sinh toàn trường theo lớp.','Dùng khi: tra cứu hoặc chỉnh thông tin học sinh']},
 dashboard:{d:['Thống kê điểm số và tiến độ nộp bài theo lớp bằng biểu đồ.','Dùng khi: muốn nắm tình hình cả lớp']},
@@ -29,14 +29,14 @@ schedule:{d:['Lịch trình: sự kiện, kiểm tra, hạn chót của trườn
 feedback:{d:['Đánh giá & báo lỗi do người dùng gửi; kiểm duyệt bài cộng đồng bị báo cáo.','Dùng khi: muốn biết lỗi ở đâu để sửa']},
 backup:{d:['Sao lưu và khôi phục dữ liệu hệ thống.','Dùng khi: muốn lưu bản dự phòng hoặc khôi phục']},
 submit:{d:['Viết hoặc dán bài làm rồi nộp cho giáo viên. Thấy thông báo thành công mới là đã nộp.','Dùng khi: đã làm xong và muốn nộp bài']},
-mindmap:{d:['Vẽ sơ đồ tư duy để hệ thống kiến thức tác phẩm.','Dùng khi: ôn bài hoặc lập dàn ý']},
-flashcards:{d:['Thẻ ghi nhớ 3D để ôn tác giả, tác phẩm, từ ngữ.','Dùng khi: cần học thuộc nhanh']},
-creative:{d:['Gợi ý và luyện viết mở bài sáng tạo.','Dùng khi: bí ý khi viết bài']},
-library:{d:['Thư viện tác phẩm và tài liệu tham khảo có sẵn.','Dùng khi: muốn đọc thêm tác phẩm']},
+mindmap:{d:['Vẽ sơ đồ tư duy để hệ thống kiến thức khái niệm và định luật.','Dùng khi: ôn bài hoặc lập dàn ý']},
+flashcards:{d:['Thẻ ghi nhớ 3D để ôn công thức, đơn vị SI và định luật.','Dùng khi: cần học thuộc nhanh']},
+creative:{d:['Gợi ý và trình bày lời giải mở bài sáng tạo.','Dùng khi: bí ý khi viết bài']},
+library:{d:['Thư viện công thức, lời giải mẫu và phiếu thí nghiệm.','Dùng khi: muốn tìm hiểu thêm kiến thức Vật lí']},
 kahoot:{d:['Đấu trường: thi đua trả lời câu hỏi và xem bảng xếp hạng.','Dùng khi: muốn thi đua vui cùng bạn']},
 examroom:{d:['Phòng thi thử tính giờ, có giám sát chống gian lận.','Dùng khi: muốn thử sức như thi thật']},
-voice:{d:['Luyện đọc diễn cảm bằng giọng nói.','Dùng khi: luyện đọc thơ, văn']},
-annotation:{d:['Bình giảng: ghi chú, đánh dấu và phân tích đoạn văn.','Dùng khi: phân tích đoạn trích']},
+voice:{d:['Ghi âm phần thuyết minh thí nghiệm hoặc giải thích hiện tượng.','Dùng khi: thuyết minh quy trình thí nghiệm']},
+annotation:{d:['Phân tích dữ liệu: ghi chú, đánh dấu và nhận xét bảng số liệu/đồ thị.','Dùng khi: phân tích đồ thị hoặc kết quả thí nghiệm']},
 trends:{d:['Xu hướng đề: thống kê dạng đề thường gặp.','Dùng khi: định hướng ôn thi']},
 gdpt:{d:['Năng lực GDPT: biểu đồ radar năng lực của em.','Dùng khi: muốn biết điểm mạnh, điểm yếu']},
 companion:{d:['Trợ lý AI: gợi ý ý tưởng, soát lỗi, chấm thử, hỏi đáp (cần cấu hình AI).','Dùng khi: cần người hỗ trợ khi tự học']},
@@ -77,7 +77,7 @@ function hvBuildHubs(){
     HV_HUBS=HV_HUBS.filter(function(h){return h.tabs.length;});
     const cols=['red','emerald','blue','violet','amber','cyan'];
     HV_HUBS.forEach(function(h,i){h.id='hub-'+i;h.color=HV_HUB_COLORS[i%HV_HUB_COLORS.length];});
-    nav.innerHTML=navBtn('home','fa-house','Trang chủ','text-red-500')+HV_HUBS.map(function(h,i){return navBtn(h.id,h.icon.replace(/^fa-solid\s+/,''),h.title,'text-'+cols[i%6]+'-500');}).join('');
+    nav.innerHTML=navBtn('home','fa-house','Trang chủ','text-cyan-600')+HV_HUBS.map(function(h,i){return navBtn(h.id,h.icon.replace(/^fa-solid\s+/,''),h.title,'text-'+cols[i%6]+'-500');}).join('');
 }
 function hvSetCrumb(html){const c=document.getElementById('hvCrumb');if(!c)return;if(!html){c.classList.add('hidden');c.innerHTML='';return;}c.classList.remove('hidden');c.innerHTML=html;}
 function hvCrumbFor(id){
@@ -115,7 +115,7 @@ function hvRenderHub(id){
     if(id==='home'){
         const hr=new Date().getHours();const greet=hr<11?'Chào buổi sáng':hr<14?'Chào buổi trưa':hr<18?'Chào buổi chiều':'Chào buổi tối';
         const quick=(HV_QUICK[hvRoleKey()]||[]).filter(function(q){return hvAllTabs().some(function(x){return x.t.id===q[1];});});
-        head='<div class="hv-hero" style="background-image:linear-gradient(120deg,#dc2626,#db2777 35%,#7c3aed 65%,#2563eb)"><span class="big">📚</span><h2>'+greet+', '+E(currentUser?currentUser.name:'')+'! 👋</h2><p>Chọn một <b>nhóm chức năng</b> bên dưới. Mỗi nhóm có các ô nhỏ — bấm vào ô để dùng ngay. Mỗi ô đều ghi rõ <b>làm được gì</b> và <b>dùng khi nào</b>.</p><div class="chips"><span>👤 '+E(role)+'</span><span>🧩 '+HV_HUBS.length+' nhóm</span><span>🔧 '+hvAllTabs().length+' chức năng</span></div></div>'+hvResumeHtml()+
+        head='<div class="hv-hero" style="background-image:linear-gradient(120deg,#0e7490,#0891b2 42%,#2563eb 78%,#164e63)"><span class="big">⚛️</span><h2>'+greet+', '+E(currentUser?currentUser.name:'')+'! 👋</h2><p>Chọn một <b>nhóm chức năng</b> bên dưới. Mỗi nhóm có các ô nhỏ — bấm vào ô để dùng ngay. Mỗi ô đều ghi rõ <b>làm được gì</b> và <b>dùng khi nào</b>.</p><div class="chips"><span>👤 '+E(role)+'</span><span>🧩 '+HV_HUBS.length+' nhóm</span><span>🔧 '+hvAllTabs().length+' chức năng</span></div></div>'+hvResumeHtml()+
         (quick.length?'<div class="hv-sec">🚀 Bắt đầu nhanh</div><div class="hv-steps">'+quick.map(function(q,i){return '<button class="hv-step" onclick="switchTab(\''+E(q[1])+'\')"><span class="n">'+(i+1)+'</span><span class="t">'+E(q[0])+'</span></button>';}).join('')+'</div>':'')+
         '<div class="hv-sec">🗂️ Tất cả nhóm chức năng</div>';
     }else{

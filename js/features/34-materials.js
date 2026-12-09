@@ -1,9 +1,9 @@
 /* =====================================================================
-   v4.5 · HỌC LIỆU (bài giảng · tiết dạy online · tác phẩm · video · hình ảnh)
+   v5.1 · HỌC LIỆU VẬT LÍ (bài giảng · mô phỏng · thí nghiệm · dữ liệu · video · hình ảnh)
    ===================================================================== */
 let materialsData=[];
 try{materialsData=JSON.parse(safeGetItem('hv_materials','[]'))||[];}catch(_){materialsData=[];}
-const MAT_TYPES={lesson:{l:'Bài giảng',i:'fa-person-chalkboard',c:'linear-gradient(135deg,#2563eb,#6366f1)'},online:{l:'Tiết dạy online',i:'fa-video',c:'linear-gradient(135deg,#dc2626,#f97316)'},work:{l:'Tác phẩm',i:'fa-book-open',c:'linear-gradient(135deg,#059669,#14b8a6)'},video:{l:'Video',i:'fa-circle-play',c:'linear-gradient(135deg,#7c3aed,#db2777)'},image:{l:'Hình ảnh minh họa',i:'fa-image',c:'linear-gradient(135deg,#d97706,#eab308)'},other:{l:'Khác',i:'fa-folder-open',c:'linear-gradient(135deg,#475569,#64748b)'}};
+const MAT_TYPES={lesson:{l:'Bài giảng',i:'fa-person-chalkboard',c:'linear-gradient(135deg,#2563eb,#6366f1)'},online:{l:'Tiết dạy online',i:'fa-video',c:'linear-gradient(135deg,#0891b2,#f97316)'},work:{l:'Thí nghiệm / Mô phỏng',i:'fa-flask',c:'linear-gradient(135deg,#059669,#14b8a6)'},video:{l:'Video',i:'fa-circle-play',c:'linear-gradient(135deg,#7c3aed,#db2777)'},image:{l:'Hình ảnh minh họa',i:'fa-image',c:'linear-gradient(135deg,#d97706,#eab308)'},other:{l:'Khác',i:'fa-folder-open',c:'linear-gradient(135deg,#475569,#64748b)'}};
 let matFilter='all',matEditId=null,matPending=[],matExisting=[],matRemoved=[],matType='lesson';
 function hvSaveMaterials(){try{safeSetItem('hv_materials',JSON.stringify(materialsData));}catch(_){}}
 function matVisible(m){
@@ -34,7 +34,7 @@ function renderMaterials(){
     const chips=document.getElementById('matChips');
     if(chips){const cnt={};all.forEach(function(m){cnt[m.type]=(cnt[m.type]||0)+1;});chips.innerHTML='<button class="cm-chip '+(matFilter==='all'?'on':'')+'" onclick="matSetFilter(\'all\')">🌈 Tất cả ('+all.length+')</button>'+Object.keys(MAT_TYPES).filter(function(k){return cnt[k];}).map(function(k){return '<button class="cm-chip '+(matFilter===k?'on':'')+'" onclick="matSetFilter(\''+k+'\')">'+MAT_TYPES[k].l+' ('+cnt[k]+')</button>';}).join('');}
     const list=all.filter(function(m){return matFilter==='all'||m.type===matFilter;});
-    if(!list.length){grid.innerHTML='<div class="glass-card p-10 rounded-3xl text-center text-sm text-ink-500" style="grid-column:1/-1"><div style="font-size:42px">📚</div><b>Chưa có học liệu nào.</b><br>'+(teacher?'Bấm “Thêm học liệu” để chia sẻ bài giảng, video, tác phẩm cho học sinh.':'Khi thầy cô đăng học liệu, em sẽ thấy ở đây.')+'</div>';return;}
+    if(!list.length){grid.innerHTML='<div class="glass-card p-10 rounded-3xl text-center text-sm text-ink-500" style="grid-column:1/-1"><div style="font-size:42px">⚛️</div><b>Chưa có học liệu nào.</b><br>'+(teacher?'Bấm “Thêm học liệu” để chia sẻ bài giảng, video, thí nghiệm cho học sinh.':'Khi thầy cô đăng học liệu, em sẽ thấy ở đây.')+'</div>';return;}
     grid.innerHTML=list.map(function(m){
         const t=MAT_TYPES[m.type]||MAT_TYPES.other;const nf=(m.files||[]).length;
         const cls=(m.classIds||[]).slice(0,3).map(function(id){return '<span class="mat-tag" style="background:rgba(37,99,235,.12);color:#2563eb">'+escapeHtml(getClassLabel(id))+'</span>';}).join(' ');
@@ -43,7 +43,7 @@ function renderMaterials(){
         (m.desc?'<p class="text-xs text-ink-500" style="margin-top:10px;line-height:1.6;display:-webkit-box;-webkit-line-clamp:3;-webkit-box-orient:vertical;overflow:hidden">'+escapeHtml(m.desc)+'</p>':'')+
         '<div style="display:flex;flex-wrap:wrap;gap:6px;margin-top:10px;font-size:11px" class="text-ink-500">'+(m.url?'<span><i class="fa-solid fa-link"></i> Link</span>':'')+(nf?'<span><i class="fa-solid fa-paperclip"></i> '+nf+' file</span>':'')+(m.text?'<span><i class="fa-solid fa-align-left"></i> Văn bản</span>':'')+'</div>'+
         '<div style="display:flex;flex-wrap:wrap;gap:6px;margin-top:10px">'+cls+'</div>'+
-        '<div style="display:flex;justify-content:space-between;align-items:center;margin-top:12px;font-size:11px" class="text-ink-400"><span>'+escapeHtml(m.by||'')+' · '+new Date(m.ts||0).toLocaleDateString('vi-VN')+'</span>'+(mine?'<span onclick="event.stopPropagation()"><button class="cm-link" onclick="openMaterialModal(\''+cmId(m.id)+'\')">✏️ Sửa</button><button class="cm-link" style="color:#dc2626" onclick="deleteMaterial(\''+cmId(m.id)+'\')">🗑 Xóa</button></span>':'')+'</div></article>';
+        '<div style="display:flex;justify-content:space-between;align-items:center;margin-top:12px;font-size:11px" class="text-ink-400"><span>'+escapeHtml(m.by||'')+' · '+new Date(m.ts||0).toLocaleDateString('vi-VN')+'</span>'+(mine?'<span onclick="event.stopPropagation()"><button class="cm-link" onclick="openMaterialModal(\''+cmId(m.id)+'\')">✏️ Sửa</button><button class="cm-link" style="color:#0891b2" onclick="deleteMaterial(\''+cmId(m.id)+'\')">🗑 Xóa</button></span>':'')+'</div></article>';
     }).join('');
 }
 function matSetFilter(k){matFilter=k;renderMaterials();}
@@ -59,7 +59,7 @@ function viewMaterial(id){
     aud.forEach(function(f){h+='<audio controls style="width:100%;margin-top:14px" src="'+E(f.url)+'"></audio>';});
     if(imgs.length)h+='<div class="mat-imgs">'+imgs.map(function(f){const src=f.url||f.dataUrl||'';return '<img src="'+E(src)+'" alt="'+E(f.name||'')+'" loading="lazy" decoding="async" onclick="window.open(this.src,\'_blank\',\'noopener\')">';}).join('')+'</div>';
     if(m.text)h+='<div class="mat-text">'+E(m.text)+'</div>';
-    if(docs.length)h+='<div style="margin-top:14px">'+docs.map(function(f){const u=f.url||f.dataUrl||'';return '<a class="mat-file" style="text-decoration:none;color:inherit" href="'+E(u)+'" target="_blank" rel="noopener noreferrer" download="'+E(f.name||'file')+'"><i class="fa-solid fa-file-arrow-down" style="color:#2563eb"></i><span class="n">'+E(f.name||'file')+'</span><span class="text-ink-400">'+matFmtSize(f.size)+'</span><b style="color:#dc2626;font-size:11px">Tải về</b></a>';}).join('')+'</div>';
+    if(docs.length)h+='<div style="margin-top:14px">'+docs.map(function(f){const u=f.url||f.dataUrl||'';return '<a class="mat-file" style="text-decoration:none;color:inherit" href="'+E(u)+'" target="_blank" rel="noopener noreferrer" download="'+E(f.name||'file')+'"><i class="fa-solid fa-file-arrow-down" style="color:#2563eb"></i><span class="n">'+E(f.name||'file')+'</span><span class="text-ink-400">'+matFmtSize(f.size)+'</span><b style="color:#0891b2;font-size:11px">Tải về</b></a>';}).join('')+'</div>';
     document.getElementById('matViewBody').innerHTML=h;const md=document.getElementById('materialViewModal');md.style.display='flex';
 }
 function closeMaterialView(){const md=document.getElementById('materialViewModal');md.style.display='none';document.getElementById('matViewBody').innerHTML='';}
@@ -76,7 +76,7 @@ function matAddFiles(inp){Array.from(inp.files||[]).forEach(function(f){if(f.siz
 function openMaterialModal(id){
     if(!isTeacherRole()){showToast('Chỉ giáo viên mới thêm học liệu','error');return;}
     const m=id?matFind(id):null;matEditId=m?m.id:null;matPending=[];matExisting=m?(m.files||[]).slice():[];matRemoved=[];matType=m?m.type:'lesson';
-    document.getElementById('matModalTitle').textContent=m?'✏️ Sửa học liệu':'📚 Thêm học liệu';
+    document.getElementById('matModalTitle').textContent=m?'✏️ Sửa học liệu':'⚛️ Thêm học liệu';
     document.getElementById('matTitle').value=m?m.title:'';document.getElementById('matDesc').value=m?(m.desc||''):'';document.getElementById('matLink').value=m?(m.url||''):'';document.getElementById('matText').value=m?(m.text||''):'';
     const vis=isSuperAdmin()?classesData.map(function(c){return c.id;}):getVisibleClassIds();const chosen=m?(m.classIds||[]):vis;
     document.getElementById('matClassesBox').innerHTML=vis.length?vis.map(function(cid){return '<label class="mat-tag" style="cursor:pointer;background:rgba(37,99,235,.1);padding:6px 12px;font-size:12px"><input type="checkbox" value="'+escapeHtml(cid)+'" '+(chosen.indexOf(cid)!==-1?'checked':'')+' style="margin-right:6px">'+escapeHtml(getClassLabel(cid))+'</label>';}).join(''):'<span class="text-ink-400" style="font-size:12px">Bạn chưa có lớp nào — hãy tạo lớp trước.</span>';

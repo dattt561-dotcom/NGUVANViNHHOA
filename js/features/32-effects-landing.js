@@ -1,22 +1,22 @@
 /* =====================================================================
-   v4.4 · HIỆU ỨNG · TRANG CHỦ · INTRO · TỐC ĐỘ CLOUD
+   v5.1 · VẬT LÍ HUB · HIỆU ỨNG · TRANG CHỦ · INTRO · TỐC ĐỘ CLOUD
    ===================================================================== */
-const HV_TU=[['So sánh','Đối chiếu hai sự vật có nét tương đồng.','“Trẻ em như búp trên cành” (Hồ Chí Minh)'],['Ẩn dụ','Gọi tên sự vật này bằng tên sự vật khác có nét tương đồng (ngầm).','“Thuyền về có nhớ bến chăng / Bến thì một dạ khăng khăng đợi thuyền” (ca dao)'],['Nhân hóa','Gán đặc điểm, hoạt động của con người cho vật.','“Tre xung phong vào xe tăng, đại bác…” (Thép Mới)'],['Hoán dụ','Gọi sự vật bằng tên của sự vật có quan hệ gần gũi.','“Áo nâu liền với áo xanh / Nông thôn cùng với thị thành đứng lên” (Tố Hữu)'],['Điệp ngữ','Lặp từ/cụm từ để nhấn mạnh, tạo nhịp điệu.','“Còn trời còn nước còn non / Còn cô bán rượu anh còn say sưa” (Nguyễn Công Trứ)'],['Nói quá','Phóng đại mức độ để nhấn mạnh, gây ấn tượng.','“Lỗ mũi mười tám gánh lông / Chồng yêu chồng bảo râu rồng trời cho” (ca dao)'],['Nói giảm nói tránh','Diễn đạt tế nhị để giảm nhẹ nỗi đau, sự nặng nề.','“Bác đã đi rồi sao Bác ơi!” (Tố Hữu)'],['Câu hỏi tu từ','Hỏi nhưng không cần trả lời, nhằm nhấn mạnh cảm xúc, ý nghĩ.','“Ai làm cho bể kia đầy / Cho ao kia cạn cho gầy cò con” (ca dao)']];
+const HV_TU=[['Định luật II Newton','Hợp lực tác dụng lên vật bằng khối lượng nhân gia tốc.','ΣF = ma · Đơn vị lực: niutơn (N)'],['Định luật Ôm','Cường độ dòng điện qua dây dẫn tỉ lệ thuận với hiệu điện thế và tỉ lệ nghịch với điện trở.','U = I R · R = U/I'],['Động năng','Năng lượng vật có được do chuyển động, phụ thuộc khối lượng và bình phương vận tốc.','Wđ = ½mv² · Đơn vị: jun (J)'],['Thế năng trọng trường','Năng lượng của vật do vị trí của vật trong trọng trường.','Wt = mgh · Chọn mốc thế năng phù hợp'],['Công suất','Đại lượng đặc trưng cho tốc độ thực hiện công.','P = A/t · Đơn vị: oát (W)'],['Nhiệt lượng','Nhiệt lượng vật thu vào hoặc tỏa ra khi nhiệt độ thay đổi.','Q = mcΔt · c là nhiệt dung riêng'],['Tần số','Số dao động thực hiện trong một giây.','f = 1/T · Đơn vị: héc (Hz)'],['Bảo toàn cơ năng','Trong hệ chỉ có lực thế tác dụng, tổng động năng và thế năng không đổi.','Wđ₁ + Wt₁ = Wđ₂ + Wt₂']];
 const HV_MARQ=['🤖 AI chấm theo đáp án giáo viên','📝 Giao bài từ file Word &amp; ảnh','🛡️ Phòng thi chống gian lận','☁️ Đồng bộ Cloud thời gian thực','💬 Diễn đàn học sinh','📹 Học online qua Google Meet','📚 Giáo án KHBD','🏆 Đấu trường &amp; Huy chương','👨‍👩‍👧 Cổng phụ huynh','🌙 Chế độ sáng / tối','📲 Cài như ứng dụng','⭐ Đánh giá &amp; báo lỗi','⚖️ Lịch sử điểm minh bạch'];
 const HV_QUIZ=[
-{q:'Tác giả của “Truyện Kiều” là ai?',o:['Nguyễn Trãi','Nguyễn Du','Nguyễn Khuyến','Hồ Xuân Hương'],a:1,e:'Nguyễn Du (1765–1820) viết Truyện Kiều bằng thể lục bát.'},
-{q:'“Trẻ em như búp trên cành” dùng biện pháp tu từ nào?',o:['Nhân hóa','Hoán dụ','So sánh','Nói quá'],a:2,e:'Có từ so sánh “như” nối hai sự vật có nét tương đồng.'},
-{q:'“Lão Hạc” là tác phẩm của nhà văn nào?',o:['Nam Cao','Ngô Tất Tố','Nguyên Hồng','Kim Lân'],a:0,e:'Nam Cao viết “Lão Hạc” — truyện ngắn hiện thực nổi tiếng.'},
-{q:'Thể thơ lục bát gồm các câu có số chữ thế nào?',o:['5 và 7 chữ','6 và 8 chữ','7 và 7 chữ','4 và 4 chữ'],a:1,e:'Câu 6 chữ (lục) xen câu 8 chữ (bát).'},
-{q:'“Bình Ngô đại cáo” do ai viết?',o:['Lý Thường Kiệt','Trần Hưng Đạo','Nguyễn Trãi','Lê Lợi'],a:2,e:'Nguyễn Trãi soạn năm 1428 sau chiến thắng quân Minh.'},
-{q:'“Chiếc thuyền ngoài xa” là truyện ngắn của ai?',o:['Nguyễn Minh Châu','Nguyễn Thi','Tô Hoài','Vũ Trọng Phụng'],a:0,e:'Nguyễn Minh Châu — tác phẩm tiêu biểu thời kỳ đổi mới.'}
+{q:'Đơn vị đo lực trong hệ SI là gì?',o:['Jun (J)','Niutơn (N)','Oát (W)','Pascal (Pa)'],a:1,e:'Lực được đo bằng niutơn (N).'},
+{q:'Một vật có khối lượng 2 kg, gia tốc 3 m/s². Hợp lực tác dụng lên vật là?',o:['1,5 N','5 N','6 N','9 N'],a:2,e:'Theo định luật II Newton: F = ma = 2 × 3 = 6 N.'},
+{q:'Công thức tính động năng của vật khối lượng m, tốc độ v là?',o:['Wđ = mv','Wđ = ½mv²','Wđ = mgh','Wđ = F/s'],a:1,e:'Động năng: Wđ = ½mv².'},
+{q:'Theo định luật Ôm cho đoạn mạch chỉ có điện trở, biểu thức nào đúng?',o:['I = UR','U = IR','R = UI','U = I/R'],a:1,e:'Định luật Ôm: U = IR.'},
+{q:'Âm thanh không truyền được trong môi trường nào?',o:['Không khí','Nước','Thép','Chân không'],a:3,e:'Âm là sóng cơ, cần môi trường vật chất để truyền.'},
+{q:'Đơn vị của tần số trong hệ SI là gì?',o:['Mét (m)','Héc (Hz)','Giây (s)','Mét/giây (m/s)'],a:1,e:'Tần số có đơn vị héc (Hz), tương đương s⁻¹.'}
 ];
 let hvQi=0,hvQs=0,hvQlock=false,hvSyncN=0;
 function hvSyncBar(on){const b=document.getElementById('hvSyncBar');if(!b)return;hvSyncN=Math.max(0,hvSyncN+(on?1:-1));b.classList.toggle('run',hvSyncN>0);}
 function hvQuizRender(){
     const box=document.getElementById('hvQuiz');if(!box)return;
     if(hvQi>=HV_QUIZ.length){
-        const pct=Math.round(hvQs/HV_QUIZ.length*100);const msg=pct===100?'Xuất sắc! Em là “thánh Văn” rồi 🏆':pct>=60?'Giỏi lắm! Ôn thêm chút nữa là hoàn hảo 💪':'Đừng lo, đọc phần Tham khảo rồi thử lại nhé 📚';
+        const pct=Math.round(hvQs/HV_QUIZ.length*100);const msg=pct===100?'Xuất sắc! Em là “cao thủ Vật lí” rồi 🏆':pct>=60?'Giỏi lắm! Ôn thêm chút nữa là hoàn hảo 💪':'Đừng lo, xem phần Tham khảo rồi thử lại nhé 📚';
         box.innerHTML='<div class="hv-qbar"><span style="width:100%"></span></div><div class="hv-score"><b>'+hvQs+'/'+HV_QUIZ.length+'</b><p style="font-weight:800;margin-top:6px">'+msg+'</p></div><div style="display:flex;gap:8px;flex-wrap:wrap;justify-content:center"><button class="cm-go" onclick="hvQuizReset()">🔄 Chơi lại</button><button class="cm-btn" onclick="showCommunityPage(\'ref\')">📚 Xem tham khảo</button></div>';
         if(pct>=60){try{confetti({particleCount:90,spread:80,origin:{y:.6}});}catch(_){}}
         return;
@@ -34,8 +34,8 @@ function hvQuizPick(i){
 function hvQuizReset(){hvQi=0;hvQs=0;hvQlock=false;hvQuizRender();}
 function hvRenderTu(){
     const g=document.getElementById('hvTuGrid');if(!g)return;
-    const pal=[['#dc2626','#f97316'],['#059669','#14b8a6'],['#2563eb','#6366f1'],['#7c3aed','#db2777'],['#d97706','#eab308'],['#0891b2','#2563eb'],['#be123c','#dc2626'],['#4f46e5','#7c3aed']];
-    const ic=['fa-scale-balanced','fa-masks-theater','fa-person-walking','fa-hand-pointer','fa-repeat','fa-mountain','fa-feather','fa-circle-question'];
+    const pal=[['#0891b2','#2563eb'],['#06b6d4','#0e7490'],['#3b82f6','#164e63'],['#0e7490','#22d3ee'],['#2563eb','#38bdf8'],['#0f766e','#0891b2'],['#1d4ed8','#67e8f9'],['#164e63','#0ea5e9']];
+    const ic=['fa-atom','fa-bolt','fa-gauge-high','fa-magnet','fa-wave-square','fa-flask','fa-temperature-half','fa-ruler-combined'];
     g.innerHTML=HV_TU.map(function(t,i){const c=pal[i%pal.length];return '<div class="hv-flip" onclick="this.classList.toggle(\'flip\')" tabindex="0" onkeydown="if(event.key===\'Enter\')this.classList.toggle(\'flip\')"><div class="hv-flip-in"><div class="hv-face hv-front" style="--c1:'+c[0]+';--c2:'+c[1]+'"><i class="fa-solid '+ic[i%ic.length]+'"></i>'+t[0]+'</div><div class="hv-face hv-back"><b>'+t[0]+'</b>'+t[1]+'<i class="ex">'+t[2]+'</i></div></div></div>';}).join('');
 }
 function hvRenderMarquee(){const t=document.getElementById('hvTrack');if(!t)return;const html=HV_MARQ.map(function(x){return '<span class="hv-chip">'+x+'</span>';}).join('');t.innerHTML=html+html;}
@@ -67,7 +67,7 @@ function hvRenderMarquee(){const t=document.getElementById('hvTrack');if(!t)retu
         document.querySelectorAll('.hv-reveal').forEach(function(el,i){el.classList.add('hv-pre');el.style.setProperty('--d',((i%4)*0.08)+'s');io.observe(el);});
     }
     // từ khóa đổi liên tục ở hero
-    const W=['hỏi bài','nộp bài','luyện đề','đọc hiểu','viết văn','trò chuyện cùng bạn'];let wi=0;
+    const W=['khám phá hiện tượng','nộp bài','luyện đề','phân tích đồ thị','giải bài tập','trò chuyện cùng bạn'];let wi=0;
     setInterval(function(){const el=document.getElementById('hvRotWord');if(!el)return;el.classList.add('out');setTimeout(function(){wi=(wi+1)%W.length;el.textContent=W[wi];el.classList.remove('out');},320);},2400);
     hvRenderMarquee();hvRenderTu();hvQuizReset();
     try{cmUpdateStats();const f=document.getElementById('hvCmFaq');if(f)f.textContent=CM_FAQ.length;}catch(_){}

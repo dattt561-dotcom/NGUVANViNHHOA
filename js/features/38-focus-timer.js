@@ -49,7 +49,7 @@ function hvTimerTick(){
 }
 function hvStartDialog(a,onOk){
     const o=document.createElement('div');o.style.cssText='position:fixed;inset:0;z-index:100060;display:flex;align-items:center;justify-content:center;padding:16px;background:rgba(15,17,23,.7);backdrop-filter:blur(8px)';
-    o.innerHTML='<div class="mat-box" style="max-width:440px;text-align:center"><div style="font-size:46px">⏱</div><h3 style="font-family:Outfit,sans-serif;font-weight:900;font-size:21px;margin:6px 0">Bắt đầu làm bài?</h3><p style="font-size:13.5px;line-height:1.75;color:var(--text-sub)">Bài “<b>'+escapeHtml(a.title||'')+'</b>” giới hạn <b style="color:#dc2626">'+a.timeLimit+' phút</b>.<br>Đồng hồ bắt đầu chạy ngay khi em bấm <b>Bắt đầu</b> và <b>không dừng</b> dù em thoát ra. Hết giờ hệ thống tự nộp phần em đã viết.</p><div style="display:flex;gap:10px;justify-content:center;margin-top:18px"><button class="cm-btn" data-x="no">Để sau</button><button class="cm-go" data-x="ok">▶ Bắt đầu làm bài</button></div></div>';
+    o.innerHTML='<div class="mat-box" style="max-width:440px;text-align:center"><div style="font-size:46px">⏱</div><h3 style="font-family:Outfit,sans-serif;font-weight:900;font-size:21px;margin:6px 0">Bắt đầu làm bài?</h3><p style="font-size:13.5px;line-height:1.75;color:var(--text-sub)">Bài “<b>'+escapeHtml(a.title||'')+'</b>” giới hạn <b style="color:#0891b2">'+a.timeLimit+' phút</b>.<br>Đồng hồ bắt đầu chạy ngay khi em bấm <b>Bắt đầu</b> và <b>không dừng</b> dù em thoát ra. Hết giờ hệ thống tự nộp phần em đã viết.</p><div style="display:flex;gap:10px;justify-content:center;margin-top:18px"><button class="cm-btn" data-x="no">Để sau</button><button class="cm-go" data-x="ok">▶ Bắt đầu làm bài</button></div></div>';
     o.addEventListener('click',function(e){const x=e.target.closest&&e.target.closest('[data-x]');if(!x&&e.target!==o)return;o.remove();if(x&&x.dataset.x==='ok')onOk();});
     document.body.appendChild(o);
 }
@@ -241,7 +241,7 @@ if('serviceWorker' in navigator)navigator.serviceWorker.addEventListener('messag
 const HV_BG_WORKER=`
 let cv,ctx,w=0,h=0,dpr=1,dark=false,P=[],target=70,MIN=24,mouse={x:-9999,y:-9999},running=true,last=0,acc=0,frames=0,cols,lines;
 function mk(){const r=Math.random()*1.8+0.5;return {x:Math.random()*w,y:Math.random()*h,vx:(Math.random()-.5)*.4,vy:(Math.random()-.5)*.4,r:r,k:Math.floor(r*3)%3};}
-function setCols(){cols=dark?['rgba(239,68,68,0.5)','rgba(16,185,129,0.5)','rgba(37,99,235,0.4)']:['rgba(220,38,38,0.35)','rgba(5,150,105,0.3)','rgba(37,99,235,0.25)'];const base=dark?0.15:0.1,rgb=dark?'239,68,68':'220,38,38';lines=[0.8,0.45,0.15].map(function(k){return 'rgba('+rgb+','+(base*k).toFixed(3)+')';});}
+function setCols(){cols=dark?['rgba(239,68,68,0.5)','rgba(16,185,129,0.5)','rgba(37,99,235,0.4)']:['rgba(8,145,178,0.35)','rgba(5,150,105,0.3)','rgba(37,99,235,0.25)'];const base=dark?0.15:0.1,rgb=dark?'239,68,68':'220,38,38';lines=[0.8,0.45,0.15].map(function(k){return 'rgba('+rgb+','+(base*k).toFixed(3)+')';});}
 function size(){cv.width=Math.round(w*dpr);cv.height=Math.round(h*dpr);ctx.setTransform(dpr,0,0,dpr,0,0);}
 function loop(now){
   if(!running)return;const raw=now-last;last=now;const dt=Math.min(2.5,raw/16.667);acc+=Math.min(raw,100);frames++;
@@ -307,7 +307,7 @@ function hvRunText(op,text){
 function hvTextStats(t){return {words:t.trim()?t.trim().split(/\s+/).length:0,chars:t.length};}
 (function(){
     const _ff=hvFormatField;
-    hvFormatField=function(id){const el=document.getElementById(id);if(!el||el.value.length<4000)return _ff.apply(this,arguments);showToast('Đang định dạng văn bản dài…','info');hvRunText('format',el.value).then(function(v){el.value=v;el.rows=Math.min(20,Math.max(6,v.split('\n').length+1));showToast('Đã tự định dạng thơ/văn','success');});};
+    hvFormatField=function(id){const el=document.getElementById(id);if(!el||el.value.length<4000)return _ff.apply(this,arguments);showToast('Đang định dạng văn bản dài…','info');hvRunText('format',el.value).then(function(v){el.value=v;el.rows=Math.min(20,Math.max(6,v.split('\n').length+1));showToast('Đã chuẩn hóa trình bày nội dung','success');});};
 })();
 
 /* ----- Cập nhật giao diện lạc quan có hoàn tác (phản ứng ở cộng đồng) ----- */

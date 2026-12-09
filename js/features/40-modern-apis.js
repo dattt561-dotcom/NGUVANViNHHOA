@@ -148,7 +148,7 @@ hvWinWrap('renderSubmissionsTable','submissionsTableBody');hvWinWrap('renderStud
 const HV_BG_WORKER2=`
 let cv,cv2,ctx,ctx2,w=0,h=0,dpr=1,dark=false,P=[],target=70,MIN=24,mouse={x:-9999,y:-9999},running=true,last=0,lastDraw=0,acc=0,frames=0,fc=0,cols,lines;
 function mk(){const r=Math.random()*1.8+0.5;return {x:Math.random()*w,y:Math.random()*h,vx:(Math.random()-.5)*.4,vy:(Math.random()-.5)*.4,r:r,k:Math.floor(r*3)%3};}
-function setCols(){cols=dark?['rgba(239,68,68,0.5)','rgba(16,185,129,0.5)','rgba(37,99,235,0.4)']:['rgba(220,38,38,0.35)','rgba(5,150,105,0.3)','rgba(37,99,235,0.25)'];const base=dark?0.15:0.1,rgb=dark?'239,68,68':'220,38,38';lines=[0.8,0.45,0.15].map(function(k){return 'rgba('+rgb+','+(base*k).toFixed(3)+')';});}
+function setCols(){cols=dark?['rgba(239,68,68,0.5)','rgba(16,185,129,0.5)','rgba(37,99,235,0.4)']:['rgba(8,145,178,0.35)','rgba(5,150,105,0.3)','rgba(37,99,235,0.25)'];const base=dark?0.15:0.1,rgb=dark?'239,68,68':'220,38,38';lines=[0.8,0.45,0.15].map(function(k){return 'rgba('+rgb+','+(base*k).toFixed(3)+')';});}
 function size(){[[cv,ctx],[cv2,ctx2]].forEach(function(p){p[0].width=Math.round(w*dpr);p[0].height=Math.round(h*dpr);p[1].setTransform(dpr,0,0,dpr,0,0);});}
 function loop(now){
   if(!running)return;if(now-lastDraw<30){requestAnimationFrame(loop);return;}lastDraw=now;  /* giới hạn ~30 khung/giây: nền chuyển động chậm nên không cần 60fps, giảm một nửa tải */

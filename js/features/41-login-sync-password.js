@@ -110,7 +110,7 @@ async function hvMigrateLocalTeacher(u,pass,tcode){
 }
 function hvLocalOnlyBar(msg){
     let b=document.getElementById('hvLocalBar');
-    if(!b){b=document.createElement('div');b.id='hvLocalBar';b.style.cssText='position:fixed;left:50%;top:8px;transform:translateX(-50%);z-index:100085;background:linear-gradient(135deg,#f59e0b,#dc2626);color:#fff;padding:9px 16px;border-radius:14px;font:800 12px Inter,system-ui,sans-serif;box-shadow:0 10px 28px rgba(0,0,0,.35);max-width:94vw;text-align:center;cursor:pointer';b.title='Bấm để ẩn';b.onclick=function(){b.remove();};document.body.appendChild(b);}
+    if(!b){b=document.createElement('div');b.id='hvLocalBar';b.style.cssText='position:fixed;left:50%;top:8px;transform:translateX(-50%);z-index:100085;background:linear-gradient(135deg,#f59e0b,#0891b2);color:#fff;padding:9px 16px;border-radius:14px;font:800 12px Inter,system-ui,sans-serif;box-shadow:0 10px 28px rgba(0,0,0,.35);max-width:94vw;text-align:center;cursor:pointer';b.title='Bấm để ẩn';b.onclick=function(){b.remove();};document.body.appendChild(b);}
     b.textContent='⚠️ '+msg;
 }
 function hvMigrateToast(mg){
