@@ -1,13 +1,14 @@
 /* ========== KAHOOT ========== */
 const KAHOOT_QUESTIONS=[
 {q:'Đơn vị đo công suất trong hệ SI là?',options:['Jun (J)','Oát (W)','Niutơn (N)','Vôn (V)'],correct:1},
-{q:'Một vật có khối lượng 2 kg chuyển động với gia tốc 3 m/s². Hợp lực tác dụng lên vật có độ lớn là?',options:['3 N','5 N','6 N','9 N'],correct:2},
-{q:'Công thức tính động năng của vật khối lượng m, tốc độ v là?',options:['½mv²','mgh','F = ma','A = Fs'],correct:0},
-{q:'Định luật Ôm cho đoạn mạch chỉ chứa điện trở được viết là?',options:['U = IR','P = UI','Q = mcΔt','v = s/t'],correct:0},
-{q:'Một vật rơi tự do từ trạng thái nghỉ. Bỏ qua lực cản không khí, tốc độ của vật sau thời gian t là?',options:['v = gt','v = g/t','v = t/g','v = ½gt²'],correct:0},
-{q:'Trong hệ SI, đơn vị của cường độ dòng điện là?',options:['Vôn (V)','Ampe (A)','Ôm (Ω)','Oát (W)'],correct:1},
-{q:'Khi bỏ qua ma sát và lực cản, đại lượng nào được bảo toàn trong quá trình chuyển động của vật chỉ chịu tác dụng của trọng lực?',options:['Động năng riêng lẻ','Thế năng riêng lẻ','Cơ năng','Công suất'],correct:2},
-{q:'Đồ thị vận tốc – thời gian của chuyển động thẳng biến đổi đều có dạng nào?',options:['Đường thẳng','Đường tròn','Đường parabol luôn luôn','Đường nằm ngang trong mọi trường hợp'],correct:0}
+{q:'Một vật có khối lượng 2 kg chuyển động với gia tốc 3 m/s². Hợp lực tác dụng lên vật là?',options:['3 N','5 N','6 N','9 N'],correct:2},
+{q:'Theo định luật Ôm, biểu thức đúng cho đoạn mạch chỉ có điện trở là?',options:['U = IR','P = UI','Q = mcΔt','v = s/t'],correct:0},
+{q:'Số hiệu nguyên tử của một nguyên tố bằng số hạt nào?',options:['Proton','Neutron','Proton + neutron','Electron hóa trị'],correct:0},
+{q:'Dung dịch có pH = 9 thường có môi trường nào?',options:['Acid','Base','Trung tính','Không có ion'],correct:1},
+{q:'Trong phản ứng hóa học ở hệ kín, điều gì được bảo toàn?',options:['Số phân tử từng chất','Khối lượng toàn hệ','Màu sắc','Trạng thái tập hợp'],correct:1},
+{q:'Bào quan nào thực hiện quang hợp ở tế bào thực vật?',options:['Ti thể','Lục lạp','Ribosome','Lưới nội chất'],correct:1},
+{q:'Cặp base bổ sung trong DNA là?',options:['A–G và C–T','A–T và G–C','A–C và G–T','A–U và G–C'],correct:1},
+{q:'Đơn vị cấu trúc và chức năng cơ bản của cơ thể sống là?',options:['Mô','Cơ quan','Tế bào','Hệ cơ quan'],correct:2}
 ];
 let kahootState={active:false,questions:[],currentIdx:0,score:0,currentPlayer:'',perQTimer:null,timeLeft:0};
 function startKahoot(){kahootState={active:true,questions:[...KAHOOT_QUESTIONS].sort(()=>Math.random()-0.5).slice(0,4),currentIdx:0,score:0,currentPlayer:currentUser?.name||'Ẩn danh',perQTimer:null,timeLeft:0};openModalShell('kahootModal');renderKahootQuestion();}
@@ -20,8 +21,12 @@ function renderKahootLeaderboard(){const el=document.getElementById('kahootLeade
 
 const VOICE_SAMPLES={
   motion:'Thí nghiệm khảo sát định luật II Newton: thay đổi lực kéo tác dụng lên xe trong khi giữ khối lượng gần như không đổi, đo gia tốc tương ứng. So sánh lực và gia tốc để kiểm tra mối quan hệ ΣF = ma.',
-  ohm:'Thí nghiệm khảo sát định luật Ôm: đo hiệu điện thế U giữa hai đầu điện trở và cường độ dòng điện I chạy qua điện trở ở nhiều mức điện áp. Lập bảng số liệu, vẽ đồ thị U theo I và xác định điện trở R từ tỉ số U/I.',
-  energy:'Khảo sát sự chuyển hóa cơ năng khi vật rơi: trong mô hình bỏ qua lực cản không khí, thế năng trọng trường giảm trong khi động năng tăng. Tổng cơ năng của vật được giữ không đổi.'
+  ohm:'Thí nghiệm khảo sát định luật Ôm: đo hiệu điện thế U và cường độ dòng điện I qua điện trở ở nhiều mức điện áp. Lập bảng số liệu, vẽ đồ thị U theo I và xác định điện trở từ tỉ số U/I.',
+  energy:'Khảo sát sự chuyển hóa cơ năng khi vật rơi: trong mô hình bỏ qua lực cản không khí, thế năng giảm trong khi động năng tăng.',
+  acid:'Khảo sát pH của một số dung dịch quen thuộc bằng giấy chỉ thị pH hoặc thiết bị đo phù hợp. Ghi màu/giá trị pH, phân loại môi trường acid, trung tính hoặc base; tuân thủ hướng dẫn an toàn và không nếm hay tiếp xúc trực tiếp với hóa chất.',
+  reaction:'Khảo sát ảnh hưởng của nhiệt độ đến tốc độ phản ứng bằng một thí nghiệm được giáo viên hướng dẫn. Giữ các yếu tố khác phù hợp, đo thời gian phản ứng và so sánh kết quả; nêu rõ biến độc lập, biến phụ thuộc và yếu tố kiểm soát.',
+  bio:'Quan sát quá trình quang hợp qua thí nghiệm phù hợp dưới sự hướng dẫn của giáo viên. Nêu vai trò của ánh sáng, nước, carbon dioxide và diệp lục; phân tích bằng chứng thu được thay vì chỉ ghi lại hiện tượng.',
+  cell:'Quan sát tế bào biểu bì thực vật dưới kính hiển vi. Chuẩn bị tiêu bản theo hướng dẫn, điều chỉnh ánh sáng và độ phóng đại, nhận diện thành tế bào, tế bào chất và nhân nếu quan sát được.'
 };
 function updateVoiceSample(){const sel=document.getElementById('voiceTextSelect');const box=document.getElementById('voiceSampleText');if(sel&&box)box.textContent=VOICE_SAMPLES[sel.value]||VOICE_SAMPLES.motion;}
 
@@ -44,7 +49,7 @@ function startSpeechRecognition(){const SR=window.SpeechRecognition||window.webk
 
 /* ========== MINDMAP / FLASHCARD / CREATIVE ========== */
 const MINDMAP_DATA={
-  'taytien':{name:'Định luật II Newton',code:`mindmap
+  'taytien':{name:'Vật lí — Định luật II Newton',code:`mindmap
   root((Định luật II Newton))
     Hợp lực
       Tổng vectơ các lực
@@ -59,7 +64,7 @@ const MINDMAP_DATA={
       Chọn hệ quy chiếu
       Biểu diễn lực
       Chiếu phương trình`},
-  'vietbac':{name:'Định luật Ôm',code:`mindmap
+  'vietbac':{name:'Vật lí — Định luật Ôm',code:`mindmap
   root((Định luật Ôm))
     Biểu thức
       U = I.R
@@ -73,7 +78,7 @@ const MINDMAP_DATA={
       Độ dốc bằng R
     Điều kiện
       Nhiệt độ không đổi`},
-  'datnuoc':{name:'Bảo toàn cơ năng',code:`mindmap
+  'datnuoc':{name:'Vật lí — Bảo toàn cơ năng',code:`mindmap
   root((Bảo toàn cơ năng))
     Cơ năng
       W = Wđ + Wt
@@ -86,34 +91,73 @@ const MINDMAP_DATA={
       Thế năng giảm
       Động năng tăng
     Kết luận
-      Tổng cơ năng không đổi`}
+      Tổng cơ năng không đổi`},
+  'hoahoc':{name:'Cấu tạo nguyên tử và bảng tuần hoàn',code:`mindmap
+  root((Nguyên tử))
+    Hạt nhân
+      Proton mang điện dương
+      Neutron không mang điện
+    Vỏ nguyên tử
+      Electron mang điện âm
+      Phân bố theo lớp / phân lớp
+    Số hiệu nguyên tử
+      Z = số proton
+      Nguyên tử trung hòa: p = e
+    Bảng tuần hoàn
+      Chu kì
+      Nhóm
+      Tính chất tuần hoàn`},
+  'sinhhoc':{name:'Tế bào và quang hợp',code:`mindmap
+  root((Sinh học tế bào))
+    Tế bào
+      Màng sinh chất
+      Tế bào chất
+      Nhân / vùng nhân
+    Tế bào thực vật
+      Thành tế bào
+      Lục lạp
+      Không bào
+    Quang hợp
+      Ánh sáng
+      Nước và CO₂
+      Tạo chất hữu cơ và O₂
+    Vai trò
+      Tích lũy năng lượng
+      Duy trì chuỗi thức ăn`}
 };
 function renderMindmap(){const sel=document.getElementById('mindmapSelect');if(!sel)return;if(!sel.dataset.ready){sel.innerHTML=Object.keys(MINDMAP_DATA).map(k=>`<option value="${k}">${MINDMAP_DATA[k].name}</option>`).join('');sel.dataset.ready='1';}const el=document.getElementById('mindmapRender');if(!el)return;el.textContent=MINDMAP_DATA[sel.value||'taytien'].code;el.removeAttribute('data-processed');try{if(typeof mermaid!=='undefined')mermaid.run({nodes:[el]});}catch(e){}}
 function zoomMindmap(factor){const el=document.getElementById('mindmapRender');if(el){el.style.transform=`scale(${factor>1?1.2:0.8})`;el.style.transformOrigin='top left';}}
 function exportMindmapPDF(){showToast('Đang xuất PDF...','info');}
 const FLASHCARD_DATA=[
-{id:'vly-fc1',cat:'quote',front:'Định luật II Newton',back:'ΣF = ma. Gia tốc cùng hướng với hợp lực, tỉ lệ thuận với hợp lực và tỉ lệ nghịch với khối lượng.'},
-{id:'vly-fc2',cat:'quote',front:'Định luật Ôm',back:'I = U/R hoặc U = IR. Với điện trở thuần ở nhiệt độ không đổi, cường độ dòng điện tỉ lệ thuận với hiệu điện thế.'},
-{id:'vly-fc3',cat:'context',front:'Động năng',back:'Wđ = ½mv². Đơn vị trong hệ SI là jun (J); động năng phụ thuộc vào khối lượng và bình phương tốc độ.'},
-{id:'vly-fc4',cat:'theory',front:'Bảo toàn cơ năng',back:'Khi vật chỉ chịu tác dụng của lực thế và bỏ qua lực cản, tổng động năng và thế năng được bảo toàn.'},
-{id:'vly-fc5',cat:'context',front:'Công suất',back:'P = A/t. Công suất đặc trưng cho tốc độ thực hiện công; đơn vị SI là oát (W).'},
-{id:'vly-fc6',cat:'theory',front:'Rơi tự do từ trạng thái nghỉ',back:'Bỏ qua lực cản không khí: v = gt và h = ½gt², với g là gia tốc rơi tự do.'}
+{id:'vly-fc1',cat:'theory',domain:'Vật lí',front:'Định luật II Newton',back:'Hợp lực tác dụng lên vật bằng khối lượng nhân gia tốc: ΣF = ma.'},
+{id:'vly-fc2',cat:'quote',domain:'Vật lí',front:'Định luật Ôm',back:'Với dây dẫn ở nhiệt độ không đổi: U = IR; I = U/R.'},
+{id:'vly-fc3',cat:'context',domain:'Vật lí',front:'Động năng',back:'Wđ = ½mv². Đơn vị trong hệ SI là jun (J).'},
+{id:'vly-fc4',cat:'theory',domain:'Vật lí',front:'Bảo toàn cơ năng',back:'Khi chỉ có lực thế sinh công và bỏ qua lực cản, tổng động năng và thế năng được bảo toàn.'},
+{id:'chem-fc1',cat:'context',domain:'Hóa học',front:'Số hiệu nguyên tử',back:'Kí hiệu Z, bằng số proton trong hạt nhân nguyên tử.'},
+{id:'chem-fc2',cat:'theory',domain:'Hóa học',front:'Định luật bảo toàn khối lượng',back:'Trong phản ứng hóa học xảy ra trong hệ kín, tổng khối lượng chất tham gia bằng tổng khối lượng sản phẩm.'},
+{id:'chem-fc3',cat:'context',domain:'Hóa học',front:'Thang pH',back:'Ở điều kiện thông thường: pH < 7 là acid; pH = 7 trung tính; pH > 7 là base.'},
+{id:'chem-fc4',cat:'quote',domain:'Hóa học',front:'Lượng chất',back:'Số hạt N = n × NA, trong đó NA là hằng số Avogadro.'},
+{id:'bio-fc1',cat:'theory',domain:'Sinh học',front:'Tế bào',back:'Tế bào là đơn vị cấu trúc và chức năng cơ bản của cơ thể sống.'},
+{id:'bio-fc2',cat:'context',domain:'Sinh học',front:'Quang hợp',back:'Thực vật sử dụng năng lượng ánh sáng để tổng hợp chất hữu cơ từ CO₂ và nước, giải phóng O₂.'},
+{id:'bio-fc3',cat:'theory',domain:'Sinh học',front:'DNA',back:'DNA lưu trữ thông tin di truyền; trong DNA, A bắt cặp với T và G bắt cặp với C.'}
 ];
 function getFlashcardState(){try{return JSON.parse(safeGetItem('hv_fc_state')||'{}');}catch(e){return {};}}
 function saveFlashcardState(s){safeSetItem('hv_fc_state',JSON.stringify(s));}
 let flashcardOrder=FLASHCARD_DATA.map(f=>f.id);
-function renderFlashcards(){const grid=document.getElementById('flashcardGrid');if(!grid)return;const filter=document.getElementById('flashcardCategory')?.value||'all';const state=getFlashcardState();const sorted=flashcardOrder.map(id=>FLASHCARD_DATA.find(f=>f.id===id)).filter(Boolean).filter(f=>filter==='all'||f.cat===filter);const catColors={quote:'background:#ecfeff;color:#0e7490;',context:'background:#eff6ff;color:#1e40af;',theory:'background:#ecfdf5;color:#047857;'};const catLabels={quote:'Công thức',context:'Đại lượng',theory:'Định luật'};grid.innerHTML=sorted.map(f=>{const st=state[f.id]||'new';const badge=st==='learned'?'<span class="flashcard-status" style="background:#d1fae5;color:#065f46;">✓</span>':'';return `<div class="flashcard" onclick="this.classList.toggle('flipped')"><div class="flashcard-inner"><div class="flashcard-face"><span class="flashcard-cat" style="${catColors[f.cat]}">${catLabels[f.cat]||'Vật lí'}</span><p class="italic text-sm">${escapeHtml(f.front)}</p>${badge}</div><div class="flashcard-face flashcard-back"><p class="text-xs">${escapeHtml(f.back)}</p><div class="flex gap-2 mt-3"><button onclick="event.stopPropagation();markFlashcard('${f.id}','learned')" class="text-[10px] font-bold px-3 py-1.5 rounded-lg" style="background:#d1fae5;color:#065f46;">✓ Đã thuộc</button><button onclick="event.stopPropagation();markFlashcard('${f.id}','review')" class="text-[10px] font-bold px-3 py-1.5 rounded-lg" style="background:#fee2e2;color:#991b1b;">↻ Cần ôn</button></div></div></div></div>`;}).join('');updateFlashcardStats();}
+function renderFlashcards(){const grid=document.getElementById('flashcardGrid');if(!grid)return;const filter=document.getElementById('flashcardCategory')?.value||'all';const state=getFlashcardState();const sorted=flashcardOrder.map(id=>FLASHCARD_DATA.find(f=>f.id===id)).filter(Boolean).filter(f=>filter==='all'||f.cat===filter);const catColors={quote:'background:#ecfeff;color:#0e7490;',context:'background:#eff6ff;color:#1e40af;',theory:'background:#ecfdf5;color:#047857;'};const catLabels={quote:'Công thức',context:'Đại lượng',theory:'Định luật'};grid.innerHTML=sorted.map(f=>{const st=state[f.id]||'new';const badge=st==='learned'?'<span class="flashcard-status" style="background:#d1fae5;color:#065f46;">✓</span>':'';return `<div class="flashcard" onclick="this.classList.toggle('flipped')"><div class="flashcard-inner"><div class="flashcard-face"><span class="flashcard-cat" style="${catColors[f.cat]}">${escapeHtml(f.domain||catLabels[f.cat]||'KHTN')}</span><p class="italic text-sm">${escapeHtml(f.front)}</p>${badge}</div><div class="flashcard-face flashcard-back"><p class="text-xs">${escapeHtml(f.back)}</p><div class="flex gap-2 mt-3"><button onclick="event.stopPropagation();markFlashcard('${f.id}','learned')" class="text-[10px] font-bold px-3 py-1.5 rounded-lg" style="background:#d1fae5;color:#065f46;">✓ Đã thuộc</button><button onclick="event.stopPropagation();markFlashcard('${f.id}','review')" class="text-[10px] font-bold px-3 py-1.5 rounded-lg" style="background:#fee2e2;color:#991b1b;">↻ Cần ôn</button></div></div></div></div>`;}).join('');updateFlashcardStats();}
 function markFlashcard(id,status){const s=getFlashcardState();s[id]=status;saveFlashcardState(s);if(status==='learned'&&window.confetti)confetti({particleCount:60,spread:70,origin:{y:0.7}});setTimeout(renderFlashcards,300);}
 function shuffleFlashcards(){flashcardOrder=flashcardOrder.slice().sort(()=>Math.random()-0.5);renderFlashcards();showToast('Đã xáo trộn!','success');}
 function updateFlashcardStats(){const state=getFlashcardState();let learned=0,review=0;Object.values(state).forEach(v=>{if(v==='learned')learned++;else if(v==='review')review++;});const total=FLASHCARD_DATA.length;const set=(id,v)=>{const el=document.getElementById(id);if(el)el.innerText=v;};set('fcTotal',total);set('fcLearned',learned);set('fcReview',review);set('fcProgress',Math.round((learned/total)*100)+'%');}
 const CREATIVE_DATA={
 opening:[
 {title:'Giả thuyết khảo sát định luật Ôm',tag:'GIẢ THUYẾT',text:'Khi giữ nhiệt độ của dây dẫn gần như không đổi, nếu tăng hiệu điện thế đặt vào hai đầu điện trở thì cường độ dòng điện qua điện trở sẽ tăng tỉ lệ thuận. Có thể kiểm tra dự đoán này bằng cách đo U và I ở nhiều mức điện áp rồi đối chiếu tỉ số U/I.'},
-{title:'Câu hỏi nghiên cứu về rơi tự do',tag:'CÂU HỎI',text:'Trong điều kiện bỏ qua lực cản không khí, quãng đường vật rơi được phụ thuộc vào thời gian như thế nào? Dữ liệu đo hoặc mô phỏng có phù hợp với biểu thức h = ½gt² hay không?'}
+{title:'Câu hỏi nghiên cứu về rơi tự do',tag:'VẬT LÍ',text:'Trong điều kiện bỏ qua lực cản không khí, quãng đường vật rơi được phụ thuộc vào thời gian như thế nào? Dữ liệu đo hoặc mô phỏng có phù hợp với biểu thức h = ½gt² hay không?'},
+{title:'Giả thuyết về pH dung dịch',tag:'HÓA HỌC',text:'Nếu thay đổi nồng độ dung dịch acid trong cùng điều kiện đo, giá trị pH sẽ thay đổi theo xu hướng nào? Cần dùng dụng cụ đo phù hợp, lặp lại phép đo và kiểm soát lượng mẫu.'},
+{title:'Câu hỏi nghiên cứu về quang hợp',tag:'SINH HỌC',text:'Cường độ ánh sáng ảnh hưởng như thế nào đến tốc độ quang hợp trong điều kiện các yếu tố khác được giữ phù hợp? Có thể thu thập bằng chứng từ lượng khí oxygen hoặc chỉ thị sinh học được giáo viên hướng dẫn.'}
 ],
 closing:[
 {title:'Mẫu kết luận thí nghiệm',tag:'KẾT LUẬN',text:'Từ bảng số liệu và đồ thị thu được, có thể nhận thấy các đại lượng biến thiên theo xu hướng dự đoán. Kết quả thực nghiệm phù hợp với mô hình trong giới hạn sai số đo. Sai lệch có thể đến từ độ chia dụng cụ, thao tác đọc số và điều kiện thí nghiệm chưa lí tưởng.'},
-{title:'Mẫu đánh giá kết quả',tag:'ĐÁNH GIÁ',text:'Kết quả tính toán có đơn vị SI phù hợp và giá trị nằm trong phạm vi hợp lí. Để tăng độ tin cậy, cần lặp lại phép đo, lấy giá trị trung bình và kiểm tra các nguồn sai số hệ thống.'}
+{title:'Mẫu đánh giá kết quả',tag:'ĐÁNH GIÁ',text:'Kết quả tính toán có đơn vị SI phù hợp hoặc số liệu quan sát được ghi bằng quy ước rõ ràng. Để tăng độ tin cậy, cần lặp lại phép đo, đối chiếu bằng chứng, kiểm tra nguồn sai số và nêu giới hạn của kết luận.'}
 ],
 theory:[
 {title:'Quy trình giải bài tập định lượng',tag:'PHƯƠNG PHÁP',text:'Bước 1: Tóm tắt dữ kiện và đổi về đơn vị SI. Bước 2: Xác định đại lượng cần tìm. Bước 3: Chọn định luật hoặc mô hình phù hợp. Bước 4: Thiết lập và biến đổi công thức. Bước 5: Thay số, kiểm tra đơn vị và đánh giá kết quả.'},

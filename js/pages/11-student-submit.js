@@ -37,7 +37,7 @@ async function handleStudentSubmitHomework(e){
     const topic=document.getElementById('submitTopic').value.trim();
     const splitActive = !document.getElementById('splitView').classList.contains('hidden');
     const content = splitActive ? (document.getElementById('submitContent')?.value||'').trim() : (document.getElementById('submitContentNormal')?.value||'').trim();
-    const needText=!currentAssignmentContext||['Tự luận Vật lí','Bài tập định lượng','Tự luận','Phân tích hiện tượng'].includes(type);
+    const needText=!currentAssignmentContext||['Tự luận KHTN','Bài tập định lượng','Tự luận','Phân tích hiện tượng'].includes(type);
     if(needText&&content.length<30&&pendingAttachments.length===0&&!window.__hvForceSubmit){showToast('Bài quá ngắn!','error');return;}
     const mcqAnswers={};
     if(currentAssignmentContext){
