@@ -1,7 +1,7 @@
 /* =====================================================================
    v4.3 · CỘNG ĐỒNG HỌC SINH · ĐÁNH GIÁ · PWA · MINH BẠCH
    ===================================================================== */
-const HV_VERSION='5.5.0';
+const HV_VERSION='6.0.0';
 let communityPosts=[]; let feedbackList=[];
 try{ communityPosts=JSON.parse(safeGetItem('hv_cm_cache','[]'))||[]; }catch(_){ communityPosts=[]; }
 const CM_CATS=[{id:'all',label:'Tất cả',icon:'🌈'},{id:'hoi',label:'Hỏi bài',icon:'🙋'},{id:'chia-se',label:'Chia sẻ',icon:'✨'},{id:'goc-van',label:'Góc thí nghiệm',icon:'🧪'},{id:'huong-dan',label:'Dùng web',icon:'🧭'},{id:'tro-chuyen',label:'Trò chuyện',icon:'💬'}];
@@ -198,7 +198,7 @@ function cmTrustHtml(){
     ['📦 Web thu thập những dữ liệu nào?','• Tài khoản: họ tên, lớp, email đăng nhập do giáo viên/nhà trường tạo.\n• Học tập: bài nộp, điểm, nhận xét, lịch sử thay đổi điểm, nhật ký phòng thi.\n• Tương tác: tin nhắn lớp, thảo luận, bài đăng cộng đồng (chỉ biệt danh).\n• Đánh giá/báo lỗi: nội dung em gửi, số sao và (nếu em đồng ý) thông tin kỹ thuật thiết bị.\nWeb KHÔNG thu thập: số điện thoại, địa chỉ nhà, vị trí GPS, danh bạ.'],
     ['👀 Ai xem được dữ liệu của em?','• Giáo viên chỉ xem dữ liệu lớp mình phụ trách; quản trị viên Tổ KHTN xem toàn trường để hỗ trợ.\n• Phụ huynh chỉ xem thông tin của con và điểm khi giáo viên cho phép.\n• Bài đăng ở diễn đàn công khai ai cũng đọc được — đừng viết thông tin riêng tư.'],
     ['☁️ Dữ liệu lưu ở đâu?','Dữ liệu chính lưu trên dịch vụ đám mây Supabase để đồng bộ giữa các thiết bị. Trình duyệt chỉ giữ một bản nhớ tạm (cache) để tải nhanh và dùng khi mất mạng. Khi lưu không thành công, web sẽ báo lỗi rõ ràng thay vì âm thầm bỏ qua.'],
-    ['🤖 AI được dùng thế nào?','Khi giáo viên dùng tính năng AI (tạo câu hỏi, gợi ý chấm, Trợ lý AI), nội dung cần xử lý được gửi tới dịch vụ AI đã cấu hình (ví dụ Google Gemini). AI chỉ gợi ý; điểm cuối cùng do giáo viên quyết định. Em đừng nhập thông tin cá nhân vào khung hỏi AI.'],
+    ['🤖 AI được dùng thế nào?','Khi giáo viên dùng tính năng AI (tạo câu hỏi, gợi ý chấm, Trợ lý AI), nội dung cần xử lý được gửi tới dịch vụ AI đã cấu hình (ví dụ OpenAI, Claude, Gemini hoặc các nhà cung cấp đã được trường cấu hình). AI chỉ gợi ý; điểm cuối cùng do giáo viên quyết định. Em đừng nhập thông tin cá nhân vào khung hỏi AI.'],
     ['⚖️ Điểm số có minh bạch không?','Mọi lần sửa điểm đều được ghi lại: ai sửa, lúc nào, giá trị cũ – mới và lý do (bắt buộc). Học sinh có thể hỏi giáo viên để được giải thích.'],
     ['🛡️ Quy tắc ứng xử & kiểm duyệt','Đây là ứng dụng của nhà trường: cấm tuyệt đối lời lẽ xúc phạm, miệt thị, đe dọa. Hệ thống tự chặn từ ngữ không phù hợp; bài bị báo cáo từ 3 lần sẽ bị ẩn và quản trị viên xem xét, có thể xóa.'],
     ['✋ Quyền của em','Em có thể yêu cầu xem, sửa hoặc xóa dữ liệu của mình thông qua giáo viên bộ môn hoặc nhà trường. Em có thể thu hồi bài đăng/bình luận của mình bất cứ lúc nào.']

@@ -3,6 +3,7 @@
    ===================================================================== */
 function hvSlug(t){return removeDiacritics(String(t||'')).replace(/[^A-Za-z0-9]+/g,'_').replace(/^_+|_+$/g,'')||'Lop';}
 function hvAccRows(cf){
+    if(typeof isTeacherRole!=='function'||!isTeacherRole())throw new Error('Chỉ giáo viên được truy cập thông tin tài khoản học sinh.');
     const accounts=getStudentAccounts();const visIds=getVisibleClassIds();const pc=getParentCodes();
     let f=accounts.filter(function(a){return visIds.indexOf(a.classId)!==-1;});
     if(cf&&cf!=='ALL')f=f.filter(function(a){return a.classId===cf;});
@@ -17,6 +18,7 @@ function hvAccRows(cf){
 }
 function hvSelectedClassName(cf){if(!cf||cf==='ALL')return 'TatCaLop';const c=getClassById(cf);return hvSlug(c?c.name:'Lop');}
 function exportAccountsExcel(){
+    if(typeof isTeacherRole!=='function'||!isTeacherRole()){showToast('Chỉ giáo viên được xuất tài khoản học sinh.','error');return;}
     const cf=document.getElementById('exportClassSelect')?.value||'ALL';const rows=hvAccRows(cf);
     if(!rows.length){showToast('Chưa có TK!','error');return;}
     const wb=XLSX.utils.book_new();const by={};rows.forEach(function(r){(by[r.cls]=by[r.cls]||[]).push(r);});const used={};
@@ -29,6 +31,7 @@ function exportAccountsExcel(){
     XLSX.writeFile(wb,'KHTNHUB_TAIKHOAN_'+hvSelectedClassName(cf)+'_'+new Date().toISOString().slice(0,10)+'.xlsx');showToast('Đã xuất file Excel theo lớp!','success');
 }
 function exportAccountsCSV(){
+    if(typeof isTeacherRole!=='function'||!isTeacherRole()){showToast('Chỉ giáo viên được xuất tài khoản học sinh.','error');return;}
     const cf=document.getElementById('exportClassSelect')?.value||'ALL';const rows=hvAccRows(cf);
     if(!rows.length){showToast('Chưa có TK!','error');return;}
     const out=[['STT','Họ và tên','Mã HS','Lớp','Mã lớp','Email đăng nhập','Mật khẩu','Link đăng nhập']];
@@ -37,6 +40,7 @@ function exportAccountsCSV(){
     const a=document.createElement('a');a.href=hvObjUrl(new Blob([csv],{type:'text/csv;charset=utf-8;'}));a.download='KHTNHUB_TAIKHOAN_'+hvSelectedClassName(cf)+'_'+new Date().toISOString().slice(0,10)+'.csv';a.click();showToast('Đã xuất CSV!','success');
 }
 function exportAccountsPrint(){
+    if(typeof isTeacherRole!=='function'||!isTeacherRole()){showToast('Chỉ giáo viên được in tài khoản học sinh.','error');return;}
     const cf=document.getElementById('exportClassSelect')?.value||'ALL';const rows=hvAccRows(cf);
     if(!rows.length){showToast('Chưa có TK!','error');return;}
     const E=escapeHtml;const by={};rows.forEach(function(r){(by[r.cls]=by[r.cls]||[]).push(r);});
