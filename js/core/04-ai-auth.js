@@ -178,21 +178,21 @@ function portalGoLogin(){
     try{showLanding();}catch(_){const pp=document.getElementById('portalPage');if(pp){pp.style.display='none';pp.classList.add('hidden');}}
     showAuth('login');
     setTimeout(()=>{
-        hvChooseLoginRole('student');
         const e=document.getElementById('loginEmail');if(e)e.value=email;
-        const code=document.getElementById('loginRoleCode');if(code)code.value=clsCode;
+        window.__hvPortalLoginCode=String(clsCode||'');
         const p=document.getElementById('loginPassword');if(p)p.focus();
     },220);
 }
 
-/* ========== AUTH FLOW · ROLE-FIRST 5.4 ========== */
+/* ========== AUTH FLOW · CREDENTIALS FIRST 5.5 ========== */
 function hvAuthSetPanel(id,show){const el=document.getElementById(id);if(el)el.classList.toggle('hidden',!show);}
 function hvAuthReset(){
-    window.__hvLoginRole='';window.__hvRegisterRole='';window.__hvPendingLoginRole='';window.__hvPendingLoginCode='';
-    ['loginRoleCodeWrap','loginRoleStage','registerStudentPanel','registerTeacherPanel'].forEach(id=>hvAuthSetPanel(id,false));
-    hvAuthSetPanel('loginCredentialsStage',false);hvAuthSetPanel('loginRoleStage',true);hvAuthSetPanel('registerRoleStage',true);
+    window.__hvLoginRole='';window.__hvRegisterRole='';window.__hvPendingLoginRole='';window.__hvPendingLoginCode='';window.__hvPortalLoginCode='';
+    ['loginRoleStage','loginRoleCodeStage','loginRoleCodeWrap','registerStudentPanel','registerTeacherPanel'].forEach(id=>hvAuthSetPanel(id,false));
+    hvAuthSetPanel('loginCredentialsStage',true);hvAuthSetPanel('registerRoleStage',true);
     const code=document.getElementById('loginRoleCode');if(code)code.value='';
-    document.querySelectorAll('[data-login-role],[data-register-role]').forEach(el=>el.classList.remove('selected'));
+    const loginEmail=document.getElementById('loginEmail'),loginPassword=document.getElementById('loginPassword');if(loginEmail)loginEmail.value='';if(loginPassword)loginPassword.value='';
+    document.querySelectorAll('[data-login-role],[data-register-role]').forEach(el=>{el.classList.remove('selected');el.setAttribute('aria-pressed','false');});
     const regCode=document.getElementById('regTeacherCode');if(regCode)regCode.value='';
     const studentCode=document.getElementById('regStudentClassCode');if(studentCode)studentCode.value='';
 }
@@ -214,33 +214,49 @@ function switchAuthTab(tab){
     ['loginForm','registerForm','parentForm'].forEach(id=>hvAuthSetPanel(id,false));
     const fid={login:'loginForm',register:'registerForm',parent:'parentForm'}[tab]||'loginForm';hvAuthSetPanel(fid,true);
     const title=document.getElementById('authMainTitle'),sub=document.getElementById('authMainSubtitle');
-    const copy={login:['Chào mừng trở lại','Chọn Học sinh hoặc Giáo viên trước. Mã xác nhận chỉ hiện sau khi chọn vai trò.'],register:['Bắt đầu hành trình','Chọn vai trò phù hợp để tạo hồ sơ hoặc nhận tài khoản.'],parent:['Cổng phụ huynh','Theo dõi hành trình học tập của con.']}[tab]||['Chào mừng',''];
+    const copy={login:['Chào mừng trở lại','Nhập tài khoản và mật khẩu. Sau đó chọn Học sinh hoặc Giáo viên để xác minh.'],register:['Bắt đầu hành trình','Chọn cách tham gia phù hợp: nhận tài khoản học sinh hoặc đăng ký giáo viên.'],parent:['Cổng phụ huynh','Theo dõi hành trình học tập của con.']}[tab]||['Chào mừng',''];
     if(title)title.textContent=copy[0];if(sub)sub.textContent=copy[1];
-    if(tab==='login'){hvAuthSetPanel('loginCredentialsStage',false);hvAuthSetPanel('loginRoleStage',true);window.__hvLoginRole='';}
+    if(tab==='login'){
+        hvAuthSetPanel('loginCredentialsStage',true);hvAuthSetPanel('loginRoleStage',false);hvAuthSetPanel('loginRoleCodeStage',false);window.__hvLoginRole='';
+    }
     if(tab==='register'){hvAuthSetPanel('registerRoleStage',true);hvAuthSetPanel('registerStudentPanel',false);hvAuthSetPanel('registerTeacherPanel',false);window.__hvRegisterRole='';}
 }
-function hvAdvanceLoginRole(){
-    if(!window.__hvLoginRole){hvAuthSetPanel('loginRoleStage',true);hvAuthSetPanel('loginCredentialsStage',false);return;}
-    hvAuthSetPanel('loginRoleStage',false);hvAuthSetPanel('loginCredentialsStage',true);
+function hvProceedToLoginRoles(skipValidation){
+    const email=document.getElementById('loginEmail'),pass=document.getElementById('loginPassword');
+    if(!skipValidation){
+        if(email&&!email.reportValidity())return;
+        if(pass&&!pass.value){pass.focus();pass.setCustomValidity('Vui lòng nhập mật khẩu.');pass.reportValidity();pass.setCustomValidity('');return;}
+    }
+    hvAuthSetPanel('loginCredentialsStage',false);hvAuthSetPanel('loginRoleStage',true);hvAuthSetPanel('loginRoleCodeStage',false);
+    window.__hvLoginRole='';
+    document.querySelectorAll('[data-login-role]').forEach(el=>{el.classList.remove('selected');el.setAttribute('aria-pressed','false');});
+}
+function hvAdvanceLoginRole(){hvProceedToLoginRoles(false);}
+function hvBackToLoginCredentials(){
+    hvAuthSetPanel('loginRoleStage',false);hvAuthSetPanel('loginRoleCodeStage',false);hvAuthSetPanel('loginCredentialsStage',true);
+    window.__hvLoginRole='';const code=document.getElementById('loginRoleCode');if(code)code.value='';
+    document.querySelectorAll('[data-login-role]').forEach(el=>{el.classList.remove('selected');el.setAttribute('aria-pressed','false');});
+    const email=document.getElementById('loginEmail');if(email)setTimeout(()=>email.focus(),40);
 }
 function hvBackLoginCredentials(){
-    hvAuthSetPanel('loginCredentialsStage',false);hvAuthSetPanel('loginRoleStage',true);window.__hvLoginRole='';
+    hvAuthSetPanel('loginRoleCodeStage',false);hvAuthSetPanel('loginRoleStage',true);window.__hvLoginRole='';
     document.querySelectorAll('[data-login-role]').forEach(el=>{el.classList.remove('selected');el.setAttribute('aria-pressed','false');});
     const code=document.getElementById('loginRoleCode');if(code)code.value='';
 }
 function hvChooseLoginRole(role){
     if(role!=='student'&&role!=='teacher')return;window.__hvLoginRole=role;
     document.querySelectorAll('[data-login-role]').forEach(el=>{el.classList.toggle('selected',el.dataset.loginRole===role);el.setAttribute('aria-pressed',el.dataset.loginRole===role?'true':'false');});
-    const wrap=document.getElementById('loginRoleCodeWrap'),label=document.getElementById('loginRoleCodeLabel'),hint=document.getElementById('loginRoleCodeHint'),icon=document.getElementById('loginRoleCodeIcon'),input=document.getElementById('loginRoleCode');
+    const label=document.getElementById('loginRoleCodeLabel'),hint=document.getElementById('loginRoleCodeHint'),icon=document.getElementById('loginRoleCodeIcon'),input=document.getElementById('loginRoleCode');
     if(label)label.textContent=role==='student'?'MÃ LỚP CỦA BẠN':'MÃ GIÁO VIÊN';
-    if(hint)hint.textContent=role==='student'?'Nhập mã lớp do giáo viên cung cấp. Mã được dùng để xác thực tài khoản học sinh.':'Nhập mã giáo viên đã được nhà trường/Tổ trưởng cấp.';
+    if(hint)hint.textContent=role==='student'?'Nhập mã lớp do giáo viên cung cấp để xác minh tài khoản học sinh.':'Nhập mã giáo viên đã được nhà trường/Tổ trưởng cấp.';
     if(icon)icon.className=role==='student'?'fa-solid fa-school':'fa-solid fa-id-badge';
-    if(input){input.value='';input.placeholder=role==='student'?'LOP-10A1-XXXX':'Mã giáo viên';input.autocapitalize='characters';}
+    if(input){input.value=role==='student'?String(window.__hvPortalLoginCode||''):'';input.placeholder=role==='student'?'LOP-10A1-XXXX':'Mã giáo viên';input.autocapitalize='characters';}
+    window.__hvPortalLoginCode='';
     const heading=document.getElementById('loginCredentialHeading'),subtitle=document.getElementById('loginCredentialSubtitle');
-    if(heading)heading.textContent=role==='student'?'Đăng nhập học sinh':'Đăng nhập giáo viên';
-    if(subtitle)subtitle.textContent=role==='student'?'Nhập tài khoản, mật khẩu và mã lớp do giáo viên cung cấp.':'Nhập tài khoản, mật khẩu và mã giáo viên được cấp.';
-    hvAuthSetPanel('loginRoleStage',false);hvAuthSetPanel('loginCredentialsStage',true);hvAuthSetPanel('loginRoleCodeWrap',true);
-    const email=document.getElementById('loginEmail');if(email)setTimeout(()=>email.focus(),40);
+    if(heading)heading.textContent=role==='student'?'Xác minh học sinh':'Xác minh giáo viên';
+    if(subtitle)subtitle.textContent=role==='student'?'Tài khoản và mật khẩu đã nhập sẽ được xác minh cùng mã lớp.':'Tài khoản và mật khẩu đã nhập sẽ được xác minh cùng mã giáo viên.';
+    hvAuthSetPanel('loginCredentialsStage',false);hvAuthSetPanel('loginRoleStage',false);hvAuthSetPanel('loginRoleCodeStage',true);hvAuthSetPanel('loginRoleCodeWrap',true);
+    if(input)setTimeout(()=>input.focus(),40);
 }
 function hvChooseRegisterRole(role){
     if(role!=='student'&&role!=='teacher')return;window.__hvRegisterRole=role;
@@ -270,7 +286,11 @@ function showLanding(){try{hideCommunity();}catch(_){}const landing=document.get
 
 async function handleLogin(e){
     e.preventDefault();
-    if(!window.__hvLoginRole){hvAdvanceLoginRole();return;}
+    if(!window.__hvLoginRole){
+        const credentialStage=document.getElementById('loginCredentialsStage');
+        if(credentialStage&&!credentialStage.classList.contains('hidden')){hvProceedToLoginRoles(false);return;}
+        showToast('Hãy chọn Học sinh hoặc Giáo viên trước.','error');return;
+    }
     const email=String(document.getElementById('loginEmail').value||'').trim();
     const pass=document.getElementById('loginPassword').value;
     const codeInput=document.getElementById('loginRoleCode');
