@@ -22,42 +22,27 @@ function handleRTSignal(type, payload){
 
 /* ========== CANVAS BG ========== */
 
-/* ========== INTRO ANIMATION + FALLBACK ========== */
-function hvIntroSetProgress(value, message){
+/* ========== DISCOVERY INTRO · 5.4 ========== */
+function hvIntroSetProgress(value,message){
     const n=Math.max(0,Math.min(100,Number(value)||0));
-    const previous=Number(window.__hvIntroTarget)||0;
-    window.__hvIntroTarget=Math.max(previous,n);
-    const bar=document.querySelector('#introSplash .loader-bar');
-    if(bar)bar.setAttribute('aria-valuenow',String(Math.round(window.__hvIntroTarget)));
-    const label=document.getElementById('introLoadingText');
-    if(label&&message&&(n>=previous||!label.textContent.trim()))label.textContent=String(message);
+    const previous=Number(window.__hvIntroTarget)||0;window.__hvIntroTarget=Math.max(previous,n);
+    const bar=document.querySelector('#introSplash .loader-bar');if(bar)bar.setAttribute('aria-valuenow',String(Math.round(window.__hvIntroTarget)));
+    const label=document.getElementById('introLoadingText');if(label&&message&&n>=previous)label.textContent=String(message);
 }
 function runIntroAnimation(){
-    hvIntroSetProgress(18,'Đang khởi tạo không gian học tập…');
-    const quote=document.querySelector('.intro-cinematic .quote-box p');
-    if(quote)quote.textContent='“Từ quan sát đến thực nghiệm, mỗi câu hỏi đều mở ra một khám phá mới.”';
-    setTimeout(function(){if(!window.__hvBootDone)hvIntroSetProgress(30,'Đang chuẩn bị công cụ học tập…');},240);
-    setTimeout(function(){if(!window.__hvBootDone&&window.__hvIntroTarget<45)hvIntroSetProgress(45,'Đang xác minh kết nối Supabase…');},650);
-    hvHideIntroWhenReady(1450,3800);
+    window.__hvIntroTarget=6;
+    hvIntroSetProgress(14,'Đang mở không gian khám phá KHTN…');
+    const quote=document.querySelector('.intro-cinematic .intro-manifesto');
+    if(quote)quote.textContent='Quan sát thế giới. Đặt câu hỏi. Thực nghiệm. Tìm lời giải bằng tư duy khoa học.';
+    const prefersReduced=window.matchMedia&&window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+    hvIntroSetProgress(26,'Đang nạp công cụ học tập…');
+    setTimeout(()=>{if(!window.__hvBootDone)hvIntroSetProgress(42,'Đang kết nối dữ liệu học tập…');},260);
+    setTimeout(()=>{if(!window.__hvBootDone&&window.__hvIntroTarget<70)hvIntroSetProgress(68,'Đang kiểm tra dịch vụ Cloud…');},640);
+    hvHideIntroWhenReady(prefersReduced?650:1280,prefersReduced?1200:2700);
 }
-
-/* Fallback cứng — sau 6s dù có lỗi gì cũng ẩn intro */
-window.addEventListener('error', function(e) {
-    console.error('❌ JS Error:', e.message, '| Line:', e.lineno);
-    const s = document.getElementById('introSplash');
-    if (s && !s.classList.contains('hide')) s.classList.add('hide');
-});
-window.addEventListener('unhandledrejection', function(e) { console.error('❌ Promise Rejection:', e.reason); });
-setTimeout(function() {
-    const s = document.getElementById('introSplash');
-    if (s && !s.classList.contains('hide')) {
-        console.warn('⚠️ Fallback: kết thúc intro để không chặn giao diện');
-        hvIntroSetProgress(100,'Giao diện đã sẵn sàng · Cloud tiếp tục đồng bộ nền');
-        s.classList.add('hide');
-        const lp = document.getElementById('landingPage');
-        if (lp) lp.style.display = 'block';
-    }
-}, 4500);
+window.addEventListener('error',function(e){console.error('KHTN HUB runtime error:',e.message,'| Line:',e.lineno);const s=document.getElementById('introSplash');if(s&&!s.classList.contains('hide'))s.classList.add('hide');});
+window.addEventListener('unhandledrejection',function(e){console.error('KHTN HUB promise rejection:',e.reason);});
+setTimeout(function(){const splash=document.getElementById('introSplash');if(splash&&!splash.classList.contains('hide')){console.warn('Intro safety timeout: releasing app shell');hvIntroSetProgress(100,'Không gian học tập đã sẵn sàng · Dịch vụ nền tiếp tục cập nhật');splash.classList.add('hide');const landing=document.getElementById('landingPage');if(landing)landing.style.display='block';}},4200);
 
 /* ========== STATS COUNT-UP ========== */
 function initStatsCount(){
