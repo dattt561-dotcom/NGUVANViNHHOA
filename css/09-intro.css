@@ -1,25 +1,33 @@
-/* ===== v4.9.9 · Intro gọn, mượt, chuyên nghiệp — chỉ dùng transform/opacity (chạy trên GPU) ===== */
-.intro-cinematic{background:radial-gradient(1100px 720px at 50% 36%,rgba(8,145,178,.15),transparent 62%),radial-gradient(900px 620px at 88% 92%,rgba(5,150,105,.13),transparent 62%),radial-gradient(800px 560px at 8% 90%,rgba(37,99,235,.10),transparent 62%),linear-gradient(180deg,#0b0f1a 0%,#080b14 100%);transition:opacity .55s ease,visibility .55s;}
-.intro-cinematic::before{display:none;}
-.intro-cinematic.hide{opacity:0;visibility:hidden;pointer-events:none;}
-/* bỏ các lớp trang trí nặng: hạt canvas, vòng xung, góc khung, vệ tinh */
-.intro-cinematic canvas,.intro-cinematic .rings,.intro-cinematic .corner,.intro-cinematic .orbit{display:none !important;}
-/* logo: hiện nhẹ từ dưới lên + 1 vòng xung mờ */
-.intro-cinematic .logo-3d{position:relative;z-index:5;animation:hvIntroLogo .85s cubic-bezier(.16,1,.3,1) both;will-change:transform,opacity;}
-@keyframes hvIntroLogo{from{opacity:0;transform:translate3d(0,16px,0) scale(.88);}to{opacity:1;transform:none;}}
-.intro-cinematic .logo-inner{width:112px;height:112px;border-radius:32px;font-size:50px;box-shadow:0 18px 50px rgba(8,145,178,.32),inset 0 1px 0 rgba(255,255,255,.25);}
-.intro-cinematic .logo-inner::before{display:none;}
-.intro-cinematic .logo-3d::after{content:'';position:absolute;inset:-12px;border-radius:42px;border:1.5px solid rgba(255,255,255,.2);animation:hvIntroPulse 2.2s ease-out .85s infinite;pointer-events:none;will-change:transform,opacity;}
-@keyframes hvIntroPulse{0%{opacity:.55;transform:scale(.97);}100%{opacity:0;transform:scale(1.32);}}
-/* chữ: hiện lên lần lượt (không animate letter-spacing/filter nữa) */
-@keyframes hvIntroUp{from{opacity:0;transform:translate3d(0,16px,0);}to{opacity:1;transform:none;}}
-.intro-cinematic .title-3d{font-size:clamp(40px,8.5vw,76px);letter-spacing:-1px;filter:none;margin-top:22px;animation:hvIntroUp .8s cubic-bezier(.16,1,.3,1) .22s both;will-change:transform,opacity;}
-.intro-cinematic .subtitle{letter-spacing:6px;animation:hvIntroUp .8s cubic-bezier(.16,1,.3,1) .38s both;}
-.intro-cinematic .badge-version{animation:hvIntroUp .8s cubic-bezier(.16,1,.3,1) .5s both;}
-.intro-cinematic .loader-track{margin-top:30px;animation:hvIntroUp .7s cubic-bezier(.16,1,.3,1) .62s both;}
-.intro-cinematic .loader-bar{width:100% !important;transform-origin:left;transform:scaleX(0);animation:none !important;box-shadow:none;will-change:transform;}
-.intro-cinematic .loading-text{animation:hvIntroUp .7s ease .7s both;}
-.intro-cinematic .intro-stats{margin-top:30px;animation:hvIntroUp .8s cubic-bezier(.16,1,.3,1) .8s both;}
-.intro-cinematic .quote-box{margin-top:30px;animation:hvIntroUp .8s cubic-bezier(.16,1,.3,1) .95s both;}
-.intro-cinematic .loader-pct{font-family:'Space Grotesk',sans-serif;font-size:11px;font-weight:800;letter-spacing:2px;color:rgba(255,255,255,.7);margin-top:10px;z-index:5;position:relative;font-variant-numeric:tabular-nums;}
-@media (max-width:520px){.intro-cinematic .subtitle{letter-spacing:2.5px;font-size:10px;padding:0 16px;text-align:center;line-height:1.7;}.intro-cinematic .intro-stats{gap:20px;}.intro-cinematic .intro-stat .num{font-size:26px;}.intro-cinematic .quote-box{margin-top:22px;}}
+/* KHTN HUB 5.2 — intro tối ưu mobile, tiến trình theo trạng thái khởi tạo thật */
+.intro-cinematic{
+  background:radial-gradient(900px 620px at 50% 34%,rgba(8,145,178,.17),transparent 63%),
+             radial-gradient(720px 560px at 92% 92%,rgba(5,150,105,.13),transparent 62%),
+             linear-gradient(180deg,#07131f 0%,#080d18 56%,#070b13 100%);
+  padding:clamp(24px,5vh,52px) 18px max(28px,env(safe-area-inset-bottom));
+  gap:0;transition:opacity .48s ease,visibility .48s ease;
+}
+.intro-cinematic::before{display:none}
+.intro-cinematic.hide{opacity:0;visibility:hidden;pointer-events:none}
+.intro-cinematic canvas,.intro-cinematic .rings,.intro-cinematic .corner,.intro-cinematic .orbit{display:none!important}
+.intro-cinematic .skip-intro-btn{top:max(16px,env(safe-area-inset-top));right:16px;padding:9px 14px;border-radius:999px;background:rgba(255,255,255,.075);border:1px solid rgba(255,255,255,.16);font-size:11px}
+.intro-cinematic .logo-3d{z-index:5;animation:hv52IntroIn .72s cubic-bezier(.16,1,.3,1) both;will-change:transform,opacity}
+.intro-cinematic .logo-inner{width:clamp(82px,20vw,108px);height:clamp(82px,20vw,108px);border-radius:29px;font-size:clamp(40px,10vw,50px);box-shadow:0 18px 48px rgba(8,145,178,.3),inset 0 1px 0 rgba(255,255,255,.25)}
+.intro-cinematic .logo-inner::before{display:none}
+.intro-cinematic .logo-3d::after{content:'';position:absolute;inset:-9px;border-radius:36px;border:1px solid rgba(103,232,249,.25);animation:hv52Halo 2.6s ease-out 1s infinite;pointer-events:none;will-change:transform,opacity}
+.intro-cinematic .title-3d{font-size:clamp(38px,9vw,72px);letter-spacing:-1.8px;filter:none;margin-top:25px;animation:hv52IntroIn .72s cubic-bezier(.16,1,.3,1) .12s both;will-change:transform,opacity}
+.intro-cinematic .subtitle{font-size:clamp(8px,2vw,10px);letter-spacing:clamp(2px,1vw,5px);line-height:1.7;text-align:center;padding:0 12px;margin-top:10px;animation:hv52IntroIn .7s ease .22s both}
+.intro-cinematic .badge-version{margin-top:18px;padding:8px 14px;border:1px solid rgba(34,211,238,.22);background:rgba(8,145,178,.09);box-shadow:0 0 24px rgba(8,145,178,.1);letter-spacing:2px;font-size:9px;animation:hv52IntroIn .7s ease .3s both}
+.intro-cinematic .loader-track{width:min(330px,72vw);height:5px;margin-top:27px;background:rgba(255,255,255,.12);border-radius:99px;overflow:hidden;animation:hv52IntroIn .7s ease .38s both}
+.intro-cinematic .loader-bar{display:block;width:100%!important;height:100%;border-radius:99px;transform:scaleX(0);transform-origin:left center;background:linear-gradient(90deg,#22d3ee 0%,#10b981 58%,#3b82f6 100%);box-shadow:0 0 16px rgba(34,211,238,.42);will-change:transform;}
+.intro-cinematic .loader-pct{font-family:'Space Grotesk',sans-serif;font-size:10px;font-weight:800;letter-spacing:2px;color:rgba(255,255,255,.62);margin-top:9px;font-variant-numeric:tabular-nums;z-index:5;position:relative}
+.intro-cinematic .loading-text{min-height:18px;margin-top:7px;font-family:'Space Grotesk',sans-serif;font-size:10px;letter-spacing:1px;text-align:center;color:rgba(207,250,254,.72);padding:0 8px;z-index:5;position:relative;animation:hv52IntroIn .7s ease .43s both}
+.intro-cinematic .intro-stats{display:flex;justify-content:center;gap:clamp(18px,6vw,36px);margin-top:26px;z-index:5;position:relative;animation:hv52IntroIn .7s ease .5s both}
+.intro-cinematic .intro-stat{text-align:center;min-width:66px}
+.intro-cinematic .intro-stat .num{font-family:'Outfit',sans-serif;font-weight:900;font-size:clamp(20px,5vw,27px);letter-spacing:.3px;background:linear-gradient(135deg,#67e8f9,#34d399);-webkit-background-clip:text;background-clip:text;-webkit-text-fill-color:transparent}
+.intro-cinematic .intro-stat .lbl{font-size:8px;line-height:1.5;font-weight:800;letter-spacing:1.1px;color:rgba(255,255,255,.48);margin-top:4px}
+.intro-cinematic .quote-box{max-width:560px;text-align:center;padding:0 20px;margin-top:25px;z-index:5;position:relative;animation:hv52IntroIn .7s ease .58s both}
+.intro-cinematic .quote-box p{color:rgba(226,232,240,.72);font-family:'Lora',serif;font-style:italic;font-size:clamp(12px,3vw,14px);line-height:1.8}
+@keyframes hv52IntroIn{from{opacity:0;transform:translate3d(0,12px,0)}to{opacity:1;transform:translate3d(0,0,0)}}
+@keyframes hv52Halo{0%{opacity:.42;transform:scale(.98)}100%{opacity:0;transform:scale(1.34)}}
+@media(max-width:520px){.intro-cinematic{justify-content:center;padding-top:62px}.intro-cinematic .title-3d{margin-top:22px}.intro-cinematic .intro-stats{gap:18px;margin-top:24px}.intro-cinematic .intro-stat .lbl{letter-spacing:.7px;font-size:7px}.intro-cinematic .quote-box{margin-top:22px}.intro-cinematic .badge-version{letter-spacing:1.2px}}
+@media(prefers-reduced-motion:reduce){.intro-cinematic *{animation:none!important;transition:none!important}.intro-cinematic .loader-bar{transition:transform .2s linear}}
