@@ -16,7 +16,7 @@
 <meta property="og:type" content="website">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="mobile-web-app-capable" content="yes">
-<title>KHTN HUB 5.3.0 — THCS & THPT Vĩnh Hòa</title>
+<title>KHTN HUB 5.4.0 — THCS & THPT Vĩnh Hòa</title>
 <link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'><text y='.9em' font-size='90'>🔬</text></svg>">
 <script src="https://cdn.tailwindcss.com"></script>
 <script src="https://cdnjs.cloudflare.com/ajax/libs/gsap/3.12.5/gsap.min.js"></script>
@@ -57,20 +57,21 @@ tailwind.config = {
 <link rel="stylesheet" href="css/06-materials.css?v=ec65457f">
 <link rel="stylesheet" href="css/07-hubs.css?v=39adb494">
 <link rel="stylesheet" href="css/08-workspace.css?v=bf0144fc">
-<link rel="stylesheet" href="css/09-intro.css?v=6a11e04a">
+<link rel="stylesheet" href="css/09-intro.css?v=193b5b1b">
 <link rel="stylesheet" href="css/10-focus-login.css?v=c667d3f4">
 <link rel="stylesheet" href="css/11-perf-modern.css?v=bddbb8d0">
 <link rel="stylesheet" href="css/12-smooth.css?v=c3918398">
-<meta name="hv-version" content="5.3.0">
-<!-- hv-compat: const HV_VERSION='5.3.0'; (giữ dòng này để các tab đang mở bản cũ nhận ra có bản mới) -->
+<link rel="stylesheet" href="css/13-device-adaptive.css?v=0227b507">
+<meta name="hv-version" content="5.4.0">
+<!-- hv-compat: const HV_VERSION='5.4.0'; (giữ dòng này để các tab đang mở bản cũ nhận ra có bản mới) -->
 
 <script type="speculationrules">{"prefetch":[{"source":"document","where":{"href_matches":"/*"},"eagerness":"moderate"}]}</script>
 <!-- JS (defer: chạy đúng thứ tự như bản 1 tệp) -->
-<script defer src="js/core/01-boot.js?v=36e54198"></script>
+<script defer src="js/core/01-boot.js?v=a056a6ca"></script>
 <script defer src="js/core/02-storage-sound-theme.js?v=e0e4c592"></script>
 <script defer src="js/core/03-supabase.js?v=ebe16bc1"></script>
-<script defer src="js/core/04-ai-auth.js?v=24c7c2eb"></script>
-<script defer src="js/core/05-ui-realtime-intro.js?v=0533616e"></script>
+<script defer src="js/core/04-ai-auth.js?v=27e129d6"></script>
+<script defer src="js/core/05-ui-realtime-intro.js?v=a208dc14"></script>
 <script defer src="js/pages/10-nav-tabs.js?v=21043636"></script>
 <script defer src="js/pages/11-student-submit.js?v=14b779c9"></script>
 <script defer src="js/pages/12-teacher-assignments.js?v=26961e47"></script>
@@ -83,42 +84,53 @@ tailwind.config = {
 <script defer src="js/pages/19-games-voice.js?v=45a5c2f2"></script>
 <script defer src="js/pages/20-social.js?v=1437c2b3"></script>
 <script defer src="js/pages/21-analytics.js?v=b00f25f2"></script>
-<script defer src="js/pages/22-landing-init.js?v=14c7a64a"></script>
-<script defer src="js/features/30-community.js?v=32c972a6"></script>
+<script defer src="js/pages/22-landing-init.js?v=cf78da9c"></script>
+<script defer src="js/features/30-community.js?v=feb0836a"></script>
 <script defer src="js/features/31-feedback-pwa.js?v=9ab7693d"></script>
 <script defer src="js/features/32-effects-landing.js?v=18a0b142"></script>
 <script defer src="js/features/33-accounts-session.js?v=8ef5f410"></script>
 <script defer src="js/features/34-materials.js?v=d4492f32"></script>
 <script defer src="js/features/35-hubs.js?v=8a47b8de"></script>
 <script defer src="js/features/36-realtime-assignments.js?v=9ac0ba45"></script>
-<script defer src="js/features/37-workspace-worklog.js?v=1c2cd0b9"></script>
+<script defer src="js/features/37-workspace-worklog.js?v=c77772cd"></script>
 <script defer src="js/features/38-focus-timer.js?v=845786e4"></script>
 <script defer src="js/features/39-perf-extras.js?v=d814ede4"></script>
 <script defer src="js/features/40-modern-apis.js?v=c1c93a74"></script>
-<script defer src="js/features/41-login-sync-password.js?v=bde75aea"></script>
+<script defer src="js/features/41-login-sync-password.js?v=0128aefb"></script>
 <script defer src="js/features/42-gpu-bg.js?v=fc26e278"></script>
+<script defer src="js/features/43-device-runtime.js?v=7c00fc85"></script>
 <script defer src="js/core/99-sw-register.js?v=e32160b5"></script>
 </head>
 <body class="h-full antialiased custom-scrollbar">
 
-<!-- ============ INTRO CINEMATIC ============ -->
-<div id="introSplash" class="intro-cinematic">
-    <button class="skip-intro-btn" onclick="skipIntro()"><i class="fa-solid fa-forward"></i> Bỏ qua</button>
-    <canvas id="introCanvas"></canvas>
-    <div class="rings"><div class="ring"></div><div class="ring"></div><div class="ring"></div><div class="ring"></div></div>
-    <div class="corner tl"></div><div class="corner tr"></div><div class="corner bl"></div><div class="corner br"></div>
-    <div class="logo-3d" onclick="skipIntro()" style="cursor:pointer;" title="Nhấn để bỏ qua"><div class="logo-inner"><i class="fa-solid fa-microscope"></i></div></div>
-    <h1 class="title-3d">KHTN HUB</h1>
-    <p class="subtitle">TRƯỜNG THCS & THPT VĨNH HÒA — TỔ VẬT LÍ</p>
-    <span class="badge-version"><i class="fa-solid fa-sparkles"></i> VERSION 5.3.0 · VẬT LÍ · HÓA HỌC · SINH HỌC</span>
-    <div class="loader-track" aria-label="Tiến trình khởi tạo"><div class="loader-bar" aria-valuemin="0" aria-valuemax="100" aria-valuenow="0"></div></div>
-    <p class="loading-text" id="introLoadingText" aria-live="polite">Đang khởi tạo không gian học tập…</p>
-    <div class="intro-stats">
-        <div class="intro-stat"><div class="num">AI</div><div class="lbl">TRỢ LÝ HỌC TẬP</div></div>
-        <div class="intro-stat"><div class="num">LIVE</div><div class="lbl">ĐỒNG BỘ CLOUD</div></div>
-        <div class="intro-stat"><div class="num">LAB</div><div class="lbl">KHÁM PHÁ THÍ NGHIỆM</div></div>
+<!-- ============ KHTN DISCOVERY INTRO 5.4 ============ -->
+<div id="introSplash" class="intro-cinematic intro-discovery" aria-label="KHTN HUB đang khởi động">
+    <div class="intro-topline"><span class="intro-mark"><i class="fa-solid fa-atom"></i> KHÔNG GIAN KHÁM PHÁ KHOA HỌC</span><button class="skip-intro-btn" onclick="skipIntro()"><i class="fa-solid fa-forward"></i><span>Bỏ qua</span></button></div>
+    <div class="intro-layout">
+        <div class="intro-visual" aria-hidden="true">
+            <div class="intro-aura intro-aura-one"></div><div class="intro-aura intro-aura-two"></div>
+            <div class="science-orbit orbit-one"><span class="orbit-node node-physics"><i class="fa-solid fa-atom"></i></span></div>
+            <div class="science-orbit orbit-two"><span class="orbit-node node-chemistry"><i class="fa-solid fa-flask"></i></span></div>
+            <div class="science-orbit orbit-three"><span class="orbit-node node-biology"><i class="fa-solid fa-dna"></i></span></div>
+            <div class="intro-core"><div class="core-glass"><div class="core-cross"></div><div class="core-symbol"><i class="fa-solid fa-microscope"></i></div><span class="core-label">KHTN</span></div></div>
+            <span class="intro-coordinate coordinate-a">LAB NODE · 01</span><span class="intro-coordinate coordinate-b">DISCOVERY / 2026</span>
+        </div>
+        <div class="intro-content">
+            <div class="intro-kicker"><span class="kicker-line"></span> MỘT NỀN TẢNG · BA LĂNG KÍNH KHOA HỌC</div>
+            <h1 class="title-3d">KHTN <span>HUB</span></h1>
+            <p class="subtitle">TRƯỜNG THCS &amp; THPT VĨNH HÒA</p>
+            <p class="intro-manifesto">Quan sát thế giới. Đặt câu hỏi. Thực nghiệm. Tìm lời giải bằng tư duy khoa học.</p>
+            <div class="intro-disciplines">
+                <span class="discipline-chip physics-chip"><i class="fa-solid fa-atom"></i> Vật lí</span>
+                <span class="discipline-chip chemistry-chip"><i class="fa-solid fa-flask"></i> Hóa học</span>
+                <span class="discipline-chip biology-chip"><i class="fa-solid fa-dna"></i> Sinh học</span>
+            </div>
+            <span class="badge-version"><i class="fa-solid fa-sparkles"></i> VERSION 5.4.0 <b>•</b> DISCOVERY EDITION</span>
+            <div class="intro-progress-wrap"><div class="intro-progress-heading"><span id="introLoadingText" aria-live="polite">Đang đánh thức phòng thí nghiệm số…</span><span class="intro-live-indicator"><i></i> READYING</span></div><div class="loader-track" role="progressbar" aria-label="Tiến trình khởi tạo" aria-valuemin="0" aria-valuemax="100" aria-valuenow="0"><div class="loader-bar"></div></div><p class="loader-pct">0%</p></div>
+            <div class="intro-footnote"><span><i class="fa-solid fa-cloud-arrow-up"></i> CLOUD CONNECT</span><span><i class="fa-solid fa-shield-halved"></i> SAFE LEARNING</span><span><i class="fa-solid fa-bolt"></i> FAST EXPERIENCE</span></div>
+        </div>
     </div>
-    <div class="quote-box"><p>“Từ quan sát đến thực nghiệm, mỗi câu hỏi đều mở ra một khám phá mới.”</p></div>
+    <div class="intro-bottomline"><span>THINK · EXPLORE · DISCOVER</span><span>HỆ SINH THÁI HỌC TẬP KHOA HỌC TỰ NHIÊN</span></div>
 </div>
 
 <!-- ULTRA BACKGROUND -->
@@ -147,7 +159,7 @@ tailwind.config = {
             <button onclick="toggleChatWidget()" style="background:rgba(255,255,255,.2); border:none; color:white; width:32px; height:32px; border-radius:10px; cursor:pointer;"><i class="fa-solid fa-xmark"></i></button>
         </div>
         <div class="chat-messages custom-scrollbar" id="chatMessagesWidget">
-            <div class="chat-msg bot">Xin chào! Tôi là trợ lý ảo KHTN HUB 5.3.0. Bạn cần tìm mục nào? <br>💡 Gợi ý: <b>"chấm bài"</b>, <b>"học bạ"</b>, <b>"khám phá thí nghiệm"</b>, <b>"phòng thi"</b>...</div>
+            <div class="chat-msg bot">Xin chào! Tôi là trợ lý ảo KHTN HUB 5.4.0. Bạn cần tìm mục nào? <br>💡 Gợi ý: <b>"chấm bài"</b>, <b>"học bạ"</b>, <b>"khám phá thí nghiệm"</b>, <b>"phòng thi"</b>...</div>
         </div>
         <div class="chat-quick" id="chatQuickBtns">
             <button onclick="quickChat('Chấm bài ở đâu?')">Chấm bài</button>
@@ -526,51 +538,79 @@ tailwind.config = {
     </footer>
 </div>
 
-<!-- AUTH OVERLAY -->
-<div id="authOverlay" class="fixed inset-0 z-[9999] hidden items-center justify-center p-4 overflow-y-auto" style="background:radial-gradient(ellipse at 20% 30%,#1a0510 0%,#0a0210 40%,#000 100%);">
-    <canvas id="authCanvas" style="position:absolute; inset:0; width:100%; height:100%; opacity:.4; pointer-events:none;"></canvas>
-    <button onclick="hideAuth()" class="absolute top-5 left-5 z-30 btn-ghost text-white text-xs font-bold px-3.5 py-2 rounded-xl flex items-center gap-1.5" style="background:rgba(255,255,255,.1); border-color:rgba(255,255,255,.2); backdrop-filter:blur(10px);"><i class="fa-solid fa-arrow-left"></i> Về trang chủ</button>
-    <div class="relative z-10 w-full max-w-md my-8">
-        <div class="glass-panel-dark rounded-3xl p-8">
-            <div class="text-center mb-6">
-                <div class="inline-flex items-center justify-center w-16 h-16 rounded-2xl mb-3" style="background:linear-gradient(135deg,#0891b2,#059669,#2563eb); box-shadow:0 12px 32px rgba(8,145,178,.5);"><i class="fa-solid fa-microscope text-white text-2xl"></i></div>
-                <h2 class="text-2xl font-black text-white" style="font-family:'Outfit',sans-serif;">Welcome Back</h2>
-                <p class="text-xs text-white/60 mt-1">Đăng nhập để tiếp tục hành trình</p>
+<!-- AUTH OVERLAY · ROLE-FIRST FLOW -->
+<div id="authOverlay" class="auth-overlay hv-auth-shell fixed inset-0 z-[9999] hidden items-center justify-center p-4 overflow-y-auto">
+    <div class="auth-atmosphere" aria-hidden="true"><span></span><span></span><span></span><i class="fa-solid fa-atom"></i><i class="fa-solid fa-dna"></i><i class="fa-solid fa-flask"></i></div>
+    <button onclick="hideAuth()" class="auth-back-home"><i class="fa-solid fa-arrow-left"></i><span>Về trang chủ</span></button>
+    <div class="auth-frame relative z-10 w-full max-w-lg my-8">
+        <div class="auth-brandline"><span class="auth-brand-icon"><i class="fa-solid fa-microscope"></i></span><span><b>KHTN HUB</b><small>HỆ THỐNG HỌC TẬP KHOA HỌC TỰ NHIÊN</small></span></div>
+        <div class="glass-panel-dark auth-panel rounded-3xl p-7 md:p-8">
+            <div class="auth-heading text-center mb-6">
+                <span class="auth-eyebrow">YOUR SCIENCE SPACE</span>
+                <h2 id="authMainTitle" class="text-2xl md:text-3xl font-black text-white" style="font-family:'Outfit',sans-serif;">Chào mừng trở lại</h2>
+                <p id="authMainSubtitle" class="text-xs text-white/60 mt-2">Đăng nhập để tiếp tục hành trình khám phá.</p>
             </div>
-            <div class="flex gap-1 p-1 rounded-xl mb-5" style="background:rgba(255,255,255,.06);">
-                <button type="button" id="authTabLoginBtn" onclick="switchAuthTab('login')" class="flex-1 py-2.5 rounded-lg text-xs font-bold transition" style="background:linear-gradient(135deg,#0891b2,#0e7490); color:white; box-shadow:0 4px 12px rgba(8,145,178,.4);">Đăng nhập</button>
-                <button type="button" id="authTabRegisterBtn" onclick="switchAuthTab('register')" class="flex-1 py-2.5 rounded-lg text-xs font-bold text-white/60 transition">Đăng ký GV</button>
-                <button type="button" id="authTabParentBtn" onclick="switchAuthTab('parent')" class="flex-1 py-2.5 rounded-lg text-xs font-bold text-white/60 transition">Phụ huynh</button>
+            <div class="auth-tabs flex gap-1 p-1 rounded-xl mb-5">
+                <button type="button" id="authTabLoginBtn" onclick="switchAuthTab('login')" class="auth-tab active">Đăng nhập</button>
+                <button type="button" id="authTabRegisterBtn" onclick="switchAuthTab('register')" class="auth-tab">Đăng ký</button>
+                <button type="button" id="authTabParentBtn" onclick="switchAuthTab('parent')" class="auth-tab">Phụ huynh</button>
             </div>
-            <form id="loginForm" onsubmit="handleLogin(event)" class="space-y-3">
-                <div><label class="block text-[10px] font-bold text-white/70 uppercase tracking-wider mb-1.5">Email</label><div class="relative"><i class="fa-solid fa-at absolute left-3.5 top-3 text-white/40 text-xs z-10"></i><input type="text" id="loginEmail" required placeholder="email@vinhhoa.edu.vn" class="auth-neon-input w-full pl-9 pr-3 py-2.5 rounded-xl text-xs font-semibold"></div></div>
-                <div><label class="block text-[10px] font-bold text-white/70 uppercase tracking-wider mb-1.5">Mật khẩu</label><div class="relative password-wrap"><i class="fa-solid fa-lock absolute left-3.5 top-3 text-white/40 text-xs z-10"></i><input type="password" id="loginPassword" required class="auth-neon-input w-full pl-9 py-2.5 rounded-xl text-xs font-semibold"><button type="button" class="password-toggle" style="color:rgba(255,255,255,.5);" onclick="togglePasswordVisibility('loginPassword', this)"><i class="fa-solid fa-eye text-xs"></i></button></div></div>
-                <div><label class="block text-[10px] font-bold text-red-300/80 uppercase tracking-wider mb-1.5">Mã GV (nếu là GV)</label><div class="relative password-wrap"><i class="fa-solid fa-id-badge absolute left-3.5 top-3 text-red-300/60 text-xs z-10"></i><input type="password" id="loginTeacherCode" placeholder="bogiaoduc..." class="auth-neon-input w-full pl-9 py-2.5 rounded-xl text-xs font-semibold"><button type="button" class="password-toggle" style="color:rgba(255,255,255,.5);" onclick="togglePasswordVisibility('loginTeacherCode', this)"><i class="fa-solid fa-eye text-xs"></i></button></div></div>
-                <div><label class="block text-[10px] font-bold text-emerald-300/80 uppercase tracking-wider mb-1.5">Mã Lớp (nếu là HS)</label><div class="relative password-wrap"><i class="fa-solid fa-school absolute left-3.5 top-3 text-emerald-300/60 text-xs z-10"></i><input type="password" id="loginClassCode" placeholder="LOP-10A1-XXXX" class="auth-neon-input w-full pl-9 py-2.5 rounded-xl text-xs font-semibold"><button type="button" class="password-toggle" style="color:rgba(255,255,255,.5);" onclick="togglePasswordVisibility('loginClassCode', this)"><i class="fa-solid fa-eye text-xs"></i></button></div></div>
-                <button type="submit" class="btn-neon w-full font-bold text-xs py-3 rounded-xl flex items-center justify-center gap-2 mt-2"><i class="fa-solid fa-right-to-bracket"></i> Vào lớp học</button>
-                <p class="text-center text-[10px] text-white/40 mt-2">Hoặc <a href="javascript:showAuth('register')" class="text-emerald-300 underline">đăng ký GV mới</a></p>
-                <p class="text-center text-[10px] text-white/40 mt-1">Học sinh chưa có tài khoản? <a href="javascript:hideAuth();showAccountPortal()" class="text-emerald-300 underline">Lấy tài khoản học sinh</a></p>
+            <form id="loginForm" onsubmit="handleLogin(event)" class="auth-form">
+                <section id="loginRoleStage" class="auth-stage">
+                    <div class="auth-step-label"><span>01</span><div><b>Bạn đăng nhập với vai trò nào?</b><small>Chọn vai trò trước. Mã xác nhận chỉ xuất hiện ở bước tiếp theo.</small></div></div>
+                    <div class="auth-role-grid">
+                        <button type="button" class="auth-role-card" data-login-role="student" aria-pressed="false" onclick="hvChooseLoginRole('student')"><span class="auth-role-icon student"><i class="fa-solid fa-user-graduate"></i></span><b>Học sinh</b><small>Vào lớp học · Làm bài · Khám phá</small><i class="fa-solid fa-arrow-right auth-role-arrow"></i></button>
+                        <button type="button" class="auth-role-card" data-login-role="teacher" aria-pressed="false" onclick="hvChooseLoginRole('teacher')"><span class="auth-role-icon teacher"><i class="fa-solid fa-chalkboard-user"></i></span><b>Giáo viên</b><small>Quản lí lớp · Giao bài · Đánh giá</small><i class="fa-solid fa-arrow-right auth-role-arrow"></i></button>
+                    </div>
+                    <p class="auth-switchline">Chưa có tài khoản? <a href="javascript:switchAuthTab('register')">Tạo tài khoản / lấy tài khoản</a></p>
+                </section>
+                <section id="loginCredentialsStage" class="auth-stage hidden">
+                    <div class="auth-step-label"><span>02</span><div><b id="loginCredentialHeading">Thông tin đăng nhập</b><small id="loginCredentialSubtitle">Nhập thông tin và mã theo vai trò đã chọn.</small></div></div>
+                    <div class="auth-field"><label for="loginEmail">EMAIL / TÀI KHOẢN</label><div class="auth-input-wrap"><i class="fa-solid fa-at"></i><input type="email" id="loginEmail" required autocomplete="username" placeholder="email@vinhhoa.edu.vn"></div></div>
+                    <div class="auth-field"><label for="loginPassword">MẬT KHẨU</label><div class="auth-input-wrap password-wrap"><i class="fa-solid fa-lock"></i><input type="password" id="loginPassword" required autocomplete="current-password" placeholder="Nhập mật khẩu"><button type="button" class="password-toggle" onclick="togglePasswordVisibility('loginPassword', this)" aria-label="Hiện hoặc ẩn mật khẩu"><i class="fa-solid fa-eye"></i></button></div></div>
+                    <div id="loginRoleCodeWrap" class="auth-code-panel">
+                        <label id="loginRoleCodeLabel" for="loginRoleCode">MÃ XÁC NHẬN</label>
+                        <div class="auth-input-wrap"><i id="loginRoleCodeIcon" class="fa-solid fa-key"></i><input type="text" id="loginRoleCode" autocomplete="off" autocapitalize="characters" spellcheck="false" placeholder="Nhập mã theo vai trò đã chọn"></div>
+                        <p id="loginRoleCodeHint">Mã được yêu cầu theo vai trò.</p>
+                    </div>
+                    <button type="submit" class="auth-primary-btn"><span>Đăng nhập vào KHTN HUB</span><i class="fa-solid fa-arrow-right-to-bracket"></i></button>
+                    <button type="button" class="auth-text-btn" onclick="hvBackLoginCredentials()"><i class="fa-solid fa-arrow-left"></i> Chọn lại vai trò</button>
+                </section>
             </form>
-            <form id="registerForm" onsubmit="handleRegister(event)" class="space-y-3 hidden">
-                <div><label class="block text-[10px] font-bold text-white/70 uppercase tracking-wider mb-1.5">Họ và Tên</label><input type="text" id="regName" required placeholder="Nguyễn Văn A" class="auth-neon-input w-full px-3 py-2.5 rounded-xl text-xs font-semibold"></div>
-                <div><label class="block text-[10px] font-bold text-white/70 uppercase tracking-wider mb-1.5">Email</label><input type="text" id="regEmail" placeholder="nguyen@edu.vn" class="auth-neon-input w-full px-3 py-2.5 rounded-xl text-xs font-semibold"></div>
-                <div><label class="block text-[10px] font-bold text-white/70 uppercase tracking-wider mb-1.5">Mật khẩu</label><div class="password-wrap"><input type="password" id="regPassword" required minlength="6" class="auth-neon-input w-full px-3 py-2.5 rounded-xl text-xs font-semibold"><button type="button" class="password-toggle" style="color:rgba(255,255,255,.5);" onclick="togglePasswordVisibility('regPassword', this)"><i class="fa-solid fa-eye text-xs"></i></button></div></div>
-                <div><label class="block text-[10px] font-bold text-red-300/80 uppercase tracking-wider mb-1.5">Mã Giáo Viên</label><input type="text" id="regTeacherCode" placeholder="Liên hệ Tổ trưởng" class="auth-neon-input w-full px-3 py-2.5 rounded-xl text-xs font-semibold"></div>
-                <div><label class="block text-[10px] font-bold text-emerald-300/80 uppercase tracking-wider mb-1.5">Tên trường</label><input type="text" id="regSchool" value="THCS & THPT Vĩnh Hòa" class="auth-neon-input w-full px-3 py-2.5 rounded-xl text-xs font-semibold"></div>
-                <button type="submit" class="btn-neon w-full font-bold text-xs py-3 rounded-xl flex items-center justify-center gap-2 mt-2"><i class="fa-solid fa-user-plus"></i> Tạo tài khoản GV</button>
-                <p class="text-center text-[10px] text-white/40 mt-2">Đã có tài khoản? <a href="javascript:showAuth('login')" class="text-emerald-300 underline">Đăng nhập</a></p>
+            <form id="registerForm" onsubmit="handleRegister(event)" class="auth-form hidden">
+                <section id="registerRoleStage" class="auth-stage">
+                    <div class="auth-step-label"><span>01</span><div><b>Bạn tham gia với vai trò nào?</b><small>Chọn một trong hai để tiếp tục quy trình phù hợp.</small></div></div>
+                    <div class="auth-role-grid">
+                        <button type="button" class="auth-role-card" data-register-role="student" aria-pressed="false" onclick="hvChooseRegisterRole('student')"><span class="auth-role-icon student"><i class="fa-solid fa-user-graduate"></i></span><b>Học sinh</b><small>Nhận tài khoản bằng mã lớp được giáo viên cấp.</small><i class="fa-solid fa-arrow-right auth-role-arrow"></i></button>
+                        <button type="button" class="auth-role-card" data-register-role="teacher" aria-pressed="false" onclick="hvChooseRegisterRole('teacher')"><span class="auth-role-icon teacher"><i class="fa-solid fa-chalkboard-user"></i></span><b>Giáo viên</b><small>Tạo hồ sơ giảng dạy và xác minh bằng mã giáo viên.</small><i class="fa-solid fa-arrow-right auth-role-arrow"></i></button>
+                    </div>
+                    <p class="auth-switchline">Đã có tài khoản? <a href="javascript:switchAuthTab('login')">Đăng nhập</a></p>
+                </section>
+                <section id="registerStudentPanel" class="auth-stage hidden">
+                    <div class="auth-step-label"><span>02</span><div><b>Học sinh · Tra cứu tài khoản</b><small>Nhập mã lớp do giáo viên cung cấp để nhận tài khoản đã tạo.</small></div></div>
+                    <div class="auth-field"><label for="regStudentClassCode">MÃ LỚP</label><div class="auth-input-wrap"><i class="fa-solid fa-school"></i><input type="text" id="regStudentClassCode" autocomplete="off" autocapitalize="characters" placeholder="LOP-10A1-XXXX"></div></div>
+                    <button type="button" class="auth-primary-btn" onclick="hvStartStudentPortal()"><span>Tra cứu và lấy tài khoản</span><i class="fa-solid fa-magnifying-glass"></i></button>
+                    <p class="auth-note"><i class="fa-solid fa-circle-info"></i> Học sinh không cần tự tạo email/mật khẩu. Tài khoản được giáo viên cấp và tra cứu bằng mã lớp.</p>
+                    <button type="button" class="auth-text-btn" onclick="hvBackRegisterRoles()"><i class="fa-solid fa-arrow-left"></i> Chọn lại vai trò</button>
+                </section>
+                <section id="registerTeacherPanel" class="auth-stage hidden">
+                    <div class="auth-step-label"><span>02</span><div><b>Giáo viên · Tạo hồ sơ</b><small>Hoàn tất thông tin và nhập mã xác minh được cấp.</small></div></div>
+                    <div class="auth-field"><label for="regName">HỌ VÀ TÊN</label><div class="auth-input-wrap"><i class="fa-solid fa-user"></i><input type="text" id="regName" required placeholder="Nguyễn Văn A" autocomplete="name"></div></div>
+                    <div class="auth-field"><label for="regEmail">EMAIL</label><div class="auth-input-wrap"><i class="fa-solid fa-at"></i><input type="email" id="regEmail" required placeholder="ten@vinhhoa.edu.vn" autocomplete="email"></div></div>
+                    <div class="auth-field"><label for="regPassword">MẬT KHẨU (TỐI THIỂU 6 KÝ TỰ)</label><div class="auth-input-wrap password-wrap"><i class="fa-solid fa-lock"></i><input type="password" id="regPassword" required minlength="6" autocomplete="new-password" placeholder="Tạo mật khẩu"><button type="button" class="password-toggle" onclick="togglePasswordVisibility('regPassword', this)" aria-label="Hiện hoặc ẩn mật khẩu"><i class="fa-solid fa-eye"></i></button></div></div>
+                    <div class="auth-field"><label for="regTeacherCode">MÃ GIÁO VIÊN</label><div class="auth-input-wrap"><i class="fa-solid fa-id-badge"></i><input type="text" id="regTeacherCode" required autocomplete="off" placeholder="Nhập mã được Tổ trưởng cấp"></div></div>
+                    <div class="auth-field"><label for="regSchool">ĐƠN VỊ CÔNG TÁC</label><div class="auth-input-wrap"><i class="fa-solid fa-school"></i><input type="text" id="regSchool" value="THCS & THPT Vĩnh Hòa"></div></div>
+                    <button type="submit" class="auth-primary-btn"><span>Tạo tài khoản giáo viên</span><i class="fa-solid fa-user-plus"></i></button>
+                    <button type="button" class="auth-text-btn" onclick="hvBackRegisterRoles()"><i class="fa-solid fa-arrow-left"></i> Chọn lại vai trò</button>
+                </section>
             </form>
-            <form id="parentForm" onsubmit="handleParentLogin(event)" class="space-y-3 hidden">
-                <div><label class="block text-[10px] font-bold text-emerald-300/80 uppercase tracking-wider mb-1.5">Mã PH</label><input type="text" id="parentCode" required placeholder="PH-XXXXXX-XXXX" class="auth-neon-input w-full px-3 py-2.5 rounded-xl text-xs font-semibold font-mono"></div>
-                <div><label class="block text-[10px] font-bold text-white/70 uppercase tracking-wider mb-1.5">Mật khẩu PH</label><div class="password-wrap"><input type="password" id="parentPassword" class="auth-neon-input w-full px-3 py-2.5 rounded-xl text-xs font-semibold"><button type="button" class="password-toggle" style="color:rgba(255,255,255,.5);" onclick="togglePasswordVisibility('parentPassword', this)"><i class="fa-solid fa-eye text-xs"></i></button></div></div>
-                <button type="submit" class="btn-neon w-full font-bold text-xs py-3 rounded-xl flex items-center justify-center gap-2 mt-2"><i class="fa-solid fa-right-to-bracket"></i> Xem kết quả con em</button>
+            <form id="parentForm" onsubmit="handleParentLogin(event)" class="auth-form hidden">
+                <div class="auth-field"><label for="parentCode">MÃ PHỤ HUYNH</label><div class="auth-input-wrap"><i class="fa-solid fa-people-roof"></i><input type="text" id="parentCode" required placeholder="PH-XXXXXX-XXXX" autocomplete="off"></div></div>
+                <div class="auth-field"><label for="parentPassword">MẬT KHẨU PHỤ HUYNH</label><div class="auth-input-wrap password-wrap"><i class="fa-solid fa-lock"></i><input type="password" id="parentPassword" required autocomplete="current-password"><button type="button" class="password-toggle" onclick="togglePasswordVisibility('parentPassword', this)" aria-label="Hiện hoặc ẩn mật khẩu"><i class="fa-solid fa-eye"></i></button></div></div>
+                <button type="submit" class="auth-primary-btn"><span>Xem kết quả học tập</span><i class="fa-solid fa-arrow-right"></i></button>
             </form>
         </div>
-        <div class="flex items-center justify-center gap-4 mt-6 text-[10px] text-white/40">
-            <div class="flex items-center gap-1.5"><i class="fa-solid fa-lock text-emerald-400"></i> Bảo mật SSL</div>
-            <div class="flex items-center gap-1.5"><i class="fa-solid fa-shield-halved text-red-400"></i> Truyền tải HTTPS</div>
-            <div class="flex items-center gap-1.5"><i class="fa-solid fa-cloud text-blue-400"></i> Cloud Sync</div>
-        </div>
+        <div class="auth-security-row"><span><i class="fa-solid fa-lock"></i> Bảo mật HTTPS</span><span><i class="fa-solid fa-cloud"></i> Đồng bộ Supabase</span><span><i class="fa-solid fa-shield-halved"></i> Phân quyền rõ ràng</span></div>
     </div>
 </div>
 
