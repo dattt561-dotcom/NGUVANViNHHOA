@@ -304,7 +304,7 @@ HV_INFO.worklog={d:['Nhật ký làm bài: xem học sinh nào rời màn hình,
 /* ----- Intro v5.3: thanh tiến trình đi theo trạng thái khởi tạo thật, không chạy giả ----- */
 function hvEnhanceIntro(){
     const sp=document.getElementById('introSplash');if(!sp||sp.dataset.v55)return;sp.dataset.v55='1';
-    const vb=sp.querySelector('.badge-version');if(vb)vb.innerHTML='<i class="fa-solid fa-sparkles"></i> VERSION 6.0.0 <b>•</b> ORBIT EDITION';
+    const vb=sp.querySelector('.badge-version');if(vb)vb.innerHTML='<i class="fa-solid fa-sparkles"></i> VERSION 6.0.1 <b>•</b> ORBIT EDITION';
     const track=sp.querySelector('.loader-track'),bar=sp.querySelector('.loader-bar');if(!track||!bar)return;
     bar.style.transformOrigin='left center';bar.style.transform='scaleX(0)';bar.style.width='100%';
     bar.setAttribute('role','progressbar');bar.setAttribute('aria-valuemin','0');bar.setAttribute('aria-valuemax','100');
