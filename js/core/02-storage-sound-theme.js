@@ -10,20 +10,29 @@ function loadLocalCache() {
     try { const k = safeGetItem('hv_chat_widget_history'); if (k) chatWidgetHistory = JSON.parse(k); } catch(e){}
 }
 async function loadLocalData() {
-    // Ưu tiên kéo dữ liệu từ Supabase; chỉ khi mất mạng / lỗi mới dùng LocalStorage
-    let cloudOk = false;
-    try{
-        if(typeof SupabaseDB!=='undefined'){
-            if(!SupabaseDB.client) SupabaseDB.init();
-            if(SupabaseDB.online && SupabaseDB.client && navigator.onLine!==false){
-                const p = SupabaseDB._bootP || SupabaseDB.syncFromCloud(); SupabaseDB._bootP = null;
-                cloudOk = await Promise.race([ p, new Promise(function(r){ setTimeout(function(){ r(false); }, 5000); }) ]);
-                if(!cloudOk){ p.then(function(ok){ if(ok){ try{ SupabaseDB.renderAll(); }catch(_){} } }).catch(function(){}); }
+    // Dựng giao diện ngay từ cache gần nhất; Supabase được đồng bộ nền, không chặn intro.
+    // Cache chỉ là bản hiển thị tạm thời, dữ liệu Cloud sẽ ghi đè khi truy vấn thành công.
+    loadLocalCache();
+    try {
+        const hydration = (typeof hvIdbHydrate === 'function') ? hvIdbHydrate() : null;
+        if (hydration && typeof hydration.then === 'function') hydration.catch(function(e){ console.warn('IndexedDB hydrate', e); });
+    } catch(e) { console.warn('IndexedDB hydrate', e); }
+    try {
+        if (typeof SupabaseDB !== 'undefined') {
+            if (!SupabaseDB.client) SupabaseDB.init();
+            if (SupabaseDB.client && navigator.onLine !== false) {
+                const pending = SupabaseDB._bootP || SupabaseDB.syncFromCloud();
+                SupabaseDB._bootP = pending;
+                pending.then(function(ok){
+                    if (ok) {
+                        try { if (currentUser) SupabaseDB.renderAll(); } catch(_) {}
+                        try { cmUpdateStats(); } catch(_) {}
+                    }
+                }).catch(function(e){ console.warn('Cloud background sync', e); });
             }
         }
-    }catch(e){ console.warn('syncFromCloud', e); cloudOk = false; }
-    if(!cloudOk){ loadLocalCache(); try{ await hvIdbHydrate(); }catch(_){} }
-    return cloudOk;
+    } catch(e) { console.warn('Cloud background sync', e); }
+    return true;
 }
 function saveLocalData() {
     // Chỉ lưu bộ nhớ đệm (cache) cục bộ — KHÔNG đẩy gì lên Supabase

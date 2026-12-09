@@ -1,6 +1,6 @@
 
 /* ============================================================
-   VẬT LÍ HUB 5.1 — JAVASCRIPT PHẦN 1
+   KHTN HUB 5.3.0 — JAVASCRIPT PHẦN 1
    ============================================================ */
 
 /* ⚠️ Bọc try/catch chống crash khi CDN lỗi */
@@ -33,14 +33,14 @@ function uid(){ return Date.now().toString(36) + Math.random().toString(36).slic
 const SUPER_ADMIN_CODE = "bogiaoduc";
 const TEACHER_CODE_PREFIX = "bogiaoduc";
 const RUBRIC_CRITERIA = [
-    { id:1, name:"1. Tóm tắt dữ kiện và xác định đại lượng cần tìm" },
-    { id:2, name:"2. Hiểu đúng khái niệm và hiện tượng Vật lí" },
-    { id:3, name:"3. Chọn định luật và công thức phù hợp" },
-    { id:4, name:"4. Biến đổi biểu thức và thiết lập phương trình" },
-    { id:5, name:"5. Thay số và thực hiện phép tính chính xác" },
-    { id:6, name:"6. Ghi đúng đơn vị SI và đổi đơn vị" },
-    { id:7, name:"7. Lập luận, chiều và dấu của đại lượng" },
-    { id:8, name:"8. Kết luận và đánh giá tính hợp lí của kết quả" }
+    { id:1, name:"1. Xác định đúng vấn đề, câu hỏi và dữ kiện khoa học" },
+    { id:2, name:"2. Hiểu và sử dụng chính xác khái niệm KHTN liên quan" },
+    { id:3, name:"3. Lựa chọn mô hình, quy luật, phản ứng hoặc quá trình phù hợp" },
+    { id:4, name:"4. Lập luận khoa học, giải thích cơ chế và mối quan hệ" },
+    { id:5, name:"5. Tính toán, phân tích số liệu hoặc xử lí kết quả chính xác" },
+    { id:6, name:"6. Dùng đúng đơn vị, kí hiệu, công thức và thuật ngữ chuyên môn" },
+    { id:7, name:"7. Vận dụng bằng chứng, mô tả phương pháp và an toàn thực hành" },
+    { id:8, name:"8. Kết luận có căn cứ và đánh giá giới hạn của kết quả" }
 ];
 const DEFAULT_CLASSES = [
     { id:'C_10A1', name:'10A1', code:'LOP-10A1-A3F2', teacherCode:'bogiaoduc1', grade:10, createdAt:new Date().toISOString() },
@@ -48,7 +48,7 @@ const DEFAULT_CLASSES = [
     { id:'C_11A1', name:'11A1', code:'LOP-11A1-D9E4', teacherCode:'bogiaoduc1', grade:11, createdAt:new Date().toISOString() },
     { id:'C_12A1', name:'12A1', code:'LOP-12A1-G3H7', teacherCode:'bogiaoduc2', grade:12, createdAt:new Date().toISOString() }
 ];
-const DEFAULT_USERS = [{ name:"Tổ trưởng Tổ Vật lí", email:"tovatly@vinhhoa.edu.vn", password:"123456", role:"superadmin", teacherCode:"bogiaoduc", school:"THCS & THPT Vĩnh Hòa" }];
+const DEFAULT_USERS = [{ name:"Tổ trưởng Tổ KHTN", email:"tovatly@vinhhoa.edu.vn", password:"123456", role:"superadmin", teacherCode:"bogiaoduc", school:"THCS & THPT Vĩnh Hòa" }];
 const DEFAULT_TEACHERS = {
     "bogiaoduc":{name:"Tổ trưởng", email:"tovatly@vinhhoa.edu.vn"},
     "bogiaoduc1":{name:"Cô Trần Thu Hà", email:"ha.vatly@vinhhoa.edu.vn"},

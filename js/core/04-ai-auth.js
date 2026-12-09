@@ -8,9 +8,9 @@ const GeminiAI = {
     async chat({history=[],userMessage,systemPrompt='',temperature=0.75}){ const key=this.getApiKey(); if(!key)throw new Error('Chưa cấu hình Key'); const url=`${this.ENDPOINT}/${this.getModel()}:generateContent?key=${encodeURIComponent(key)}`; const contents=[...history.map(h=>({role:h.role,parts:[{text:h.text}]})),{role:'user',parts:[{text:userMessage}]}]; const body={contents,generationConfig:{temperature,maxOutputTokens:2500}}; if(systemPrompt)body.systemInstruction={parts:[{text:systemPrompt}]}; const res=await fetch(url,{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(body)}); if(!res.ok){const err=await res.json().catch(()=>({}));throw new Error(err.error?.message||`HTTP ${res.status}`);} const d=await res.json(); return (d?.candidates?.[0]?.content?.parts||[]).map(p=>p.text||'').join('').trim(); }
 };
 const AIChatState = { history: [] };
-const CHATBOT_SYSTEM_PROMPT = `Bạn là trợ lý giáo viên Vật lí THPT của trường THCS & THPT Vĩnh Hòa. Phong cách: chính xác, thân thiện, khoa học và sư phạm. Khi giải bài: tóm tắt dữ kiện, xác định đại lượng cần tìm, đổi về đơn vị SI, chọn định luật/công thức phù hợp, trình bày phép biến đổi, thay số, ghi đơn vị và kết luận. Không tự bịa dữ kiện; nếu đề thiếu thông tin hãy chỉ rõ. Giải thích bản chất hiện tượng, nêu giả thiết và kiểm tra tính hợp lí của kết quả. Không làm hộ bài kiểm tra đang diễn ra; hãy gợi mở để học sinh tự tư duy. Trả lời Markdown có cấu trúc, xưng Cô và gọi học sinh là em.`;
+const CHATBOT_SYSTEM_PROMPT = `Bạn là trợ lý giáo viên KHTN THPT của trường THCS & THPT Vĩnh Hòa. Phong cách: chính xác, thân thiện, khoa học và sư phạm. Khi giải bài: tóm tắt dữ kiện, xác định đại lượng cần tìm, đổi về đơn vị SI, chọn định luật/công thức phù hợp, trình bày phép biến đổi, thay số, ghi đơn vị và kết luận. Không tự bịa dữ kiện; nếu đề thiếu thông tin hãy chỉ rõ. Giải thích bản chất hiện tượng, nêu giả thiết và kiểm tra tính hợp lí của kết quả. Không làm hộ bài kiểm tra đang diễn ra; hãy gợi mở để học sinh tự tư duy. Trả lời Markdown có cấu trúc, xưng Cô và gọi học sinh là em.`;
 async function geminiScoreRubric({topic, answerKey, rubricGuide, essay, rubric}) {
-    const sys = `Bạn là giáo viên Vật lí THPT có kinh nghiệm chấm lời giải. NHIỆM VỤ: Đánh giá bài làm theo đáp án và hướng dẫn chấm của giáo viên. Chú ý tóm tắt dữ kiện, chọn định luật, lập công thức, biến đổi, thay số, phép tính, đơn vị SI, chiều/dấu và kết luận. Chỉ cho điểm phần học sinh thể hiện; không tự thêm dữ kiện hoặc tự suy diễn đáp án ngoài hướng dẫn chấm.
+    const sys = `Bạn là giáo viên KHTN THPT có kinh nghiệm chấm lời giải. NHIỆM VỤ: Đánh giá bài làm theo đáp án và hướng dẫn chấm của giáo viên. Chú ý tóm tắt dữ kiện, chọn định luật, lập công thức, biến đổi, thay số, phép tính, đơn vị SI, chiều/dấu và kết luận. Chỉ cho điểm phần học sinh thể hiện; không tự thêm dữ kiện hoặc tự suy diễn đáp án ngoài hướng dẫn chấm.
 Trả về DUY NHẤT object JSON: {"totalScore":number,"criteria":[{"name":"","score":0,"max":4,"comment":"","matchedAnswer":"yes|partial|no"}],"strengths":[],"improvements":[],"overallFeedback":"","matchWithAnswer":number}`;
     const user = `ĐỀ BÀI: ${topic}\n\n📌 ĐÁP ÁN MẪU / TIÊU CHÍ CỦA GV:\n"""\n${answerKey || '(GV chưa cung cấp đáp án)'}\n"""\n\n📌 HƯỚNG DẪN CHẤM CHI TIẾT:\n"""\n${rubricGuide || '(Chưa có)'}\n"""\n\n📌 RUBRIC 8 TIÊU CHÍ:\n${JSON.stringify(rubric)}\n\n📌 BÀI LÀM HS:\n"""\n${essay}\n"""\n\nHãy chấm THEO ĐÁP ÁN TRÊN. Trả về JSON.`;
     const raw = await GeminiAI.generate({prompt:user,systemPrompt:sys,temperature:0.3,maxTokens:3000});
@@ -347,5 +347,62 @@ async function handleParentLogin(e){
 }
 function handleLogout(){showConfirm('Xác nhận đăng xuất?','Bạn có chắc muốn đăng xuất?',async()=>{try{SupabaseDB.stopPresence();}catch(_){}try{hvReleaseSession();}catch(_){}if(typeof endCall==='function')endCall();if(isStudentRole()&&currentUser){const stu=studentsData.find(s=>s.id===currentUser.studentId);if(stu){onlineStudents.delete(stu.id);saveLocalData();}}try{await SupabaseDB.signOut();}catch(_){}currentUser=null;currentClassIdForUser=null;safeSessionRemove('hv_current_user');showLanding();showToast('Đã đăng xuất!','success');});}
 function checkAuth(){const u=safeSessionGet('hv_current_user');if(u){try{currentUser=JSON.parse(u);if(isStudentRole()&&currentUser.classId)currentClassIdForUser=currentUser.classId;hideAuth();showApp();setupNavigationByRole();updateUserUI();return;}catch(e){}}showLanding();}
+
+/* ========== TÊN HIỂN THỊ GIÁO VIÊN — TỰ CẬP NHẬT HỒ SƠ ========== */
+function openTeacherNameEditor(){
+    if(!isTeacherRole()||!currentUser||!currentUser.teacherCode){showToast('Chức năng này dành cho tài khoản giáo viên.','error');return;}
+    const modal=document.getElementById('teacherNameModal');const input=document.getElementById('teacherDisplayNameInput');const status=document.getElementById('teacherNameSaveStatus');
+    if(!modal||!input)return;input.value=currentUser.name||'';if(status)status.textContent='Tên hiển thị hiện tại: '+(currentUser.name||'');
+    modal.classList.remove('hidden');modal.classList.add('flex');setTimeout(()=>{input.focus();input.select();},60);
+}
+function closeTeacherNameEditor(){const modal=document.getElementById('teacherNameModal');if(modal){modal.classList.add('hidden');modal.classList.remove('flex');}}
+async function saveTeacherDisplayName(e){
+    if(e)e.preventDefault();
+    if(!isTeacherRole()||!currentUser||!currentUser.teacherCode){showToast('Không có quyền đổi tên giáo viên.','error');return;}
+    const input=document.getElementById('teacherDisplayNameInput');const btn=document.getElementById('teacherNameSaveBtn');const status=document.getElementById('teacherNameSaveStatus');
+    const name=String(input&&input.value||'').replace(/\s+/g,' ').trim();
+    if(name.length<2||name.length>80){showToast('Tên phải có từ 2 đến 80 ký tự.','error');return;}
+    if(name===String(currentUser.name||'').trim()){closeTeacherNameEditor();return;}
+    const code=currentUser.teacherCode;const email=currentUser.email||'';const school=currentUser.school||'THCS & THPT Vĩnh Hòa';
+    if(btn){btn.disabled=true;btn.innerHTML='<i class="fa-solid fa-circle-notch fa-spin mr-1"></i> Đang lưu…';}
+    if(status)status.textContent='Đang cập nhật hồ sơ giáo viên…';
+    let cloudSaved=false;let cloudWarning='';
+    try{
+        if(currentUser.authId){
+            if(!SupabaseDB.client)SupabaseDB.init();
+            if(!SupabaseDB.client||!SupabaseDB.online)throw new Error('Chưa khởi tạo được kết nối Supabase. Hãy kiểm tra Internet rồi thử lại.');
+            // Persist the directory record used by class rosters and teacher lists.
+            const regBefore=getTeacherRegistry();
+            const old=regBefore[code]||{};
+            await SupabaseDB.saveTeacherRow({id:old.id,email,name,teacher_code:code,school,auth_user_id:currentUser.authId});
+            // Profiles is the canonical name shown at the next sign-in.
+            const profileUpdate=await SupabaseDB.client.from('profiles').update({full_name:name,school}).eq('id',currentUser.authId);
+            if(profileUpdate.error)throw profileUpdate.error;
+            // Keep Supabase Auth metadata aligned as a fallback if a profile row is absent.
+            const authUpdate=await SupabaseDB.client.auth.updateUser({data:{full_name:name,school}});
+            if(authUpdate.error)throw authUpdate.error;
+            cloudSaved=true;
+        }else{
+            // Local/demo teacher accounts have no Supabase Auth identity; save clearly as device-local only.
+            cloudWarning='Tài khoản này chưa liên kết Supabase Auth; tên mới chỉ lưu trên thiết bị hiện tại.';
+        }
+        const reg=getTeacherRegistry();reg[code]={...(reg[code]||{}),name,email,school};saveTeacherRegistry(reg);
+        currentUser.name=name;currentUser.school=school;
+        safeSessionSet('hv_current_user',JSON.stringify(currentUser));
+        updateUserUI();
+        try{if(typeof renderClasses==='function'&&document.getElementById('tab-classes')&&!document.getElementById('tab-classes').classList.contains('hidden'))renderClasses();}catch(_){}
+        try{if(typeof renderTeachersManagement==='function'&&document.getElementById('tab-teachers')&&!document.getElementById('tab-teachers').classList.contains('hidden'))renderTeachersManagement();}catch(_){}
+        closeTeacherNameEditor();
+        if(cloudSaved){showToast('Đã cập nhật tên giáo viên trên Supabase.','success');try{SupabaseDB.syncFromCloud().then(()=>{try{SupabaseDB.renderAll();}catch(_){}});}catch(_){} }
+        else {showToast(cloudWarning,'info');}
+    }catch(err){
+        console.warn('Teacher display-name update failed',err);
+        if(status)status.textContent='Chưa lưu được: '+(err&&err.message?err.message:'Lỗi kết nối');
+        showToast('Không thể cập nhật tên trên Cloud: '+(err&&err.message?err.message:'Lỗi không xác định'),'error');
+    }finally{
+        if(btn){btn.disabled=false;btn.innerHTML='<i class="fa-solid fa-floppy-disk mr-1"></i> Lưu tên';}
+    }
+}
+
 async function handleSaveSettings(e){e.preventDefault();if(!currentUser)return;const name=document.getElementById('settingsName').value.trim();const email=document.getElementById('settingsEmail').value.trim();const school=document.getElementById('settingsSchool').value.trim();if(currentUser.teacherCode){const reg0=getTeacherRegistry();const ok=await SupabaseDB.commit(async function(){const tid=await SupabaseDB.saveTeacherRow({id:(reg0[currentUser.teacherCode]||{}).id,email,name,teacher_code:currentUser.teacherCode,school});if(currentUser.authId){const {error}=await SupabaseDB.client.from('profiles').update({full_name:name,school:school}).eq('id',currentUser.authId);if(error)throw error;}return tid;});if(!ok)return;}currentUser.name=name;currentUser.email=email;currentUser.school=school;if(currentUser.teacherCode){const r=getTeacherRegistry();r[currentUser.teacherCode]={...(r[currentUser.teacherCode]||{}),name,email,school};saveTeacherRegistry(r);}safeSessionSet('hv_current_user',JSON.stringify(currentUser));updateUserUI();showToast('Đã lưu!','success');}
 

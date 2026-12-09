@@ -4,7 +4,7 @@ const HV_SUPABASE_URL = 'https://nehjwjmgmxkgxujcpric.supabase.co';
 const HV_SUPABASE_ANON_KEY = 'eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6Im5laGp3am1nbXhrZ3h1amNwcmljIiwicm9sZSI6ImFub24iLCJpYXQiOjE3OTIwNDc3MDEsImV4cCI6MjEwNzYyMzcwMX0.3tgfX26YiEqGhmDkKjESxfLizCnTlaXKFtLmVCzS5sw';
 
 const SupabaseDB = {
-    LS_URL:'hv_supabase_url', LS_KEY:'hv_supabase_anon_key', client:null, online:false, authUser:null,
+    LS_URL:'hv_supabase_url', LS_KEY:'hv_supabase_anon_key', client:null, online:false, authUser:null, connectionState:'unconfigured', lastSyncResult:null, lastPullErrors:[],
     getUrl(){ return HV_SUPABASE_URL || safeGetItem(this.LS_URL,'') || ''; },
     getKey(){ return HV_SUPABASE_ANON_KEY || safeGetItem(this.LS_KEY,'') || ''; },
     isConfigured(){ return !!(this.getUrl() && this.getKey()); },
@@ -14,16 +14,17 @@ const SupabaseDB = {
         this.init();
     },
     init(){
-        if(!this.isConfigured()){ this.online=false; return false; }
-        if(typeof supabase==='undefined'){ this.online=false; return false; }
+        if(!this.isConfigured()){ this.online=false; this.connectionState='unconfigured'; return false; }
+        if(typeof supabase==='undefined'){ this.online=false; this.connectionState='unavailable'; return false; }
         try{
             this.client = supabase.createClient(this.getUrl(), this.getKey(), {
                 auth:{ persistSession:true, autoRefreshToken:true, detectSessionInUrl:true }
             });
             this.online = true;
+            this.connectionState = navigator.onLine === false ? 'offline' : 'checking';
             this.client.auth.getSession().then(({data})=>{ this.authUser = data?.session?.user || null; }).catch(()=>{});
             return true;
-        }catch(e){ console.warn('Supabase init', e); this.online=false; return false; }
+        }catch(e){ console.warn('Supabase init', e); this.online=false; this.connectionState='unavailable'; return false; }
     },
     async signIn(email, password){
         if(!this.client) this.init();
@@ -251,18 +252,34 @@ const SupabaseDB = {
     },
     async pullAll(only){
         if(!this.client) this.init();
-        if(!this.client) return {ok:false};
-        const out = {}; let any = false;
+        if(!this.client) return {ok:false, data:{}, errors:[{table:'Supabase',code:'NO_CLIENT',message:'Chưa khởi tạo được Supabase client'}]};
+        const out = {}; let any = false; const errors = [];
         const full = !only && this._needFull();
         const names = only || (full ? ['classes','students','assignments','submissions','teachers','student_accounts'].concat(this.TABLES_X) : ['community_posts']);
         await Promise.all(names.map(async function(t){
             try{
-                const q = SupabaseDB.client.from(t).select('*'); const { data, error } = await q.abortSignal(hvPullSignal(t));
-                if(!error){ out[t] = data || []; any = true; }
-            }catch(_){}
+                const q = SupabaseDB.client.from(t).select('*');
+                const { data, error } = await q.abortSignal(hvPullSignal(t));
+                if(error){ errors.push({table:t,code:error.code||'',status:error.status||'',message:error.message||'Truy vấn thất bại'}); return; }
+                out[t] = data || []; any = true;
+            }catch(e){ errors.push({table:t,code:e&&e.code||'',status:e&&e.status||'',message:e&&e.message||String(e)}); }
         }));
+        this.lastPullErrors = errors;
         if(any && full) this._full = true;
-        return { ok:any, data:out };
+        return { ok:any, data:out, errors:errors };
+    },
+    getSyncMessage(){
+        if(typeof navigator!=='undefined' && navigator.onLine===false) return 'Mất kết nối Internet — Supabase chưa thể đồng bộ.';
+        if(!this.client) return this.isConfigured() ? 'Chưa khởi tạo được kết nối Supabase.' : 'Chưa cấu hình Supabase.';
+        const errors=(this.lastSyncResult&&this.lastSyncResult.errors)||this.lastPullErrors||[];
+        const missing=errors.find(function(e){return e.code==='42P01'||e.code==='PGRST205'||/does not exist|could not find the table/i.test(e.message||'');});
+        if(missing) return 'Supabase đang phản hồi, nhưng thiếu bảng '+missing.table+' ('+(missing.code||'schema')+'). Hãy chạy supabase_setup.sql trong SQL Editor đúng dự án.';
+        const denied=errors.find(function(e){return String(e.status)==='401'||String(e.status)==='403'||e.code==='42501';});
+        if(denied) return 'Supabase có phản hồi nhưng từ chối quyền truy cập ('+(denied.status||denied.code)+'). Kiểm tra anon public key, quyền bảng và chính sách RLS.';
+        if(errors.length) return 'Supabase đã kết nối nhưng có '+errors.length+' truy vấn chưa đồng bộ: '+errors[0].table+' — '+errors[0].message;
+        if(this.connectionState==='online') return 'Đã đồng bộ Supabase thành công.';
+        if(this.connectionState==='degraded') return 'Supabase đã kết nối nhưng cần kiểm tra cấu trúc dữ liệu.';
+        return 'Đang kiểm tra kết nối và đồng bộ Supabase…';
     },
     _syncP:null, _syncAgain:false,
     syncFromCloud(){
@@ -279,13 +296,35 @@ const SupabaseDB = {
     },
     async _doSync(only){
         const r = await this.pullAll(only);
-        if(!r.ok || !r.data) return false;
-        return this._applyPulled(r.data);
+        if(!r.ok || !r.data){
+            this.connectionState = navigator.onLine === false ? 'offline' : (r.errors&&r.errors.length ? 'degraded' : 'unavailable');
+            this.lastSyncResult = {ok:false,partial:false,errors:r.errors||[],message:''};
+            this.lastSyncResult.message=this.getSyncMessage();
+            try{updateCloudStatusBadge();}catch(_){}
+            return false;
+        }
+        const applied = this._applyPulled(r.data);
+        this.connectionState = (r.errors&&r.errors.length) ? 'degraded' : 'online';
+        this.lastSyncResult = {ok:!!applied,partial:!!(r.errors&&r.errors.length),errors:r.errors||[],message:''};
+        this.lastSyncResult.message=this.getSyncMessage();
+        try{updateCloudStatusBadge();}catch(_){}
+        return !!applied;
     },
     async syncTable(tb){
         const r = await this.pullAll([tb]);
-        if(!r.ok || !r.data) return false;
-        return this._applyPulled(r.data);
+        if(!r.ok || !r.data){
+            this.connectionState = navigator.onLine===false ? 'offline' : 'degraded';
+            this.lastSyncResult = {ok:false,partial:false,errors:r.errors||[],message:''};
+            this.lastSyncResult.message=this.getSyncMessage();
+            try{updateCloudStatusBadge();}catch(_){}
+            return false;
+        }
+        const applied=this._applyPulled(r.data);
+        if(r.errors&&r.errors.length)this.connectionState='degraded';
+        this.lastSyncResult = {ok:!!applied,partial:!!(r.errors&&r.errors.length),errors:r.errors||[],message:''};
+        this.lastSyncResult.message=this.getSyncMessage();
+        try{updateCloudStatusBadge();}catch(_){}
+        return !!applied;
     },
     _saveT:null,
     _saveSoon(){
@@ -486,7 +525,15 @@ const SupabaseDB = {
 };
 
 function showCloudStatus(msg,type='success'){ const color=type==='success'?'linear-gradient(135deg,#10b981,#059669)':'linear-gradient(135deg,#06b6d4,#0891b2)'; const el=document.createElement('div'); el.className='fixed bottom-4 left-4 text-white text-xs font-bold px-4 py-2 rounded-xl shadow-lg z-[100001] flex items-center gap-2'; el.style.background=color; el.innerHTML=`<i class="fa-solid ${type==='success'?'fa-cloud-arrow-up':'fa-cloud-circle-exclamation'}"></i> ${escapeHtml(msg)}`; document.body.appendChild(el); try { gsap.fromTo(el,{x:-300,opacity:0},{x:0,opacity:1,duration:.4}); setTimeout(()=>gsap.to(el,{x:-300,opacity:0,duration:.3,onComplete:()=>el.remove()}),3000); } catch(e) { setTimeout(()=>el.remove(),3000); } }
-function updateCloudStatusBadge(){ const b=document.getElementById('cloudStatusBadge'); if(!b)return; if(SupabaseDB.online)b.innerHTML='<span class="inline-flex items-center gap-1 text-emerald-700"><span class="online-dot"></span> Cloud Online'+(SupabaseDB.lastSync?' · '+new Date(SupabaseDB.lastSync).toLocaleTimeString('vi-VN',{hour:'2-digit',minute:'2-digit'}):'')+'</span>'; else if(SupabaseDB.isConfigured())b.innerHTML='<span class="inline-flex items-center gap-1 text-amber-700"><i class="fa-solid fa-triangle-exclamation"></i> Chưa kết nối</span>'; else b.innerHTML='<span class="inline-flex items-center gap-1 text-ink-500"><i class="fa-solid fa-hard-drive"></i> Local Only</span>'; }
+function updateCloudStatusBadge(){
+    const b=document.getElementById('cloudStatusBadge');if(!b)return;
+    const st=SupabaseDB.connectionState;
+    if(st==='online') b.innerHTML='<span class="inline-flex items-center gap-1 text-emerald-700"><span class="online-dot"></span> Supabase đã đồng bộ'+(SupabaseDB.lastSync?' · '+new Date(SupabaseDB.lastSync).toLocaleTimeString('vi-VN',{hour:'2-digit',minute:'2-digit'}):'')+'</span>';
+    else if(st==='degraded') b.innerHTML='<span class="inline-flex items-center gap-1 text-amber-700"><i class="fa-solid fa-triangle-exclamation"></i> Cloud cần kiểm tra</span>';
+    else if(st==='offline'||(typeof navigator!=='undefined'&&navigator.onLine===false)) b.innerHTML='<span class="inline-flex items-center gap-1 text-slate-500"><i class="fa-solid fa-wifi-slash"></i> Mất kết nối Internet</span>';
+    else if(SupabaseDB.client) b.innerHTML='<span class="inline-flex items-center gap-1 text-cyan-700"><i class="fa-solid fa-arrows-rotate fa-spin"></i> Đang xác minh Supabase</span>';
+    else b.innerHTML='<span class="inline-flex items-center gap-1 text-amber-700"><i class="fa-solid fa-triangle-exclamation"></i> Chưa cấu hình Supabase</span>';
+}
 function applySecretVisibility(){
     const admin = (typeof isSuperAdmin==='function') && isSuperAdmin();
     const el = document.getElementById('supabaseUrlInput');
@@ -494,7 +541,24 @@ function applySecretVisibility(){
     const card = el.closest('.rounded-2xl');
     if(card){ card.classList.toggle('hidden', !admin); const h = card.previousElementSibling; if(h && h.tagName==='H3') h.classList.toggle('hidden', !admin); }
 }
-function refreshSupabaseUI(){ applySecretVisibility(); if(!((typeof isSuperAdmin==='function') && isSuperAdmin())){ const _u=document.getElementById('supabaseUrlInput'),_k=document.getElementById('supabaseKeyInput'); if(_u)_u.value=''; if(_k)_k.value=''; try{updateCloudStatusBadge();}catch(_){} return; } const u=document.getElementById('supabaseUrlInput'), k=document.getElementById('supabaseKeyInput'), st=document.getElementById('supabaseStatus'); if(u)u.value=HV_SUPABASE_URL||SupabaseDB.getUrl(); if(k)k.value=HV_SUPABASE_ANON_KEY||SupabaseDB.getKey(); if(st){ if(SupabaseDB.online)st.innerHTML='<span class="text-emerald-700 font-bold"><i class="fa-solid fa-check-circle"></i> Đã kết nối</span>'; else if(SupabaseDB.isConfigured())st.innerHTML='<span class="text-amber-700 font-bold"><i class="fa-solid fa-triangle-exclamation"></i> Chưa kết nối</span>'; else st.innerHTML='<span class="text-ink-500 font-bold"><i class="fa-solid fa-hard-drive"></i> Local</span>'; } updateCloudStatusBadge(); }
-function saveSupabaseConfig(){ if(!((typeof isSuperAdmin==='function') && isSuperAdmin())){ showToast('Chỉ Admin được đổi cấu hình!','error'); return; } const url=document.getElementById('supabaseUrlInput')?.value||''; const key=document.getElementById('supabaseKeyInput')?.value||''; SupabaseDB.configure(url,key); refreshSupabaseUI(); showToast(SupabaseDB.online?'☁️ Đã kết nối!':'Đã lưu (chưa kết nối)',SupabaseDB.online?'success':'error'); }
-async function testSupabaseConfig(){ const st=document.getElementById('supabaseStatus'); st.innerHTML='<span class="text-cyan-700"><i class="fa-solid fa-circle-notch fa-spin"></i> Đang test...</span>'; if(!SupabaseDB.client)SupabaseDB.init(); if(!SupabaseDB.client){st.innerHTML='<span class="text-rose-600 font-bold">Chưa cấu hình</span>';return;} try{const {error}=await SupabaseDB.client.from('submissions').select('id').limit(1); if(error)throw error; st.innerHTML='<span class="text-emerald-700 font-bold"><i class="fa-solid fa-check-circle"></i> OK — bảng tồn tại</span>';SoundEngine.play('success');}catch(e){st.innerHTML=`<span class="text-rose-600 font-bold">${escapeHtml(e.message)}</span>`;SoundEngine.play('error');} }
+function refreshSupabaseUI(){ applySecretVisibility(); if(!((typeof isSuperAdmin==='function') && isSuperAdmin())){ const _u=document.getElementById('supabaseUrlInput'),_k=document.getElementById('supabaseKeyInput'); if(_u)_u.value=''; if(_k)_k.value=''; try{updateCloudStatusBadge();}catch(_){} return; } const u=document.getElementById('supabaseUrlInput'), k=document.getElementById('supabaseKeyInput'), st=document.getElementById('supabaseStatus'); if(u)u.value=HV_SUPABASE_URL||SupabaseDB.getUrl(); if(k)k.value=HV_SUPABASE_ANON_KEY||SupabaseDB.getKey(); if(st){ if(SupabaseDB.connectionState==='online')st.innerHTML='<span class="text-emerald-700 font-bold"><i class="fa-solid fa-check-circle"></i> Đã đồng bộ Supabase</span>'; else if(SupabaseDB.connectionState==='degraded')st.innerHTML='<span class="text-amber-700 font-bold"><i class="fa-solid fa-triangle-exclamation"></i> Cloud có phản hồi — cần kiểm tra bảng/quyền</span>'; else if(SupabaseDB.isConfigured())st.innerHTML='<span class="text-cyan-700 font-bold"><i class="fa-solid fa-arrows-rotate fa-spin"></i> Đang xác minh Supabase</span>'; else st.innerHTML='<span class="text-ink-500 font-bold"><i class="fa-solid fa-hard-drive"></i> Chưa cấu hình Cloud</span>'; } updateCloudStatusBadge(); }
+function saveSupabaseConfig(){ if(!((typeof isSuperAdmin==='function') && isSuperAdmin())){ showToast('Chỉ Admin được đổi cấu hình!','error'); return; } const url=document.getElementById('supabaseUrlInput')?.value||''; const key=document.getElementById('supabaseKeyInput')?.value||''; const ready=SupabaseDB.configure(url,key); refreshSupabaseUI(); showToast(ready?'Đã lưu cấu hình Supabase — đang xác minh dịch vụ':'Chưa khởi tạo được Supabase, hãy kiểm tra URL và public key',ready?'info':'error'); }
+async function testSupabaseConfig(){
+    const st=document.getElementById('supabaseStatus');if(st)st.innerHTML='<span class="text-cyan-700"><i class="fa-solid fa-circle-notch fa-spin"></i> Đang kiểm tra Cloud và bảng dữ liệu...</span>';
+    if(!SupabaseDB.client)SupabaseDB.init();
+    if(!SupabaseDB.client){if(st)st.innerHTML='<span class="text-rose-600 font-bold">Chưa cấu hình Supabase</span>';return;}
+    try{
+        const tables=['community_posts','classes','students','assignments','submissions'];
+        for(const table of tables){
+            const {error}=await SupabaseDB.client.from(table).select('id').limit(1);
+            if(error){SupabaseDB.lastPullErrors=[{table:table,code:error.code||'',status:error.status||'',message:error.message||'Truy vấn thất bại'}];SupabaseDB.connectionState='degraded';throw error;}
+        }
+        SupabaseDB.lastPullErrors=[];SupabaseDB.lastSyncResult={ok:true,partial:false,errors:[],message:'Supabase phản hồi và các bảng kiểm tra đều tồn tại.'};SupabaseDB.connectionState='online';
+        if(st)st.innerHTML='<span class="text-emerald-700 font-bold"><i class="fa-solid fa-check-circle"></i> Supabase phản hồi — 5 bảng chính đã sẵn sàng</span>';
+        updateCloudStatusBadge();SoundEngine.play('success');
+    }catch(e){
+        const msg=SupabaseDB.getSyncMessage();if(st)st.innerHTML='<span class="text-rose-600 font-bold">'+escapeHtml(msg||e.message)+'</span>';
+        updateCloudStatusBadge();SoundEngine.play('error');
+    }
+}
 

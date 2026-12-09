@@ -23,27 +23,22 @@ function handleRTSignal(type, payload){
 /* ========== CANVAS BG ========== */
 
 /* ========== INTRO ANIMATION + FALLBACK ========== */
+function hvIntroSetProgress(value, message){
+    const n=Math.max(0,Math.min(100,Number(value)||0));
+    const previous=Number(window.__hvIntroTarget)||0;
+    window.__hvIntroTarget=Math.max(previous,n);
+    const bar=document.querySelector('#introSplash .loader-bar');
+    if(bar)bar.setAttribute('aria-valuenow',String(Math.round(window.__hvIntroTarget)));
+    const label=document.getElementById('introLoadingText');
+    if(label&&message&&(n>=previous||!label.textContent.trim()))label.textContent=String(message);
+}
 function runIntroAnimation(){
-    const texts=['Đang khởi tạo nền tảng...','Đang tải AI Gemini...','Đang kết nối Cloud...','Đang đồng bộ dữ liệu...','Đang chuẩn bị phòng thi...','Sẵn sàng!'];
-    let idx=0;
-    const el=document.getElementById('introLoadingText');
-    const iv=setInterval(()=>{idx++;if(idx<texts.length&&el&&!window.__hvBootDone)el.textContent=texts[idx];},400);
-    const qs=['\"Vật lí giúp ta tìm ra quy luật ẩn sau những hiện tượng quen thuộc\"','\"Đo lường là bước đầu tiên để hiểu một hiện tượng\"','\"Một giả thuyết tốt luôn cần được kiểm chứng bằng quan sát và thực nghiệm\"','\"Tò mò đặt câu hỏi, khoa học tìm cách trả lời\"'];let qi=0;const qel=document.querySelector('.intro-cinematic .quote-box p');
-    const qv=setInterval(()=>{if(!qel)return;qi=(qi+1)%qs.length;qel.style.transition='opacity .35s';qel.style.opacity=0;setTimeout(()=>{qel.textContent=qs[qi];qel.style.opacity=1;},350);},1500);setTimeout(()=>clearInterval(qv),3300);
-    setTimeout(()=>clearInterval(iv),3000);
-    document.querySelectorAll('.intro-stat .num').forEach(num=>{
-        const target=parseInt(num.dataset.count)||0;
-        const duration=1500;
-        const startTime=Date.now();
-        const tick=()=>{
-            const t=Math.min(1,(Date.now()-startTime)/duration);
-            const easeOutQuart=1-Math.pow(1-t,4);
-            num.textContent=Math.floor(target*easeOutQuart)+'+';
-            if(t<1)requestAnimationFrame(tick);else num.textContent=target+'+';
-        };
-        setTimeout(tick,800);
-    });
-    hvHideIntroWhenReady(2400,4600);
+    hvIntroSetProgress(18,'Đang khởi tạo không gian học tập…');
+    const quote=document.querySelector('.intro-cinematic .quote-box p');
+    if(quote)quote.textContent='“Từ quan sát đến thực nghiệm, mỗi câu hỏi đều mở ra một khám phá mới.”';
+    setTimeout(function(){if(!window.__hvBootDone)hvIntroSetProgress(30,'Đang chuẩn bị công cụ học tập…');},240);
+    setTimeout(function(){if(!window.__hvBootDone&&window.__hvIntroTarget<45)hvIntroSetProgress(45,'Đang xác minh kết nối Supabase…');},650);
+    hvHideIntroWhenReady(1450,3800);
 }
 
 /* Fallback cứng — sau 6s dù có lỗi gì cũng ẩn intro */
@@ -56,12 +51,13 @@ window.addEventListener('unhandledrejection', function(e) { console.error('❌ P
 setTimeout(function() {
     const s = document.getElementById('introSplash');
     if (s && !s.classList.contains('hide')) {
-        console.warn('⚠️ Fallback: ẩn intro sau 6s');
+        console.warn('⚠️ Fallback: kết thúc intro để không chặn giao diện');
+        hvIntroSetProgress(100,'Giao diện đã sẵn sàng · Cloud tiếp tục đồng bộ nền');
         s.classList.add('hide');
         const lp = document.getElementById('landingPage');
         if (lp) lp.style.display = 'block';
     }
-}, 6000);
+}, 4500);
 
 /* ========== STATS COUNT-UP ========== */
 function initStatsCount(){
