@@ -1,5 +1,5 @@
 /* KHTN HUB – Service Worker 6.0 (giới hạn cache, hạn dùng TTL, Navigation Preload, Background Sync) */
-const VERSION = 'hv-6.1.1';
+const VERSION = 'hv-6.1.2';
 const SHELL_CACHE = 'hv-shell-' + VERSION;
 const ASSET_CACHE = 'hv-assets-' + VERSION;
 const SHELL = [
@@ -20,7 +20,7 @@ const SHELL = [
   './js/core/01-boot.js?v=204d9dfa',
   './js/core/02-storage-sound-theme.js?v=e0e4c592',
   './js/core/03-supabase.js?v=87b526ba',
-  './js/core/04-ai-auth.js?v=09d780d0',
+  './js/core/04-ai-auth.js?v=b24ebaeb',
   './js/core/05-ui-realtime-intro.js?v=f2184599',
   './js/pages/10-nav-tabs.js?v=74214728',
   './js/pages/11-student-submit.js?v=14b779c9',
@@ -28,7 +28,7 @@ const SHELL = [
   './js/pages/13-classes-accounts.js?v=38401de8',
   './js/pages/14-grading.js?v=f8fcc156',
   './js/pages/15-dashboard-khbd.js?v=5fcd87e3',
-  './js/pages/16-import-admin.js?v=ca060c57',
+  './js/pages/16-import-admin.js?v=23c7d255',
   './js/pages/17-library-chat.js?v=4738a69d',
   './js/pages/18-anticheat-exam.js?v=bb3c2d8d',
   './js/pages/19-games-voice.js?v=45a5c2f2',
