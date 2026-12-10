@@ -3,8 +3,12 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
-<meta name="theme-color" content="#0891b2">
+<meta name="theme-color" content="#eef5f4">
 <meta name="color-scheme" content="light dark">
+<script>
+/* Select the native touch layout from the physical screen, not a forced desktop viewport. */
+(function(){try{var touch=(navigator.maxTouchPoints>0)||matchMedia('(pointer:coarse)').matches;var sw=Math.min(screen.width||innerWidth,screen.height||innerHeight);if(touch&&sw<=1024)document.documentElement.classList.add('hv-touch-layout');}catch(e){}})();
+</script>
 <link rel="preconnect" href="https://nehjwjmgmxkgxujcpric.supabase.co" crossorigin>
 <link rel="dns-prefetch" href="https://nehjwjmgmxkgxujcpric.supabase.co">
 <link rel="preconnect" href="https://cdn.jsdelivr.net" crossorigin>
@@ -16,7 +20,7 @@
 <meta property="og:type" content="website">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="mobile-web-app-capable" content="yes">
-<title>KHTN HUB 6.0.2 — Intelligent Learning System</title>
+<title>KHTN HUB 6.0.3 — Natural Science Learning</title>
 <link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'><text y='.9em' font-size='90'>🔬</text></svg>">
 <script src="https://cdn.tailwindcss.com"></script>
 <script defer src="https://cdn.jsdelivr.net/npm/gsap@3.15.1/dist/gsap.min.js"></script>
@@ -62,9 +66,9 @@ tailwind.config = {
 <link rel="stylesheet" href="css/10-focus-login.css?v=c667d3f4">
 <link rel="stylesheet" href="css/11-perf-modern.css?v=bddbb8d0">
 <link rel="stylesheet" href="css/12-smooth.css?v=a42d02fa">
-<link rel="stylesheet" href="css/13-device-adaptive.css?v=1272fcfa">
-<meta name="hv-version" content="6.0.2">
-<!-- hv-compat: const HV_VERSION='6.0.2'; (giữ dòng này để các tab đang mở bản cũ nhận ra có bản mới) -->
+<link rel="stylesheet" href="css/13-device-adaptive.css?v=ba3a6ffe">
+<meta name="hv-version" content="6.0.3">
+<!-- hv-compat: const HV_VERSION='6.0.3'; (giữ dòng này để các tab đang mở bản cũ nhận ra có bản mới) -->
 
 <script type="speculationrules">{"prefetch":[{"source":"document","where":{"href_matches":"/*"},"eagerness":"moderate"}]}</script>
 <!-- JS (defer: chạy đúng thứ tự như bản 1 tệp) -->
@@ -130,7 +134,7 @@ tailwind.config = {
                 <span class="discipline-chip chemistry-chip"><i class="fa-solid fa-flask"></i> Hóa học</span>
                 <span class="discipline-chip biology-chip"><i class="fa-solid fa-dna"></i> Sinh học</span>
             </div>
-            <span class="badge-version"><i class="fa-solid fa-sparkles"></i> VERSION 6.0.2 <b>•</b> DISCOVERY EDITION</span>
+            <span class="badge-version"><i class="fa-solid fa-sparkles"></i> VERSION 6.0.3 <b>•</b> DISCOVERY EDITION</span>
             <div class="intro-progress-wrap"><div class="intro-progress-heading"><span id="introLoadingText" aria-live="polite">Đang đánh thức phòng thí nghiệm số…</span><span class="intro-live-indicator"><i></i> READYING</span></div><div class="loader-track" role="progressbar" aria-label="Tiến trình khởi tạo" aria-valuemin="0" aria-valuemax="100" aria-valuenow="0"><div class="loader-bar"></div></div><p class="loader-pct">0%</p></div>
             <div class="intro-footnote"><span><i class="fa-solid fa-cloud-arrow-up"></i> CLOUD CONNECT</span><span><i class="fa-solid fa-shield-halved"></i> SAFE LEARNING</span><span><i class="fa-solid fa-bolt"></i> FAST EXPERIENCE</span></div>
         </div>
@@ -164,7 +168,7 @@ tailwind.config = {
             <button onclick="toggleChatWidget()" style="background:rgba(255,255,255,.2); border:none; color:white; width:32px; height:32px; border-radius:10px; cursor:pointer;"><i class="fa-solid fa-xmark"></i></button>
         </div>
         <div class="chat-messages custom-scrollbar" id="chatMessagesWidget">
-            <div class="chat-msg bot">Xin chào! Tôi là trợ lý ảo KHTN HUB 6.0.2. Bạn cần tìm mục nào? <br>💡 Gợi ý: <b>"chấm bài"</b>, <b>"học bạ"</b>, <b>"khám phá thí nghiệm"</b>, <b>"phòng thi"</b>...</div>
+            <div class="chat-msg bot">Xin chào! Tôi là trợ lý ảo KHTN HUB 6.0.3. Bạn cần tìm mục nào? <br>💡 Gợi ý: <b>"chấm bài"</b>, <b>"học bạ"</b>, <b>"khám phá thí nghiệm"</b>, <b>"phòng thi"</b>...</div>
         </div>
         <div class="chat-quick" id="chatQuickBtns">
             <button onclick="quickChat('Chấm bài ở đâu?')">Chấm bài</button>
@@ -356,7 +360,7 @@ tailwind.config = {
             <div>
                 <span class="school-badge mb-4"><i class="fa-solid fa-school-flag"></i> Khoa học Tự nhiên — THCS & THPT Vĩnh Hòa</span>
                 <h1 class="hero-title text-5xl md:text-6xl lg:text-7xl font-black mt-5 leading-[1.05] tracking-tight">Khám phá KHTN<br><span class="hero-gradient-text">theo cách thông minh hơn</span></h1>
-                <p class="font-serif italic text-ink-500 mt-6 text-base md:text-lg leading-relaxed max-w-xl">"Từ vật chất, sự sống đến vũ trụ — khoa học bắt đầu bằng một câu hỏi."<br>Không gian số AI-powered kết nối kiến thức Vật lí, Hóa học và Sinh học dành cho giáo viên, học sinh Trường THCS & THPT Vĩnh Hòa.</p>
+                <p class="font-serif italic text-ink-500 mt-6 text-base md:text-lg leading-relaxed max-w-xl">"Từ vật chất, sự sống đến vũ trụ — khoa học bắt đầu bằng một câu hỏi."<br>Không gian học tập kết nối kiến thức Vật lí, Hóa học và Sinh học; hỗ trợ giáo viên tổ chức dạy học và học sinh chủ động khám phá.</p>
                 <p class="hv-rot">Hôm nay em muốn <span class="hv-rot-word" id="hvRotWord">hỏi bài</span> ✨</p>
                 <div class="flex flex-wrap items-center gap-3 mt-8">
                     <button onclick="showAuth('register')" class="btn-neon text-sm font-bold px-6 py-3.5 rounded-2xl flex items-center gap-2"><i class="fa-solid fa-rocket"></i> Bắt đầu miễn phí</button>
@@ -426,7 +430,7 @@ tailwind.config = {
             <div class="text-center max-w-2xl mx-auto mb-12">
                 <span class="badge-pill"><i class="fa-solid fa-star"></i> Tính năng</span>
                 <h2 class="hero-title text-3xl md:text-4xl font-black mt-4">Mọi thứ bạn cần</h2>
-                <p class="text-sm text-ink-500 mt-3">Hơn 20 tính năng AI-powered hỗ trợ dạy và học Khoa học Tự nhiên liên môn</p>
+                <p class="text-sm text-ink-500 mt-3">Các công cụ hỗ trợ dạy và học Khoa học Tự nhiên liên môn</p>
             </div>
             <div class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-5" id="landingFeaturesGrid"></div>
         </div>
