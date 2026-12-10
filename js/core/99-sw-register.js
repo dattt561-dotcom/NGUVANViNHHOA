@@ -1,2 +1,14 @@
-
-if('serviceWorker' in navigator && /^https?:$/.test(location.protocol)){ window.addEventListener('load',function(){ navigator.serviceWorker.register('sw.js').then(function(reg){ if(!reg)return; reg.addEventListener('updatefound',function(){ const nw=reg.installing; if(!nw)return; nw.addEventListener('statechange',function(){ if(nw.state==='installed' && navigator.serviceWorker.controller){ try{ showToast('Có phiên bản mới — tải lại trang để cập nhật','info'); }catch(_){} } }); }); }).catch(function(e){ console.warn('SW',e); }); }); }
+/* KHTN HUB — silent Service Worker registration.
+   User-facing update messages are handled only by hvCheckUpdate(), which compares HTML versions. */
+(function(){
+    if(!('serviceWorker' in navigator)||!/^https?:$/.test(location.protocol))return;
+    window.addEventListener('load',function(){
+        navigator.serviceWorker.register(new URL('sw.js',location.href),{updateViaCache:'none'})
+            .then(function(registration){
+                if(!registration)return;
+                // Check for a new worker silently. Do not show a second, versionless toast.
+                registration.update().catch(function(){});
+            })
+            .catch(function(error){console.warn('Service Worker registration failed:',error);});
+    },{once:true});
+})();
