@@ -226,13 +226,7 @@ function hvCompat(){return {'OffscreenCanvas':!!window.OffscreenCanvas,'Worker':
 function hvCompatTxt(){const m=Object.keys(hvCompat()).filter(function(k){return !hvCompat()[k];});return m.length?' · thiếu: '+m.join(','):' · đủ tính năng';}
 window.__hvCompat=hvCompat();
 
-/* ----- Hủy yêu cầu cũ khi tải lại cùng một bảng (AbortController + AbortSignal.any) ----- */
-const hvPullAC={};
-function hvPullSignal(t){
-    try{if(hvPullAC[t])hvPullAC[t].abort();}catch(_){}
-    const ac=hvPullAC[t]=new AbortController();const to=(typeof AbortSignal!=='undefined'&&AbortSignal.timeout)?AbortSignal.timeout(25000):null;
-    return (to&&AbortSignal.any)?AbortSignal.any([ac.signal,to]):(to||ac.signal);
-}
+/* Pull cancellation helper is defined in core/03-supabase.js so startup can use it. */
 
 /* ----- Chú thích nổi: CSS Anchor Positioning khi có, tự tính vị trí bằng JS khi không ----- */
 const hvAnchorOK=!!(window.CSS&&CSS.supports&&CSS.supports('position-area','left center')&&CSS.supports('anchor-name','--a'));

@@ -1,7 +1,7 @@
 /* KHTN HUB 6.0 — platform reliability, multi-model AI client, exports and diagnostics */
 (function () {
   'use strict';
-  const APP_VERSION = '6.0.1';
+  const APP_VERSION = '6.0.2';
   const ROUTE_KEY = 'hv_ai_provider_order';
   const DEFAULT_ROUTE = 'openai,anthropic,gemini,deepseek,groq,mistral,openrouter';
   const allowedProviders = ['openai', 'anthropic', 'gemini', 'deepseek', 'groq', 'mistral', 'openrouter'];
