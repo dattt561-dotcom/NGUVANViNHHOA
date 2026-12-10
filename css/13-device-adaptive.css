@@ -550,3 +550,347 @@ html.hv-low-power #introSplash .solar-system .science-orbit{animation-duration:c
 #appSidebar.collapsed #cloudStatusBadge{font-size:0!important;line-height:1!important;text-align:center;padding:5px 0!important;min-height:16px;}
 #appSidebar.collapsed #cloudStatusBadge::before{content:"";display:inline-block;width:7px;height:7px;border-radius:50%;background:#51cfaa;box-shadow:0 0 0 3px rgba(81,207,170,.12);}
 #appSidebar.collapsed .sound-toggle{justify-content:center!important;gap:0!important;}
+
+/* =====================================================================
+   KHTN HUB · SKY & MEADOW THEME / DEVICE-NATIVE LAYOUT 6.0.2-r2
+   Palette taken from the supplied learning illustration: clear sky,
+   cloud white, meadow green and a restrained kite-yellow accent.
+   ===================================================================== */
+:root{
+  --hv-ink:#203e5b;
+  --hv-ink-soft:#637d92;
+  --hv-teal:#347f9e;
+  --hv-blue:#3b83bd;
+  --hv-blue-deep:#2e6fa9;
+  --hv-leaf:#5f9f79;
+  --hv-gold:#d9a94f;
+  --hv-sky:#e8f5ff;
+  --hv-glass:rgba(255,255,255,.91);
+  --hv-glass-border:rgba(255,255,255,.90);
+  --card-bg:rgba(255,255,255,.92);
+  --card-border:rgba(92,145,178,.13);
+  --sidebar-bg:rgba(246,251,255,.96);
+  --sidebar-border:rgba(78,132,169,.15);
+  --input-bg:rgba(255,255,255,.96);
+  --accent-1:#377fb8;
+  --accent-2:#5c9b79;
+  --accent-3:#4c8fc1;
+  --accent-4:#78b5d8;
+  --accent-5:#2e6fa9;
+  --hv-sidebar-open:248px;
+  --hv-sidebar-rail:76px;
+}
+html:not([data-theme="dark"]) body{
+  color:var(--hv-ink)!important;
+  background-color:#e8f4fb!important;
+  background-image:linear-gradient(180deg,rgba(240,249,255,.05) 0%,rgba(247,251,255,.12) 48%,rgba(241,249,232,.14) 100%),url("./khtn-learning-bg.webp")!important;
+  background-position:center 48%!important;
+  background-size:cover!important;
+  background-repeat:no-repeat!important;
+  background-attachment:fixed!important;
+}
+html:not([data-theme="dark"]) #landingPage{color:#203e5b;}
+html:not([data-theme="dark"]) .landing-nav{
+  background:rgba(250,253,255,.88)!important;
+  border-bottom:1px solid rgba(73,130,169,.14)!important;
+  box-shadow:0 5px 22px rgba(42,91,126,.07);
+  -webkit-backdrop-filter:blur(18px) saturate(135%)!important;
+  backdrop-filter:blur(18px) saturate(135%)!important;
+}
+html:not([data-theme="dark"]) .landing-nav a{color:#48647e!important;}
+html:not([data-theme="dark"]) .landing-nav a:hover{color:#2d79b2!important;}
+html:not([data-theme="dark"]) .hero-gradient-text,
+html:not([data-theme="dark"]) .stat-num{
+  color:#2c76ac!important;
+  -webkit-text-fill-color:#2c76ac!important;
+  background:none!important;
+  background-image:none!important;
+  animation:none!important;
+}
+html:not([data-theme="dark"]) .school-badge{
+  color:#2d7098!important;
+  background:rgba(255,255,255,.78)!important;
+  border:1px solid rgba(67,134,178,.16)!important;
+  box-shadow:0 5px 18px rgba(44,104,146,.07)!important;
+}
+html:not([data-theme="dark"]) .btn-primary,
+html:not([data-theme="dark"]) .btn-neon,
+html:not([data-theme="dark"]) #appShell .btn-primary,
+html:not([data-theme="dark"]) #appShell .btn-neon{
+  color:#fff!important;
+  background:#347fb8!important;
+  background-image:none!important;
+  border:1px solid #347fb8!important;
+  box-shadow:0 5px 15px rgba(45,112,166,.20)!important;
+}
+html:not([data-theme="dark"]) .btn-primary:hover,
+html:not([data-theme="dark"]) .btn-neon:hover,
+html:not([data-theme="dark"]) #appShell .btn-primary:hover,
+html:not([data-theme="dark"]) #appShell .btn-neon:hover{
+  background:#2d70a7!important;
+  border-color:#2d70a7!important;
+  transform:translateY(-1px)!important;
+}
+html:not([data-theme="dark"]) .btn-ghost{
+  color:#315a78!important;
+  background:rgba(255,255,255,.68)!important;
+  border:1px solid rgba(65,126,169,.19)!important;
+  box-shadow:0 2px 8px rgba(42,91,126,.04)!important;
+}
+html:not([data-theme="dark"]) .btn-ghost:hover{background:#fff!important;border-color:rgba(54,128,184,.34)!important;}
+
+/* The workspace uses bright glass surfaces, not a dark teal rail. */
+html:not([data-theme="dark"]) #appSidebar.sidebar-modern{
+  flex:0 0 var(--hv-sidebar-open)!important;
+  width:var(--hv-sidebar-open)!important;
+  min-width:var(--hv-sidebar-open)!important;
+  max-width:var(--hv-sidebar-open)!important;
+  color:#294b65!important;
+  background:rgba(247,251,255,.95)!important;
+  background-image:linear-gradient(180deg,rgba(251,254,255,.97),rgba(239,248,255,.94))!important;
+  border-right:1px solid rgba(72,131,169,.15)!important;
+  box-shadow:8px 0 28px rgba(48,99,134,.08)!important;
+  -webkit-backdrop-filter:blur(16px) saturate(125%)!important;
+  backdrop-filter:blur(16px) saturate(125%)!important;
+  transition:flex-basis .28s cubic-bezier(.2,.72,.25,1),width .28s cubic-bezier(.2,.72,.25,1),padding .28s ease!important;
+  will-change:flex-basis,width;
+}
+html:not([data-theme="dark"]) #appSidebar.sidebar-modern.collapsed{
+  flex:0 0 var(--hv-sidebar-rail)!important;
+  width:var(--hv-sidebar-rail)!important;
+  min-width:var(--hv-sidebar-rail)!important;
+  max-width:var(--hv-sidebar-rail)!important;
+}
+html:not([data-theme="dark"]) #appSidebar .sidebar-brand-text,
+html:not([data-theme="dark"]) #appSidebar .sidebar-brand-text .hero-title{color:#244b69!important;}
+html:not([data-theme="dark"]) #appSidebar .sidebar-brand-text #roleBadge{
+  color:#397da6!important;background:#e6f3fb!important;border:1px solid #d2e7f4!important;
+}
+html:not([data-theme="dark"]) #appSidebar .space-y-6>.flex.items-center.space-x-3>div:first-child{
+  background:#dff0fa!important;color:#2f78aa!important;border:1px solid #cce5f3!important;box-shadow:none!important;
+}
+html:not([data-theme="dark"]) #appSidebar .nav-group{border-bottom:1px solid rgba(77,132,169,.13)!important;}
+html:not([data-theme="dark"]) #appSidebar .nav-group-title{color:#8a9dad!important;}
+html:not([data-theme="dark"]) #appSidebar .nav-group-title i{color:#6ba5c8!important;}
+html:not([data-theme="dark"]) #appSidebar .nav-btn{
+  color:#49667e!important;background:transparent!important;border-color:transparent!important;
+  border-left:3px solid transparent!important;border-radius:11px!important;
+  transition:background-color .18s ease,color .18s ease,border-color .18s ease,transform .18s ease!important;
+}
+html:not([data-theme="dark"]) #appSidebar .nav-btn>i{color:#7295ac!important;}
+html:not([data-theme="dark"]) #appSidebar .nav-btn:hover{
+  color:#245f8b!important;background:#eaf5fc!important;transform:translateX(1px)!important;
+}
+html:not([data-theme="dark"]) #appSidebar .nav-btn:hover>i{color:#347fb8!important;}
+html:not([data-theme="dark"]) #appSidebar .nav-btn.bg-indigo-600,
+html:not([data-theme="dark"]) #appSidebar .nav-btn.text-white{
+  color:#245f8b!important;background:#e2f1fb!important;border-color:#d2e8f5!important;
+  border-left:3px solid #e2b85f!important;box-shadow:none!important;
+}
+html:not([data-theme="dark"]) #appSidebar .nav-btn.bg-indigo-600>i,
+html:not([data-theme="dark"]) #appSidebar .nav-btn.text-white>i{color:#347fb8!important;}
+html:not([data-theme="dark"]) #appSidebar .sidebar-toggle{
+  color:#377ca8!important;background:#fff!important;border:1px solid #d8eaf5!important;
+  box-shadow:0 3px 10px rgba(43,100,139,.12)!important;
+}
+html:not([data-theme="dark"]) #appSidebar .sidebar-toggle:hover{background:#eaf5fc!important;}
+html:not([data-theme="dark"]) #appSidebar.collapsed .nav-btn.bg-indigo-600,
+html:not([data-theme="dark"]) #appSidebar.collapsed .nav-btn.text-white{background:#e3f2fb!important;border:1px solid #cfe6f4!important;box-shadow:none!important;}
+html:not([data-theme="dark"]) #appSidebar .sidebar-user-row{background:rgba(255,255,255,.78)!important;border:1px solid rgba(82,139,176,.15)!important;color:#284b66!important;}
+html:not([data-theme="dark"]) #appSidebar .sidebar-user-row p{color:#284b66!important;}
+html:not([data-theme="dark"]) #appSidebar .sidebar-user-row p:last-child{color:#7b91a2!important;}
+html:not([data-theme="dark"]) #appSidebar #cloudStatusBadge{color:#508e71!important;}
+html:not([data-theme="dark"]) #appSidebar .sound-toggle{color:#496980!important;}
+html:not([data-theme="dark"]) #appSidebar .sound-toggle .sound-icon{color:#4f8fb6!important;}
+
+/* Consistent cloud-white cards and a sky-blue focus banner. */
+html:not([data-theme="dark"]) #appShell .glass-card,
+html:not([data-theme="dark"]) #appShell .feature-card-v2,
+html:not([data-theme="dark"]) #appShell .testimonial-card,
+html:not([data-theme="dark"]) #appShell .profile-card,
+html:not([data-theme="dark"]) #appShell .cm-card,
+html:not([data-theme="dark"]) #appShell .cm-post,
+html:not([data-theme="dark"]) #appShell .hv-tile,
+html:not([data-theme="dark"]) #appShell .hv-hubcard{
+  color:#24445f!important;
+  background:rgba(255,255,255,.91)!important;
+  background-image:none!important;
+  border:1px solid rgba(255,255,255,.88)!important;
+  box-shadow:0 8px 28px rgba(42,91,126,.095),inset 0 1px rgba(255,255,255,.9)!important;
+  -webkit-backdrop-filter:blur(13px) saturate(125%)!important;
+  backdrop-filter:blur(13px) saturate(125%)!important;
+}
+html:not([data-theme="dark"]) #appShell .glass-card:hover,
+html:not([data-theme="dark"]) #appShell .hv-tile:hover,
+html:not([data-theme="dark"]) #appShell .hv-hubcard:hover{
+  border-color:rgba(77,151,198,.30)!important;
+  box-shadow:0 12px 32px rgba(42,91,126,.13)!important;
+}
+html:not([data-theme="dark"]) #appShell .hv-hero{
+  color:#fff!important;
+  background:#438fc2!important;
+  background-image:linear-gradient(108deg,rgba(49,121,176,.96),rgba(65,157,183,.91))!important;
+  border:1px solid rgba(255,255,255,.40)!important;
+  border-radius:22px!important;
+  box-shadow:0 12px 28px rgba(49,111,157,.16)!important;
+  animation:none!important;
+}
+html:not([data-theme="dark"]) #appShell .hv-hero .big{color:rgba(255,255,255,.22)!important;}
+html:not([data-theme="dark"]) #appShell .hv-hero .chips span{background:rgba(255,255,255,.16)!important;border:1px solid rgba(255,255,255,.28)!important;}
+html:not([data-theme="dark"]) #appShell .hv-find input{color:#24445f!important;background:rgba(255,255,255,.94)!important;border:1px solid rgba(255,255,255,.95)!important;box-shadow:0 5px 18px rgba(42,91,126,.07)!important;}
+html:not([data-theme="dark"]) #appShell .hv-find input::placeholder{color:#8a9eaf!important;}
+html:not([data-theme="dark"]) #appShell .hv-find i{color:#4387b7!important;}
+html:not([data-theme="dark"]) #appShell .hv-hubcard .top .hic,
+html:not([data-theme="dark"]) #appShell .hv-tile-ic{
+  background:#e6f3fb!important;color:#347fb8!important;border:1px solid #d5e9f5!important;
+  box-shadow:none!important;border-radius:50%!important;
+}
+html:not([data-theme="dark"]) #appShell .hv-hubcard h3,
+html:not([data-theme="dark"]) #appShell .hv-tile b{color:#24445f!important;}
+html:not([data-theme="dark"]) #appShell .hv-hubcard .d,
+html:not([data-theme="dark"]) #appShell .hv-tile p{color:#6b8396!important;}
+html:not([data-theme="dark"]) #appShell .hv-hubcard .pills .hv-pill{
+  color:#42667f!important;background:#f6fbfe!important;border:1px solid #dcebf4!important;
+}
+html:not([data-theme="dark"]) #appShell .hv-hubcard .pills .hv-pill:hover{color:#286f9f!important;background:#eaf5fc!important;border-color:#c8e2f1!important;}
+html:not([data-theme="dark"]) #appShell .hv-go{color:#347fb8!important;}
+html:not([data-theme="dark"]) #appShell .hv-stat{color:#397d62!important;background:#eaf5eb!important;}
+html:not([data-theme="dark"]) #appShell .hv-step{color:#31536d!important;background:rgba(255,255,255,.60)!important;border-color:rgba(76,135,173,.26)!important;}
+html:not([data-theme="dark"]) #appShell .hv-step:hover{background:#fff!important;border-color:#8dbbda!important;}
+html:not([data-theme="dark"]) #appShell .hv-step .n{color:#fff!important;background:#5a9c83!important;}
+html:not([data-theme="dark"]) #appShell .hv-sec{color:#234760!important;}
+html:not([data-theme="dark"]) #appShell .hv-tip{color:#45647b!important;background:rgba(255,249,225,.84)!important;border:1px solid rgba(220,186,105,.42)!important;}
+html:not([data-theme="dark"]) #appShell .hv-crumb{color:#315a78!important;background:rgba(250,253,255,.92)!important;border:1px solid rgba(255,255,255,.94)!important;box-shadow:0 5px 18px rgba(42,91,126,.06)!important;}
+html:not([data-theme="dark"]) #appShell .hv-crumb .cur{color:#347fb8!important;}
+html:not([data-theme="dark"]) #appShell .hv-crumb .back{background:#347fb8!important;}
+html:not([data-theme="dark"]) #appShell .tab-content h1,
+html:not([data-theme="dark"]) #appShell .tab-content h2,
+html:not([data-theme="dark"]) #appShell .tab-content h3{color:#234760;}
+
+/* Landing page navigation is compact on touch devices; no squeezed desktop menu. */
+@media(max-width:1199px){
+  #landingPage .landing-nav>div>div:nth-child(2){display:none!important;}
+  #landingPage .landing-nav>div{gap:10px!important;}
+  #landingPage .landing-nav>div>div:last-child{margin-left:auto;gap:6px!important;}
+  #landingPage .landing-nav>div>div:last-child button{font-size:10px!important;padding:9px 11px!important;white-space:nowrap;}
+  #landingPage section.relative.pt-32{padding-top:108px!important;}
+}
+@media(min-width:901px) and (max-width:1199px){
+  #landingPage section.relative.pt-32 h1{font-size:clamp(42px,5vw,60px)!important;line-height:1.07!important;}
+  #landingPage section.relative.pt-32 .relative>div[style*="linear-gradient(135deg,rgba(255,255,255"]{padding:22px!important;border-radius:24px!important;}
+}
+@media(max-width:900px){
+  #landingPage section.relative.pt-32 .max-w-7xl{grid-template-columns:minmax(0,1fr)!important;gap:28px!important;}
+  #landingPage section.relative.pt-32 h1{font-size:clamp(36px,7vw,54px)!important;line-height:1.07!important;}
+  #landingPage section.relative.pt-32 .relative>div[style*="linear-gradient(135deg,rgba(255,255,255"]{padding:clamp(17px,4vw,26px)!important;border-radius:22px!important;}
+}
+@media(max-width:520px){
+  html:not([data-theme="dark"]) body{background-position:48% center!important;background-attachment:scroll!important;}
+  #landingPage .landing-nav>div{min-height:60px!important;height:auto!important;padding:7px 11px!important;gap:6px!important;}
+  #landingPage .landing-nav>div>div:first-child{gap:7px!important;}
+  #landingPage .landing-nav>div>div:first-child>div:first-child{padding:8px!important;border-radius:11px!important;}
+  #landingPage .landing-nav .hero-title{font-size:14px!important;}
+  #landingPage .landing-nav>div>div:first-child span:last-child{font-size:7px!important;}
+  #landingPage .landing-nav>div>div:last-child{gap:5px!important;}
+  #landingPage .landing-nav>div>div:last-child button{font-size:9px!important;padding:8px 9px!important;border-radius:8px!important;}
+  #landingPage .landing-nav>div>div:last-child button:first-child{display:none!important;}
+  #landingPage section.relative.pt-32{padding:100px 15px 42px!important;}
+  #landingPage section.relative.pt-32 h1{font-size:clamp(33px,9.6vw,44px)!important;letter-spacing:-1.3px!important;}
+  #landingPage section.relative.pt-32 p{font-size:13px!important;line-height:1.65!important;}
+  #landingPage section.relative.pt-32 .flex.flex-wrap.items-center.gap-3{gap:8px!important;margin-top:20px!important;}
+  #landingPage section.relative.pt-32 .flex.flex-wrap.items-center.gap-3>*{font-size:11px!important;padding:10px 12px!important;}
+  #landingPage section.relative.pt-32 .flex.flex-wrap.items-center.gap-4{gap:8px 12px!important;margin-top:22px!important;font-size:10px!important;}
+  #landingPage section.relative.pt-32 .grid.grid-cols-3{grid-template-columns:repeat(3,minmax(0,1fr))!important;}
+  #landingPage section.relative.pt-32 .grid.grid-cols-3>div{padding:8px!important;min-width:0;}
+  #landingPage section.relative.pt-32 .grid.grid-cols-3>div div:last-child{font-size:16px!important;}
+}
+
+/* Native app layout: phones use a real top bar + bottom navigation;
+   desktop/laptop keep the full left rail and flexible work canvas. */
+@media(max-width:900px){
+  #appShell{display:flex!important;flex-direction:column!important;align-items:stretch!important;min-height:100dvh!important;overflow:visible!important;width:100%!important;}
+  #appSidebar{display:none!important;}
+  #appShell>header{display:flex!important;position:sticky!important;top:0;z-index:80;width:100%;min-height:58px;padding:9px 13px!important;gap:8px;justify-content:space-between;align-items:center;background:rgba(250,253,255,.94)!important;border-bottom:1px solid rgba(75,133,171,.14)!important;box-shadow:0 4px 18px rgba(44,92,126,.06);-webkit-backdrop-filter:blur(16px)!important;backdrop-filter:blur(16px)!important;}
+  #appShell>header>div:first-child{min-width:0;}
+  #appShell>header .hero-title{color:#244b69!important;}
+  #appShell>header button{min-width:38px;min-height:38px;border-radius:10px;color:#3f7da6!important;}
+  #appShell>main{flex:1 0 auto!important;width:100%!important;max-width:none!important;min-width:0!important;margin:0!important;padding:15px 14px calc(94px + env(safe-area-inset-bottom))!important;overflow:visible!important;}
+  #appShell .hv-hero{padding:20px 18px!important;border-radius:19px!important;}
+  #appShell .hv-hero h2{font-size:clamp(21px,4.5vw,29px)!important;}
+  #appShell .hv-hero p{font-size:12px!important;}
+  #appShell .hv-tiles{grid-template-columns:minmax(0,1fr)!important;gap:12px!important;}
+  #appShell .hv-hubcard{padding:16px!important;border-radius:17px!important;}
+  #appShell .hv-hubcard .top{gap:11px!important;}
+  #appShell .hv-hubcard .pills{gap:6px!important;margin-top:12px!important;}
+  #appShell .hv-pill{font-size:10.5px!important;padding:6px 9px!important;}
+  #appShell .hv-step{min-height:46px;padding:10px 11px!important;}
+  #appShell .hv-find{margin-top:15px!important;}
+  #appShell .hv-find input{min-height:46px;font-size:14px!important;}
+  #mobileNav{display:flex!important;align-items:center;justify-content:flex-start!important;gap:3px!important;position:fixed!important;left:0;right:0;bottom:0;width:100%;min-height:68px;max-height:calc(78px + env(safe-area-inset-bottom));padding:7px 7px calc(7px + env(safe-area-inset-bottom))!important;overflow-x:auto;overflow-y:hidden;scrollbar-width:none;overscroll-behavior-x:contain;background:rgba(250,253,255,.97)!important;border-top:1px solid rgba(75,133,171,.15)!important;box-shadow:0 -7px 24px rgba(40,89,123,.10)!important;-webkit-backdrop-filter:blur(17px) saturate(130%)!important;backdrop-filter:blur(17px) saturate(130%)!important;z-index:100!important;}
+  #mobileNav::-webkit-scrollbar{display:none;}
+  #mobileNav .mnav-btn{flex:1 0 62px;min-width:62px;max-width:104px;min-height:49px;padding:5px 6px!important;border-radius:11px!important;color:#6c8496!important;font-size:9px!important;}
+  #mobileNav .mnav-btn i{font-size:17px!important;color:#7299b1!important;}
+  #mobileNav .mnav-btn.active{color:#2d76a8!important;background:#e8f4fb!important;}
+  #mobileNav .mnav-btn.active i{color:#2d76a8!important;transform:translateY(-1px)!important;animation:none!important;}
+  #mobileNav .mnav-btn.active::after{background:#e0b45d!important;width:16px;height:2px;border-radius:2px;bottom:2px;}
+  #appShell .tab-content{width:100%;min-width:0;}
+  #appShell .tab-content .glass-card,#appShell .tab-content .glass-panel-dark{padding:15px!important;border-radius:17px!important;}
+  #appShell .tab-content .grid{gap:11px!important;}
+  #appShell .tab-content input:not([type=checkbox]):not([type=radio]),#appShell .tab-content select,#appShell .tab-content textarea{font-size:16px!important;min-height:42px;}
+  #appShell table{display:block;max-width:100%;overflow-x:auto;white-space:nowrap;-webkit-overflow-scrolling:touch;}
+  #appShell .chart-container,#appShell canvas{max-width:100%!important;}
+  #appShell .fab-stack{right:9px;top:calc(10px + env(safe-area-inset-top));gap:7px;}
+  #appShell .fab-btn{width:40px;height:40px;}
+  html:not([data-theme="dark"]) #appShell>header{color:#244b69!important;}
+}
+@media(min-width:901px){
+  #appShell{display:flex!important;flex-direction:row!important;align-items:stretch!important;min-height:100dvh!important;}
+  #appSidebar{display:flex!important;}
+  #appShell>header{display:none!important;}
+  #mobileNav{display:none!important;}
+  #appShell>main{flex:1 1 0!important;width:0!important;min-width:0!important;max-width:none!important;margin:0!important;padding:clamp(20px,2.2vw,34px)!important;}
+  #appShell .hv-tiles{grid-template-columns:repeat(2,minmax(0,1fr))!important;}
+}
+@media(min-width:901px) and (max-width:1199px){
+  :root{--hv-sidebar-open:218px;--hv-sidebar-rail:68px;}
+  #appSidebar.sidebar-modern{padding:17px 11px 14px!important;}
+  #appSidebar.sidebar-modern.collapsed{padding:17px 6px 12px!important;}
+  #appShell>main{padding:18px!important;}
+  #appShell .hv-hubcard{padding:16px!important;}
+}
+@media(min-width:1200px) and (max-width:1599px){
+  :root{--hv-sidebar-open:246px;--hv-sidebar-rail:76px;}
+  #appShell .hv-tiles{grid-template-columns:repeat(2,minmax(0,1fr))!important;}
+}
+@media(min-width:1600px){
+  :root{--hv-sidebar-open:264px;--hv-sidebar-rail:80px;}
+  #appShell>main{padding:30px 38px!important;}
+  #appShell .hv-tiles{grid-template-columns:repeat(3,minmax(0,1fr))!important;}
+}
+@media(max-width:600px){
+  #appShell>main{padding:12px 11px calc(92px + env(safe-area-inset-bottom))!important;}
+  #appShell .hv-hero{padding:18px 15px!important;}
+  #appShell .hv-hero .big{font-size:86px!important;right:-8px;bottom:-20px;}
+  #appShell .hv-hero .chips{gap:6px!important;}
+  #appShell .hv-hero .chips span{font-size:9px!important;padding:5px 8px!important;}
+  #appShell .hv-hubcard .hic{width:43px!important;height:43px!important;flex-basis:43px!important;font-size:18px!important;}
+  #appShell .hv-hubcard h3{font-size:15px!important;}
+  #appShell .hv-hubcard .d{font-size:10.5px!important;}
+  #appShell .hv-pill{font-size:10px!important;}
+  #appShell .hv-tip{font-size:11px!important;padding:11px 12px!important;}
+}
+@media(max-width:380px){
+  #landingPage .landing-nav>div>div:last-child button{padding:7px 8px!important;font-size:8px!important;}
+  #landingPage section.relative.pt-32 h1{font-size:32px!important;}
+  #appShell>main{padding-inline:9px!important;}
+  #appShell .hv-hubcard{padding:13px!important;}
+  #appShell .hv-hubcard .pills{gap:5px!important;}
+  #appShell .hv-pill{padding:5px 7px!important;font-size:9.5px!important;}
+  #mobileNav .mnav-btn{min-width:56px;flex-basis:56px;padding-inline:4px!important;font-size:8px!important;}
+}
+@media(orientation:landscape) and (max-height:520px) and (max-width:900px){
+  #appShell>header{min-height:48px;padding-block:5px!important;}
+  #appShell>main{padding-top:10px!important;padding-bottom:76px!important;}
+  #mobileNav{min-height:58px;max-height:62px;padding-top:3px!important;padding-bottom:calc(3px + env(safe-area-inset-bottom))!important;}
+  #appShell .hv-hero{padding:14px 17px!important;}
+}
