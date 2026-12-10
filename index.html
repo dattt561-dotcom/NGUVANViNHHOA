@@ -67,8 +67,8 @@ tailwind.config = {
 <link rel="stylesheet" href="css/11-perf-modern.css?v=bddbb8d0">
 <link rel="stylesheet" href="css/12-smooth.css?v=a42d02fa">
 <link rel="stylesheet" href="css/13-device-adaptive.css?v=3c969078">
-<meta name="hv-version" content="6.0.5">
-<!-- hv-compat: const HV_VERSION='6.0.5'; (giữ dòng này để các tab đang mở bản cũ nhận ra có bản mới) -->
+<meta name="hv-version" content="6.1.0">
+<!-- hv-compat: const HV_VERSION='6.1.0'; (giữ dòng này để các tab đang mở bản cũ nhận ra có bản mới) -->
 
 <script type="speculationrules">{"prefetch":[{"source":"document","where":{"href_matches":"/*"},"eagerness":"moderate"}]}</script>
 <!-- JS (defer: chạy đúng thứ tự như bản 1 tệp) -->
@@ -76,7 +76,7 @@ tailwind.config = {
 <script defer src="js/core/02-storage-sound-theme.js?v=e0e4c592"></script>
 <script defer src="js/core/03-supabase.js?v=87b526ba"></script>
 <script defer src="js/core/04-ai-auth.js?v=09d780d0"></script>
-<script defer src="js/core/05-ui-realtime-intro.js?v=7e3cd119"></script>
+<script defer src="js/core/05-ui-realtime-intro.js?v=f2184599"></script>
 <script defer src="js/pages/10-nav-tabs.js?v=74214728"></script>
 <script defer src="js/pages/11-student-submit.js?v=14b779c9"></script>
 <script defer src="js/pages/12-teacher-assignments.js?v=34056f0e"></script>
@@ -90,8 +90,8 @@ tailwind.config = {
 <script defer src="js/pages/20-social.js?v=1437c2b3"></script>
 <script defer src="js/pages/21-analytics.js?v=b00f25f2"></script>
 <script defer src="js/pages/22-landing-init.js?v=86f8bb57"></script>
-<script defer src="js/features/30-community.js?v=f9f9d6eb"></script>
-<script defer src="js/features/31-feedback-pwa.js?v=9ab7693d"></script>
+<script defer src="js/features/30-community.js?v=f4156dfc"></script>
+<script defer src="js/features/31-feedback-pwa.js?v=05dbe642"></script>
 <script defer src="js/features/32-effects-landing.js?v=18a0b142"></script>
 <script defer src="js/features/33-accounts-session.js?v=c84be0e5"></script>
 <script defer src="js/features/34-materials.js?v=d4492f32"></script>
@@ -134,7 +134,7 @@ tailwind.config = {
                 <span class="discipline-chip chemistry-chip"><i class="fa-solid fa-flask"></i> Hóa học</span>
                 <span class="discipline-chip biology-chip"><i class="fa-solid fa-dna"></i> Sinh học</span>
             </div>
-            <span class="badge-version"><i class="fa-solid fa-sparkles"></i> VERSION 6.0.5 <b>•</b> DISCOVERY EDITION</span>
+            <span class="badge-version"><i class="fa-solid fa-sparkles"></i> VERSION 6.1.0 <b>•</b> LIVE DATA EDITION</span>
             <div class="intro-progress-wrap"><div class="intro-progress-heading"><span id="introLoadingText" aria-live="polite">Đang đánh thức phòng thí nghiệm số…</span><span class="intro-live-indicator"><i></i> READYING</span></div><div class="loader-track" role="progressbar" aria-label="Tiến trình khởi tạo" aria-valuemin="0" aria-valuemax="100" aria-valuenow="0"><div class="loader-bar"></div></div><p class="loader-pct">0%</p></div>
             <div class="intro-footnote"><span><i class="fa-solid fa-cloud-arrow-up"></i> CLOUD CONNECT</span><span><i class="fa-solid fa-shield-halved"></i> SAFE LEARNING</span><span><i class="fa-solid fa-bolt"></i> FAST EXPERIENCE</span></div>
         </div>
@@ -168,7 +168,7 @@ tailwind.config = {
             <button onclick="toggleChatWidget()" style="background:rgba(255,255,255,.2); border:none; color:white; width:32px; height:32px; border-radius:10px; cursor:pointer;"><i class="fa-solid fa-xmark"></i></button>
         </div>
         <div class="chat-messages custom-scrollbar" id="chatMessagesWidget">
-            <div class="chat-msg bot">Xin chào! Tôi là trợ lý ảo KHTN HUB 6.0.5. Bạn cần tìm mục nào? <br>💡 Gợi ý: <b>"chấm bài"</b>, <b>"học bạ"</b>, <b>"khám phá thí nghiệm"</b>, <b>"phòng thi"</b>...</div>
+            <div class="chat-msg bot">Xin chào! Tôi là trợ lý ảo KHTN HUB 6.1.0. Bạn cần tìm mục nào? <br>💡 Gợi ý: <b>"chấm bài"</b>, <b>"học bạ"</b>, <b>"khám phá thí nghiệm"</b>, <b>"phòng thi"</b>...</div>
         </div>
         <div class="chat-quick" id="chatQuickBtns">
             <button onclick="quickChat('Chấm bài ở đâu?')">Chấm bài</button>
@@ -286,7 +286,8 @@ tailwind.config = {
         <p style="font-size:11px;font-weight:800;text-transform:uppercase;letter-spacing:.1em;margin:12px 0 6px;">Nội dung <span id="fbCount" style="font-weight:600;opacity:.6"></span></p>
         <textarea id="fbText" class="cm-in" rows="5" placeholder="Mô tả lỗi em gặp (ở mục nào, bấm gì, thấy gì) hoặc điều em muốn web tốt hơn…" oninput="document.getElementById('fbCount').textContent=this.value.length+' ký tự'"></textarea>
         <label style="display:flex;gap:8px;align-items:flex-start;font-size:12px;margin-top:10px;cursor:pointer;"><input type="checkbox" id="fbTech" checked style="margin-top:2px"> <span>Đính kèm thông tin kỹ thuật (thiết bị, mục đang mở, lỗi gần nhất) để thầy cô dễ tìm lỗi. <i>Không gồm mật khẩu hay bài làm.</i></span></label>
-        <label id="fbNameWrap" style="display:none;gap:8px;align-items:flex-start;font-size:12px;margin-top:8px;cursor:pointer;"><input type="checkbox" id="fbName" style="margin-top:2px"> <span>Gửi kèm tên của em (mặc định ẩn danh).</span></label>
+        <label id="fbNameWrap" style="display:none;gap:8px;align-items:flex-start;font-size:12px;margin-top:8px;cursor:pointer;"><input type="checkbox" id="fbName" style="margin-top:2px"> <span>Cho phép hiển thị tên đã xác thực của em (mặc định ẩn danh).</span></label>
+        <label style="display:flex;gap:8px;align-items:flex-start;font-size:12px;margin-top:8px;cursor:pointer;"><input type="checkbox" id="fbPublicConsent" style="margin-top:2px"> <span>Tôi đồng ý cho KHTN HUB trích dẫn nội dung này ở mục “Giáo viên &amp; HS nói gì” sau khi quản trị viên duyệt. Không chọn thì ý kiến không được đăng công khai.</span></label>
         <button class="cm-go" id="fbSubmit" style="width:100%;margin-top:14px;" onclick="submitFeedback()"><i class="fa-solid fa-paper-plane"></i> Gửi ý kiến</button>
     </div>
 </div>
@@ -412,13 +413,30 @@ tailwind.config = {
         </div>
     </section>
 
-    <section class="py-12 px-4 md:px-8 z-10 relative">
-        <div class="max-w-7xl mx-auto glass-card rounded-3xl p-8 md:p-12">
-            <div class="grid grid-cols-2 md:grid-cols-4 gap-6 text-center">
-                <div><div class="stat-num" data-count="2000">0</div><div class="text-xs text-ink-500 font-bold uppercase tracking-wider mt-2">Học sinh</div></div>
-                <div><div class="stat-num" data-count="45">0</div><div class="text-xs text-ink-500 font-bold uppercase tracking-wider mt-2">Giáo viên</div></div>
-                <div><div class="stat-num" data-count="15000">0</div><div class="text-xs text-ink-500 font-bold uppercase tracking-wider mt-2">Bài đã chấm</div></div>
-                <div><div class="stat-num" data-count="99">0</div><div class="text-xs text-ink-500 font-bold uppercase tracking-wider mt-2">% Hài lòng</div></div>
+    <section id="live-metrics" class="py-12 px-4 md:px-8 z-10 relative" aria-labelledby="liveMetricsTitle">
+        <div class="max-w-7xl mx-auto glass-card rounded-3xl p-6 md:p-9">
+            <div class="flex flex-col md:flex-row md:items-end md:justify-between gap-3 mb-6">
+                <div>
+                    <p class="badge-pill"><i class="fa-solid fa-chart-line"></i> Dữ liệu vận hành</p>
+                    <h2 id="liveMetricsTitle" class="hero-title text-xl md:text-2xl font-black mt-3">KHTN HUB qua số liệu thực</h2>
+                    <p class="text-xs text-ink-500 mt-1">Số liệu truy vấn trực tiếp từ Supabase; không dùng chỉ tiêu hoặc số minh họa.</p>
+                </div>
+                <div class="flex flex-wrap items-center gap-2 text-[11px] font-bold">
+                    <span id="hvMetricsLiveStatus" class="inline-flex items-center gap-2 rounded-full px-3 py-2 bg-white/80 border border-ink-100 text-ink-600"><span class="w-2 h-2 rounded-full bg-amber-400"></span> Đang kết nối dữ liệu</span>
+                    <span id="hvMetricsActiveNow" class="inline-flex items-center gap-2 rounded-full px-3 py-2 bg-white/80 border border-ink-100 text-ink-600"><i class="fa-solid fa-user-group"></i> Đang trực tuyến: —</span>
+                </div>
+            </div>
+            <div class="grid grid-cols-2 sm:grid-cols-3 xl:grid-cols-6 gap-4 text-center">
+                <div class="rounded-2xl bg-white/85 border border-white p-4"><div class="stat-num" id="hvMetricStudents">—</div><div class="text-[10px] text-ink-500 font-bold uppercase tracking-wider mt-2">Học sinh</div></div>
+                <div class="rounded-2xl bg-white/85 border border-white p-4"><div class="stat-num" id="hvMetricTeachers">—</div><div class="text-[10px] text-ink-500 font-bold uppercase tracking-wider mt-2">Giáo viên</div></div>
+                <div class="rounded-2xl bg-white/85 border border-white p-4"><div class="stat-num" id="hvMetricVisits">—</div><div class="text-[10px] text-ink-500 font-bold uppercase tracking-wider mt-2">Phiên truy cập</div></div>
+                <div class="rounded-2xl bg-white/85 border border-white p-4"><div class="stat-num" id="hvMetricSubmissions">—</div><div class="text-[10px] text-ink-500 font-bold uppercase tracking-wider mt-2">Bài đã nộp</div></div>
+                <div class="rounded-2xl bg-white/85 border border-white p-4"><div class="stat-num" id="hvMetricGraded">—</div><div class="text-[10px] text-ink-500 font-bold uppercase tracking-wider mt-2">Bài đã chấm</div></div>
+                <div class="rounded-2xl bg-white/85 border border-white p-4"><div class="stat-num" id="hvMetricSatisfaction">—</div><div class="text-[10px] text-ink-500 font-bold uppercase tracking-wider mt-2">Hài lòng (4–5 sao)</div><div id="hvMetricRatingSample" class="text-[10px] text-ink-400 mt-1">Chưa có đánh giá</div></div>
+            </div>
+            <div class="mt-5 pt-4 border-t border-ink-100 flex flex-col sm:flex-row sm:justify-between gap-2 text-[10px] text-ink-500">
+                <span id="hvMetricsUpdated">Đang chờ dữ liệu Cloud…</span>
+                <span>Phiên truy cập được tính từ lúc bật thống kê; không đồng nghĩa số người duy nhất.</span>
             </div>
         </div>
     </section>
@@ -483,15 +501,14 @@ tailwind.config = {
     <section id="testimonials" class="py-16 md:py-24 px-4 md:px-8 z-10 relative">
         <div class="max-w-7xl mx-auto">
             <div class="text-center mb-12">
-                <span class="badge-pill"><i class="fa-solid fa-quote-right"></i> Đánh giá</span>
+                <span class="badge-pill"><i class="fa-solid fa-quote-right"></i> Đánh giá đã xác minh</span>
                 <h2 class="hero-title text-3xl md:text-4xl font-black mt-4">Giáo viên & HS nói gì</h2>
-                <p class="text-[11px] text-ink-400 mt-3 max-w-xl mx-auto">Các trích dẫn dưới đây là cảm nhận minh họa cho tính năng. Ý kiến thật của người dùng được tiếp nhận qua nút ⭐ và hiển thị cho quản trị viên.</p>
+                <p class="text-[11px] text-ink-500 mt-3 max-w-xl mx-auto">Chỉ hiển thị ý kiến người dùng đã đồng ý công khai và được quản trị viên duyệt. Đánh giá chưa duyệt chỉ dùng cho thống kê tổng hợp.</p>
             </div>
-            <div class="grid md:grid-cols-3 gap-6">
-                <div class="testimonial-card"><p class="text-sm text-ink-700 italic relative z-10">"Tiết kiệm 70% thời gian chấm bài. AI chấm chuẩn theo đáp án, gợi ý nhận xét rất sát."</p><div class="flex items-center gap-3 mt-4"><div class="w-10 h-10 rounded-full bg-gradient-to-tr from-cyan-500 to-cyan-700 flex items-center justify-center text-white font-black text-sm">TH</div><div><p class="text-xs font-black">Cô Trần Thu Hà</p><p class="text-[10px] text-ink-500">GV KHTN</p></div></div></div>
-                <div class="testimonial-card"><p class="text-sm text-ink-700 italic relative z-10">"Em thích nhất phần Thuyết minh thí nghiệm diễn cảm. Ghi âm rồi nghe lại thấy mình đọc chưa hay chỗ nào, sửa ngay."</p><div class="flex items-center gap-3 mt-4"><div class="w-10 h-10 rounded-full bg-gradient-to-tr from-emerald-500 to-blue-500 flex items-center justify-center text-white font-black text-sm">KL</div><div><p class="text-xs font-black">Đặng Khánh Linh</p><p class="text-[10px] text-ink-500">HS 10A1</p></div></div></div>
-                <div class="testimonial-card"><p class="text-sm text-ink-700 italic relative z-10">"Phụ huynh xem được điểm con realtime, có báo cáo PDF rõ ràng. Rất yên tâm."</p><div class="flex items-center gap-3 mt-4"><div class="w-10 h-10 rounded-full bg-gradient-to-tr from-amber-500 to-orange-500 flex items-center justify-center text-white font-black text-sm">PH</div><div><p class="text-xs font-black">Anh Nguyễn Văn A</p><p class="text-[10px] text-ink-500">Phụ huynh 10A1</p></div></div></div>
+            <div id="publicTestimonialsGrid" class="grid md:grid-cols-3 gap-6" aria-live="polite" aria-busy="true">
+                <div class="testimonial-card md:col-span-3 text-center text-sm text-ink-500">Đang tải đánh giá đã được duyệt từ Cloud…</div>
             </div>
+            <p id="publicTestimonialsMeta" class="text-center text-[10px] text-ink-400 mt-5">Nguồn: phản hồi thực tế trong KHTN HUB.</p>
         </div>
     </section>
 

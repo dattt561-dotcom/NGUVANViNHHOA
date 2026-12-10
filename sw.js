@@ -1,5 +1,5 @@
 /* KHTN HUB – Service Worker 6.0 (giới hạn cache, hạn dùng TTL, Navigation Preload, Background Sync) */
-const VERSION = 'hv-6.0.5';
+const VERSION = 'hv-6.1.0';
 const SHELL_CACHE = 'hv-shell-' + VERSION;
 const ASSET_CACHE = 'hv-assets-' + VERSION;
 const SHELL = [
@@ -21,7 +21,7 @@ const SHELL = [
   './js/core/02-storage-sound-theme.js?v=e0e4c592',
   './js/core/03-supabase.js?v=87b526ba',
   './js/core/04-ai-auth.js?v=09d780d0',
-  './js/core/05-ui-realtime-intro.js?v=7e3cd119',
+  './js/core/05-ui-realtime-intro.js?v=f2184599',
   './js/pages/10-nav-tabs.js?v=74214728',
   './js/pages/11-student-submit.js?v=14b779c9',
   './js/pages/12-teacher-assignments.js?v=34056f0e',
@@ -35,8 +35,8 @@ const SHELL = [
   './js/pages/20-social.js?v=1437c2b3',
   './js/pages/21-analytics.js?v=b00f25f2',
   './js/pages/22-landing-init.js?v=86f8bb57',
-  './js/features/30-community.js?v=f9f9d6eb',
-  './js/features/31-feedback-pwa.js?v=9ab7693d',
+  './js/features/30-community.js?v=f4156dfc',
+  './js/features/31-feedback-pwa.js?v=05dbe642',
   './js/features/32-effects-landing.js?v=18a0b142',
   './js/features/33-accounts-session.js?v=c84be0e5',
   './js/features/34-materials.js?v=d4492f32',
