@@ -325,13 +325,46 @@ async function handleLogin(e){
         const r=await hvSignInRobust(email,pass);
         if(r.ok){
             const profile=r.profile||{},meta=r.user.user_metadata||{};
-            currentUser={name:profile.full_name||meta.full_name||email,email:r.user.email,role:profile.role||meta.role||'teacher',teacherCode:profile.teacher_code||meta.teacher_code||'',school:profile.school||meta.school||'THCS & THPT Vĩnh Hòa',authId:r.user.id};
-            const profCode=String(profile.teacher_code||meta.teacher_code||'').toLowerCase();
-            const profRole=String(profile.role||meta.role||'').toLowerCase();
-            const validRole=parsed.role==='superadmin' ? ['superadmin','admin'].includes(profRole) : profRole==='teacher';
-            if(!validRole){try{await SupabaseDB.client.auth.signOut({scope:'local'});}catch(_){}currentUser=null;SoundEngine.play('error');showToast('Vai trò của tài khoản trên Cloud không khớp với lựa chọn. Hãy liên hệ quản trị viên.','error');return;}
-            if(!profCode||profCode!==String(parsed.teacherCode).toLowerCase()){try{await SupabaseDB.client.auth.signOut({scope:'local'});}catch(_){}currentUser=null;SoundEngine.play('error');showToast('Mã giáo viên không khớp với hồ sơ Cloud.','error');return;}
-            currentUser.role=parsed.role==='superadmin'?'superadmin':'teacher';currentUser.teacherCode=parsed.teacherCode;
+            let identity=null,identityErr=null;
+            // Teacher code in the admin-managed `teachers` row is canonical.
+            // This RPC repairs stale profile/Auth metadata after an admin changes the code.
+            try{
+                const sync=await SupabaseDB.client.rpc('hv_sync_my_teacher_identity');
+                if(!sync.error&&sync.data&&sync.data.ok)identity=sync.data;
+                else if(sync.error)identityErr=sync.error;
+            }catch(err){identityErr=err;}
+            // Compatibility fallback for deployments where the additive RPC has not reached PostgREST yet.
+            if(!identity){
+                try{
+                    const tr=await SupabaseDB.client.from('teachers')
+                        .select('teacher_code,name,school,auth_user_id')
+                        .eq('email',String(r.user.email||email).trim().toLowerCase()).maybeSingle();
+                    if(!tr.error&&tr.data){
+                        if(tr.data.auth_user_id&&tr.data.auth_user_id!==r.user.id){
+                            try{await SupabaseDB.client.auth.signOut({scope:'local'});}catch(_){}
+                            currentUser=null;SoundEngine.play('error');
+                            showToast('Hồ sơ giáo viên đang liên kết với tài khoản Cloud khác. Hãy báo quản trị viên kiểm tra.','error');return;
+                        }
+                        identity={role:'teacher',teacher_code:tr.data.teacher_code,full_name:tr.data.name,school:tr.data.school,source:'teachers'};
+                    }
+                }catch(_){}
+            }
+            if(identityErr&&/liên kết với tài khoản Auth khác|liên kết với tài khoản Cloud khác/i.test(String(identityErr.message||identityErr))){
+                try{await SupabaseDB.client.auth.signOut({scope:'local'});}catch(_){}
+                currentUser=null;SoundEngine.play('error');showToast(String(identityErr.message||identityErr),'error');return;
+            }
+            const canonicalRole=String((identity&&identity.role)||profile.role||meta.role||'teacher').toLowerCase();
+            const canonicalCode=String((identity&&identity.teacher_code)||profile.teacher_code||meta.teacher_code||'').toLowerCase().trim();
+            const canonicalName=(identity&&identity.full_name)||profile.full_name||meta.full_name||email;
+            const canonicalSchool=(identity&&identity.school)||profile.school||meta.school||'THCS & THPT Vĩnh Hòa';
+            const validRole=parsed.role==='superadmin' ? ['superadmin','admin'].includes(canonicalRole) : canonicalRole==='teacher';
+            if(!validRole){try{await SupabaseDB.client.auth.signOut({scope:'local'});}catch(_){}currentUser=null;SoundEngine.play('error');showToast('Vai trò tài khoản Cloud không khớp với vai trò đã chọn. Hồ sơ hiện ghi: '+canonicalRole+'.','error');return;}
+            if(!canonicalCode||canonicalCode!==String(parsed.teacherCode).toLowerCase().trim()){
+                try{await SupabaseDB.client.auth.signOut({scope:'local'});}catch(_){}
+                currentUser=null;SoundEngine.play('error');
+                showToast('Mã giáo viên chưa khớp mã đang quản lý trên Cloud. Hãy kiểm tra mã trong mục Quản lý giáo viên.','error');return;
+            }
+            currentUser={name:canonicalName,email:r.user.email,role:parsed.role==='superadmin'?'superadmin':'teacher',teacherCode:canonicalCode,school:canonicalSchool,authId:r.user.id};
             safeSessionSet('hv_current_user',JSON.stringify(currentUser));try{await SupabaseDB.syncFromCloud();}catch(_){}try{SupabaseDB.startRealtime();}catch(_){}hideAuth();
             setTimeout(()=>{showApp();setupNavigationByRole();updateUserUI();showToast('Chào '+currentUser.name+'!','success');},180);return;
         }
