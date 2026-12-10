@@ -17,11 +17,12 @@ async function hvSignInRobust(email,pass){
     for(const x of c){const r=await SupabaseDB.signIn(x.e,x.p);if(r&&r.ok)return r;last=r;}
     return last||{ok:false,error:'Sai thông tin'};
 }
-/* ----- Tự phát hiện bản mới: HTML meta là nguồn phiên bản duy nhất ----- */
+/* ----- Kiểm tra cập nhật thống nhất: chỉ thông báo khi HTML trên máy chủ thực sự mới hơn ----- */
 let hvUpdLast=0,hvUpdShown=false;
+const HV_UPDATE_DISMISS_KEY='hv_update_dismissed_version';
 function hvGetCurrentBuildVersion(){
     const meta=document.querySelector('meta[name="hv-version"]');
-    return String(meta&&meta.content||((typeof HV_VERSION!=='undefined')?HV_VERSION:'0.0.0')).trim();
+    return String(meta&&meta.content||'0.0.0').trim();
 }
 function hvCompareBuildVersions(a,b){
     const aa=String(a||'0').split('.').map(function(x){return parseInt(x,10)||0;});
@@ -32,59 +33,73 @@ function hvCompareBuildVersions(a,b){
     }
     return 0;
 }
+function hvReadDismissedVersion(){try{return localStorage.getItem(HV_UPDATE_DISMISS_KEY)||'';}catch(_){return '';}}
+function hvRememberDismissedVersion(v){try{localStorage.setItem(HV_UPDATE_DISMISS_KEY,String(v));}catch(_){}}
 async function hvCheckUpdate(){
     try{
-        if(navigator.onLine===false||Date.now()-hvUpdLast<60000)return;
+        if(navigator.onLine===false||document.hidden||Date.now()-hvUpdLast<60000)return;
         hvUpdLast=Date.now();
         const localVersion=hvGetCurrentBuildVersion();
-        const updateUrl=new URL('index.html',location.href);
-        updateUrl.hash='';updateUrl.searchParams.set('_hv_check',String(Date.now()));
-        const r=await fetch(updateUrl.href,{cache:'no-store',credentials:'same-origin',headers:{'Cache-Control':'no-cache','Pragma':'no-cache'},signal:AbortSignal.timeout?AbortSignal.timeout(10000):undefined});
-        if(!r.ok)return;
-        const t=await r.text();
-        const m=t.match(/name=["']hv-version["']\s+content=["']([\d.]+)["']/i)||t.match(/content=["']([\d.]+)["']\s+name=["']hv-version["']/i)||t.match(/const\s+HV_VERSION\s*=\s*["']([\d.]+)["']/);
-        if(!m)return;
-        const remoteVersion=m[1].trim();
-        // Không so với hằng số JS cũ (có thể còn nằm trong cache); meta của chính trang là chuẩn.
+        const updateUrl=new URL('/index.html',location.origin);
+        updateUrl.searchParams.set('_hv_version_probe',String(Date.now()));
+        const opts={cache:'no-store',credentials:'same-origin',headers:{'Cache-Control':'no-cache, no-store, max-age=0','Pragma':'no-cache'}};
+        if(typeof AbortSignal!=='undefined'&&typeof AbortSignal.timeout==='function')opts.signal=AbortSignal.timeout(10000);
+        const response=await fetch(updateUrl.href,opts);
+        if(!response.ok)return;
+        const html=await response.text();
+        const match=html.match(/<meta\s+name=["']hv-version["']\s+content=["']([\d.]+)["']/i)||html.match(/<meta\s+content=["']([\d.]+)["']\s+name=["']hv-version["']/i);
+        if(!match)return;
+        const remoteVersion=match[1].trim();
         if(hvCompareBuildVersions(remoteVersion,localVersion)<=0){
             const old=document.getElementById('hvUpdateBar');if(old)old.remove();
             hvUpdShown=false;return;
         }
-        if(hvUpdShown)return;
-        const guard='hv_reloaded_for';
-        if((typeof currentUser==='undefined'||!currentUser)&&sessionStorage.getItem(guard)!==remoteVersion){
-            sessionStorage.setItem(guard,remoteVersion);await hvReloadFresh();return;
-        }
+        if(hvReadDismissedVersion()===remoteVersion||hvUpdShown)return;
         hvShowUpdateBar(remoteVersion);
-    }catch(_){}
+    }catch(error){console.debug('KHTN HUB update check skipped:',error&&error.message||error);}
 }
 async function hvReloadFresh(){
+    try{if(typeof hvDraftSave==='function')hvDraftSave();}catch(_){}
     try{
         if(navigator.serviceWorker){
-            const regs=await navigator.serviceWorker.getRegistrations();
-            await Promise.all(regs.map(function(reg){return reg.update().catch(function(){});}));
-            const waiting=regs.map(function(reg){return reg.waiting;}).find(Boolean);
-            if(waiting){
-                waiting.postMessage('SKIP_WAITING');
-                await new Promise(function(resolve){
-                    let done=false;const finish=function(){if(done)return;done=true;navigator.serviceWorker.removeEventListener('controllerchange',finish);resolve();};
-                    navigator.serviceWorker.addEventListener('controllerchange',finish,{once:true});
-                    setTimeout(finish,1800);
-                });
+            const registration=await navigator.serviceWorker.getRegistration();
+            if(registration){
+                await registration.update().catch(function(){});
+                const waiting=registration.waiting;
+                if(waiting){
+                    await new Promise(function(resolve){
+                        let finished=false;
+                        const done=function(){if(finished)return;finished=true;navigator.serviceWorker.removeEventListener('controllerchange',done);resolve();};
+                        navigator.serviceWorker.addEventListener('controllerchange',done,{once:true});
+                        waiting.postMessage('SKIP_WAITING');
+                        setTimeout(done,1600);
+                    });
+                }
             }
         }
     }catch(_){}
-    // Không xóa toàn bộ CacheStorage: chỉ reload sau khi SW mới được kích hoạt (nếu có).
-    location.reload();
+    const target=new URL(location.href);
+    target.searchParams.set('_hv_refresh',String(Date.now()));
+    location.replace(target.href);
 }
-function hvShowUpdateBar(v){
-    if(hvUpdShown)return;hvUpdShown=true;
-    const b=document.createElement('div');b.id='hvUpdateBar';b.style.cssText='position:fixed;left:50%;bottom:18px;transform:translateX(-50%);z-index:100080;background:#176b67;color:#fff;padding:11px 18px;border-radius:14px;font:800 13px Inter,system-ui,sans-serif;box-shadow:0 8px 22px rgba(22,55,52,.18);cursor:pointer;max-width:92vw;text-align:center';
-    b.textContent='Có phiên bản mới '+v+' — bấm để cập nhật (bài đang viết đã được lưu nháp)';
-    b.onclick=function(){try{hvDraftSave();}catch(_){}hvReloadFresh();};document.body.appendChild(b);
+function hvShowUpdateBar(version){
+    if(hvUpdShown||document.getElementById('hvUpdateBar'))return;
+    hvUpdShown=true;
+    const bar=document.createElement('div');bar.id='hvUpdateBar';
+    bar.setAttribute('role','status');bar.setAttribute('aria-live','polite');
+    bar.style.cssText='position:fixed;left:50%;bottom:max(16px,env(safe-area-inset-bottom));transform:translateX(-50%);z-index:100080;display:flex;align-items:center;gap:10px;max-width:min(94vw,520px);padding:10px 12px 10px 16px;border:1px solid rgba(31,91,116,.18);border-radius:14px;background:#fff;color:#173c50;box-shadow:0 8px 28px rgba(28,65,82,.18);font:600 13px/1.35 Inter,system-ui,sans-serif';
+    const label=document.createElement('span');label.textContent='Có bản cập nhật '+version;
+    const update=document.createElement('button');update.type='button';update.textContent='Cập nhật';
+    update.style.cssText='border:0;border-radius:9px;background:#267f9c;color:white;padding:8px 11px;font:700 12px Inter,system-ui,sans-serif;white-space:nowrap';
+    update.addEventListener('click',hvReloadFresh);
+    const dismiss=document.createElement('button');dismiss.type='button';dismiss.textContent='Để sau';
+    dismiss.setAttribute('aria-label','Bỏ qua phiên bản này');
+    dismiss.style.cssText='border:0;background:transparent;color:#547080;padding:7px 5px;font:600 12px Inter,system-ui,sans-serif;white-space:nowrap';
+    dismiss.addEventListener('click',function(){hvRememberDismissedVersion(version);bar.remove();hvUpdShown=false;});
+    bar.append(label,update,dismiss);document.body.appendChild(bar);
 }
-setTimeout(hvCheckUpdate,4000);setInterval(hvCheckUpdate,600000);
-document.addEventListener('visibilitychange',function(){if(!document.hidden)hvCheckUpdate();});
+setTimeout(hvCheckUpdate,5000);setInterval(hvCheckUpdate,600000);
+document.addEventListener('visibilitychange',function(){if(!document.hidden){hvUpdLast=0;hvCheckUpdate();}});
 /* ----- Thuộc tính bàn phím cho ô đăng nhập (không tự viết hoa / sửa chính tả / thêm dấu cách) ----- */
 (function(){
     const set=function(id,attrs){const e=document.getElementById(id);if(!e)return;Object.keys(attrs).forEach(function(k){e.setAttribute(k,attrs[k]);});};
