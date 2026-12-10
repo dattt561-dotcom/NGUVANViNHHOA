@@ -1,5 +1,5 @@
 /* KHTN HUB – Service Worker 6.0 (giới hạn cache, hạn dùng TTL, Navigation Preload, Background Sync) */
-const VERSION = 'hv-6.0.3';
+const VERSION = 'hv-6.0.4';
 const SHELL_CACHE = 'hv-shell-' + VERSION;
 const ASSET_CACHE = 'hv-assets-' + VERSION;
 const SHELL = [
@@ -16,8 +16,7 @@ const SHELL = [
   './css/10-focus-login.css?v=c667d3f4',
   './css/11-perf-modern.css?v=bddbb8d0',
   './css/12-smooth.css?v=a42d02fa',
-  './css/13-device-adaptive.css?v=ba3a6ffe',
-  './css/khtn-learning-bg.webp',
+  './css/13-device-adaptive.css?v=3c969078',
   './js/core/01-boot.js?v=204d9dfa',
   './js/core/02-storage-sound-theme.js?v=e0e4c592',
   './js/core/03-supabase.js?v=87b526ba',
@@ -36,22 +35,22 @@ const SHELL = [
   './js/pages/20-social.js?v=1437c2b3',
   './js/pages/21-analytics.js?v=b00f25f2',
   './js/pages/22-landing-init.js?v=86f8bb57',
-  './js/features/30-community.js?v=936e6b4b',
+  './js/features/30-community.js?v=38ec33e5',
   './js/features/31-feedback-pwa.js?v=9ab7693d',
   './js/features/32-effects-landing.js?v=18a0b142',
   './js/features/33-accounts-session.js?v=c84be0e5',
   './js/features/34-materials.js?v=d4492f32',
   './js/features/35-hubs.js?v=8a47b8de',
   './js/features/36-realtime-assignments.js?v=9ac0ba45',
-  './js/features/37-workspace-worklog.js?v=b605ad29',
+  './js/features/37-workspace-worklog.js?v=69887c29',
   './js/features/38-focus-timer.js?v=845786e4',
   './js/features/39-perf-extras.js?v=d814ede4',
   './js/features/40-modern-apis.js?v=6890b5fe',
-  './js/features/41-login-sync-password.js?v=0128aefb',
+  './js/features/41-login-sync-password.js?v=95412cd5',
   './js/features/42-gpu-bg.js?v=fc26e278',
   './js/features/43-device-runtime.js?v=7c00fc85',
   './js/features/44-motion-system.js?v=4d7b382f',
-  './js/features/45-platform-upgrade.js?v=c8152b18',
+  './js/features/45-platform-upgrade.js?v=4e99ac56',
   './js/core/99-sw-register.js?v=e32160b5'
 ];
 const MAX_ASSETS = 80;                    // số tệp tối đa trong cache tài nguyên
