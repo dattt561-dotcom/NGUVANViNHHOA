@@ -10,7 +10,7 @@ document.addEventListener('click',e=>{const a=e.target.closest('a[href^="#"]');i
 
 /* ========== INIT ========== */
 document.addEventListener('DOMContentLoaded',async()=>{
-    console.log('🚀 KHTN HUB 6.0.1 khởi động...');
+    console.log('🚀 KHTN HUB 6.0.2 khởi động...');
     try { loadTheme(); } catch(e) { console.error('loadTheme:', e); }
     try { await loadLocalData(); } catch(e) { console.error('loadLocalData:', e); }
     try { loadDiscussionFromStorage(); } catch(e) {}
@@ -45,7 +45,7 @@ document.addEventListener('DOMContentLoaded',async()=>{
         if (pp) pp.style.display = 'none';
     }
     setTimeout(()=>{ if(safeGetItem('hv_music_enabled')!=='0') playBgMusic(); }, 3500);
-    console.log('✅ KHTN HUB 6.0.1 đã sẵn sàng!');
+    console.log('✅ KHTN HUB 6.0.2 đã sẵn sàng!');
 });
 
 /* ===== Thanh điều hướng dưới (mobile): kéo được + nảy icon ===== */
