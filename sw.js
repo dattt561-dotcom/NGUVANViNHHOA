@@ -1,5 +1,5 @@
 /* KHTN HUB – Service Worker 6.0 (giới hạn cache, hạn dùng TTL, Navigation Preload, Background Sync) */
-const VERSION = 'hv-6.0.2';
+const VERSION = 'hv-6.0.2-theme-r2';
 const SHELL_CACHE = 'hv-shell-' + VERSION;
 const ASSET_CACHE = 'hv-assets-' + VERSION;
 const SHELL = [
@@ -16,7 +16,7 @@ const SHELL = [
   './css/10-focus-login.css?v=c667d3f4',
   './css/11-perf-modern.css?v=bddbb8d0',
   './css/12-smooth.css?v=a42d02fa',
-  './css/13-device-adaptive.css?v=6f5da912',
+  './css/13-device-adaptive.css?v=1272fcfa',
   './css/khtn-learning-bg.webp',
   './js/core/01-boot.js?v=204d9dfa',
   './js/core/02-storage-sound-theme.js?v=e0e4c592',
