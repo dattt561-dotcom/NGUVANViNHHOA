@@ -1,5 +1,5 @@
 /* KHTN HUB – Service Worker 6.0 (giới hạn cache, hạn dùng TTL, Navigation Preload, Background Sync) */
-const VERSION = 'hv-6.1.0';
+const VERSION = 'hv-6.1.1';
 const SHELL_CACHE = 'hv-shell-' + VERSION;
 const ASSET_CACHE = 'hv-assets-' + VERSION;
 const SHELL = [
@@ -35,8 +35,8 @@ const SHELL = [
   './js/pages/20-social.js?v=1437c2b3',
   './js/pages/21-analytics.js?v=b00f25f2',
   './js/pages/22-landing-init.js?v=86f8bb57',
-  './js/features/30-community.js?v=f4156dfc',
-  './js/features/31-feedback-pwa.js?v=05dbe642',
+  './js/features/30-community.js?v=8f7afde4',
+  './js/features/31-feedback-pwa.js?v=9d8d3fec',
   './js/features/32-effects-landing.js?v=18a0b142',
   './js/features/33-accounts-session.js?v=c84be0e5',
   './js/features/34-materials.js?v=d4492f32',
