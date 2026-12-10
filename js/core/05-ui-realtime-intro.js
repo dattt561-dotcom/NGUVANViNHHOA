@@ -82,5 +82,30 @@ function handleUrlParams(){
 }
 
 /* ========== SIDEBAR ========== */
-function toggleSidebar(){const sb=document.getElementById('appSidebar');if(!sb)return;sb.classList.toggle('collapsed');safeSetItem('hv_sidebar_collapsed',sb.classList.contains('collapsed')?'1':'0');SoundEngine.play('tab');}
-function loadSidebarState(){if(safeGetItem('hv_sidebar_collapsed')==='1'){const sb=document.getElementById('appSidebar');if(sb)sb.classList.add('collapsed');}}
+function hvApplySidebarState(sb,collapsed){
+    if(!sb)return;
+    sb.classList.toggle('collapsed',!!collapsed);
+    const toggle=sb.querySelector('.sidebar-toggle');
+    if(toggle){
+        toggle.setAttribute('aria-expanded',String(!collapsed));
+        toggle.setAttribute('aria-label',collapsed?'Mở rộng thanh điều hướng':'Thu gọn thanh điều hướng');
+        toggle.title=collapsed?'Mở rộng menu':'Thu gọn menu';
+        const icon=toggle.querySelector('i');if(icon)icon.className='fa-solid '+(collapsed?'fa-chevron-right':'fa-chevron-left');
+    }
+    sb.querySelectorAll('.nav-btn').forEach(function(btn){
+        const label=btn.querySelector('span');
+        if(label){const name=label.textContent.trim();if(name)btn.setAttribute('aria-label',name);if(collapsed){btn.title=name;btn.setAttribute('data-tip',name);}else{btn.removeAttribute('title');btn.removeAttribute('data-tip');}}
+    });
+}
+function toggleSidebar(){
+    const sb=document.getElementById('appSidebar');if(!sb)return;
+    const collapsed=!sb.classList.contains('collapsed');
+    hvApplySidebarState(sb,collapsed);
+    safeSetItem('hv_sidebar_collapsed',collapsed?'1':'0');
+    if(window.SoundEngine&&typeof SoundEngine.play==='function')SoundEngine.play('tab');
+    requestAnimationFrame(function(){try{if(window.ScrollTrigger)ScrollTrigger.refresh();}catch(_){}});
+}
+function loadSidebarState(){
+    const sb=document.getElementById('appSidebar');if(!sb)return;
+    hvApplySidebarState(sb,safeGetItem('hv_sidebar_collapsed')==='1');
+}

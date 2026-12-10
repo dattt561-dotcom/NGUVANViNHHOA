@@ -1,4 +1,18 @@
 /* ========== SUPABASE ========== */
+/* Request cancellation is defined in core, not the later enhancement bundle:
+   page initialization can start a Cloud pull before feature scripts execute. */
+const hvPullAC = Object.create(null);
+function hvPullSignal(tableName){
+    try{if(hvPullAC[tableName])hvPullAC[tableName].abort();}catch(_){}
+    if(typeof AbortController==='undefined')return null;
+    const controller=hvPullAC[tableName]=new AbortController();
+    try{
+        const timeout=(typeof AbortSignal!=='undefined'&&typeof AbortSignal.timeout==='function')?AbortSignal.timeout(25000):null;
+        if(timeout&&typeof AbortSignal.any==='function')return AbortSignal.any([controller.signal,timeout]);
+    }catch(_){}
+    return controller.signal;
+}
+
 /* ===== Supabase config (hardcoded — không cần nhập tay) ===== */
 const HV_SUPABASE_URL = 'https://nehjwjmgmxkgxujcpric.supabase.co';
 const HV_SUPABASE_ANON_KEY = 'eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6Im5laGp3am1nbXhrZ3h1amNwcmljIiwicm9sZSI6ImFub24iLCJpYXQiOjE3OTIwNDc3MDEsImV4cCI6MjEwNzYyMzcwMX0.3tgfX26YiEqGhmDkKjESxfLizCnTlaXKFtLmVCzS5sw';
@@ -259,7 +273,9 @@ const SupabaseDB = {
         await Promise.all(names.map(async function(t){
             try{
                 const q = SupabaseDB.client.from(t).select('*');
-                const { data, error } = await q.abortSignal(hvPullSignal(t));
+                const pullSignal = hvPullSignal(t);
+                const request = pullSignal && typeof q.abortSignal === 'function' ? q.abortSignal(pullSignal) : q;
+                const { data, error } = await request;
                 if(error){ errors.push({table:t,code:error.code||'',status:error.status||'',message:error.message||'Truy vấn thất bại'}); return; }
                 out[t] = data || []; any = true;
             }catch(e){ errors.push({table:t,code:e&&e.code||'',status:e&&e.status||'',message:e&&e.message||String(e)}); }
