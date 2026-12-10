@@ -17,29 +17,70 @@ async function hvSignInRobust(email,pass){
     for(const x of c){const r=await SupabaseDB.signIn(x.e,x.p);if(r&&r.ok)return r;last=r;}
     return last||{ok:false,error:'Sai thông tin'};
 }
-/* ----- Tự phát hiện bản mới (máy khác đang chạy mã cũ) ----- */
+/* ----- Tự phát hiện bản mới: HTML meta là nguồn phiên bản duy nhất ----- */
 let hvUpdLast=0,hvUpdShown=false;
+function hvGetCurrentBuildVersion(){
+    const meta=document.querySelector('meta[name="hv-version"]');
+    return String(meta&&meta.content||((typeof HV_VERSION!=='undefined')?HV_VERSION:'0.0.0')).trim();
+}
+function hvCompareBuildVersions(a,b){
+    const aa=String(a||'0').split('.').map(function(x){return parseInt(x,10)||0;});
+    const bb=String(b||'0').split('.').map(function(x){return parseInt(x,10)||0;});
+    for(let i=0;i<Math.max(aa.length,bb.length,3);i++){
+        const av=aa[i]||0,bv=bb[i]||0;
+        if(av>bv)return 1;if(av<bv)return -1;
+    }
+    return 0;
+}
 async function hvCheckUpdate(){
     try{
-        if(navigator.onLine===false||Date.now()-hvUpdLast<60000)return;hvUpdLast=Date.now();
-        const r=await fetch(location.pathname.replace(/\/[^\/]*$/,'/')+'index.html?v='+Date.now(),{cache:'no-store',signal:AbortSignal.timeout?AbortSignal.timeout(10000):undefined});
-        if(!r.ok)return;const t=await r.text();const m=t.match(/name="hv-version" content="([\d.]+)"/)||t.match(/const HV_VERSION='([\d.]+)'/);if(!m||m[1]===HV_VERSION)return;
-        const newer=m[1].split('.').map(Number),cur=HV_VERSION.split('.').map(Number);let isNew=false;for(let i=0;i<3;i++){if((newer[i]||0)>(cur[i]||0)){isNew=true;break;}if((newer[i]||0)<(cur[i]||0))break;}
-        if(!isNew)return;
+        if(navigator.onLine===false||Date.now()-hvUpdLast<60000)return;
+        hvUpdLast=Date.now();
+        const localVersion=hvGetCurrentBuildVersion();
+        const updateUrl=new URL('index.html',location.href);
+        updateUrl.hash='';updateUrl.searchParams.set('_hv_check',String(Date.now()));
+        const r=await fetch(updateUrl.href,{cache:'no-store',credentials:'same-origin',headers:{'Cache-Control':'no-cache','Pragma':'no-cache'},signal:AbortSignal.timeout?AbortSignal.timeout(10000):undefined});
+        if(!r.ok)return;
+        const t=await r.text();
+        const m=t.match(/name=["']hv-version["']\s+content=["']([\d.]+)["']/i)||t.match(/content=["']([\d.]+)["']\s+name=["']hv-version["']/i)||t.match(/const\s+HV_VERSION\s*=\s*["']([\d.]+)["']/);
+        if(!m)return;
+        const remoteVersion=m[1].trim();
+        // Không so với hằng số JS cũ (có thể còn nằm trong cache); meta của chính trang là chuẩn.
+        if(hvCompareBuildVersions(remoteVersion,localVersion)<=0){
+            const old=document.getElementById('hvUpdateBar');if(old)old.remove();
+            hvUpdShown=false;return;
+        }
+        if(hvUpdShown)return;
         const guard='hv_reloaded_for';
-        if((typeof currentUser==='undefined'||!currentUser)&&sessionStorage.getItem(guard)!==m[1]){sessionStorage.setItem(guard,m[1]);await hvReloadFresh();return;}
-        hvShowUpdateBar(m[1]);
+        if((typeof currentUser==='undefined'||!currentUser)&&sessionStorage.getItem(guard)!==remoteVersion){
+            sessionStorage.setItem(guard,remoteVersion);await hvReloadFresh();return;
+        }
+        hvShowUpdateBar(remoteVersion);
     }catch(_){}
 }
 async function hvReloadFresh(){
-    try{if('caches' in window){const ks=await caches.keys();await Promise.all(ks.map(function(k){return caches.delete(k);}));}}catch(_){}
-    try{if(navigator.serviceWorker){const regs=await navigator.serviceWorker.getRegistrations();regs.forEach(function(r){r.update();});}}catch(_){}
+    try{
+        if(navigator.serviceWorker){
+            const regs=await navigator.serviceWorker.getRegistrations();
+            await Promise.all(regs.map(function(reg){return reg.update().catch(function(){});}));
+            const waiting=regs.map(function(reg){return reg.waiting;}).find(Boolean);
+            if(waiting){
+                waiting.postMessage('SKIP_WAITING');
+                await new Promise(function(resolve){
+                    let done=false;const finish=function(){if(done)return;done=true;navigator.serviceWorker.removeEventListener('controllerchange',finish);resolve();};
+                    navigator.serviceWorker.addEventListener('controllerchange',finish,{once:true});
+                    setTimeout(finish,1800);
+                });
+            }
+        }
+    }catch(_){}
+    // Không xóa toàn bộ CacheStorage: chỉ reload sau khi SW mới được kích hoạt (nếu có).
     location.reload();
 }
 function hvShowUpdateBar(v){
     if(hvUpdShown)return;hvUpdShown=true;
-    const b=document.createElement('div');b.id='hvUpdateBar';b.style.cssText='position:fixed;left:50%;bottom:18px;transform:translateX(-50%);z-index:100080;background:linear-gradient(135deg,#059669,#2563eb);color:#fff;padding:11px 18px;border-radius:999px;font:800 13px Inter,system-ui,sans-serif;box-shadow:0 12px 34px rgba(0,0,0,.35);cursor:pointer;max-width:92vw;text-align:center';
-    b.textContent='🔄 Có phiên bản mới '+v+' — bấm để cập nhật (bài đang viết đã được lưu nháp)';
+    const b=document.createElement('div');b.id='hvUpdateBar';b.style.cssText='position:fixed;left:50%;bottom:18px;transform:translateX(-50%);z-index:100080;background:#176b67;color:#fff;padding:11px 18px;border-radius:14px;font:800 13px Inter,system-ui,sans-serif;box-shadow:0 8px 22px rgba(22,55,52,.18);cursor:pointer;max-width:92vw;text-align:center';
+    b.textContent='Có phiên bản mới '+v+' — bấm để cập nhật (bài đang viết đã được lưu nháp)';
     b.onclick=function(){try{hvDraftSave();}catch(_){}hvReloadFresh();};document.body.appendChild(b);
 }
 setTimeout(hvCheckUpdate,4000);setInterval(hvCheckUpdate,600000);
