@@ -88,15 +88,21 @@ function fbDelete(id){showConfirm('Xóa ý kiến?','Ý kiến này sẽ bị x�
 async function cmModClear(id){const p=cmFind(id);if(!p)return;const q=cmClone(p);q.reports=[];if(!(await cmSavePost(q)))return;cmApply(q);renderFeedbackAdmin();showToast('Đã giữ lại bài đăng','success');}
 function cmModDelete(id){showConfirm('Xóa bài đăng?','Bài sẽ bị xóa hẳn khỏi cộng đồng.',async function(){const p=cmFind(id);if(!p)return;const ok=await SupabaseDB.commit(function(){return SupabaseDB.remove('community_posts','id',String(p.id));});if(!ok)return;communityPosts=communityPosts.filter(function(x){return x!==p;});cmPersist();renderFeedbackAdmin();showToast('Đã xóa','success');});}
 
-/* ===== LIVE PUBLIC METRICS · SUPABASE RPC + BROADCAST + PRESENCE ===== */
+/* ===== LIVE PUBLIC METRICS · DEVICE HEARTBEAT + SUPABASE BROADCAST ===== */
 let hvPublicMetricsChannel=null,hvPublicMetricsPoll=null,hvPublicMetricsBusy=false,hvPublicMetricsStarted=false;
-let hvPublicVisitIdCache=null,hvPublicMetricsRealtime=false;
+let hvPublicVisitIdCache=null,hvPublicMetricsRealtime=false,hvDeviceHeartbeatTimer=null,hvDeviceHeartbeatBusy=false;
+function hvUuid(){try{if(window.crypto&&crypto.randomUUID)return crypto.randomUUID();}catch(_){}return 'xxxxxxxx-xxxx-4xxx-yxxx-xxxxxxxxxxxx'.replace(/[xy]/g,function(c){const r=Math.random()*16|0;return (c==='x'?r:(r&3|8)).toString(16);});}
 function hvPublicVisitId(){
     if(hvPublicVisitIdCache)return hvPublicVisitIdCache;
-    const make=function(){try{if(window.crypto&&crypto.randomUUID)return crypto.randomUUID();}catch(_){}return 'xxxxxxxx-xxxx-4xxx-yxxx-xxxxxxxxxxxx'.replace(/[xy]/g,function(c){const r=Math.random()*16|0;return (c==='x'?r:(r&3|8)).toString(16);});};
-    try{let id=sessionStorage.getItem('khtn_hub_visit_id');if(!id||!/^[0-9a-f-]{36}$/i.test(id)){id=make();sessionStorage.setItem('khtn_hub_visit_id',id);}hvPublicVisitIdCache=id;}
-    catch(_){hvPublicVisitIdCache=make();}
+    try{let id=sessionStorage.getItem('khtn_hub_visit_id');if(!id||!/^[0-9a-f-]{36}$/i.test(id)){id=hvUuid();sessionStorage.setItem('khtn_hub_visit_id',id);}hvPublicVisitIdCache=id;}
+    catch(_){hvPublicVisitIdCache=hvUuid();}
     return hvPublicVisitIdCache;
+}
+// One anonymous device ID per browser profile; tabs share the ID so they are not counted as separate devices.
+function hvPublicDeviceId(){
+    const key='khtn_hub_device_id';
+    try{let id=localStorage.getItem(key);if(!id||!/^[0-9a-f-]{36}$/i.test(id)){id=hvUuid();localStorage.setItem(key,id);}return id;}
+    catch(_){return hvUuid();}
 }
 function hvMetricNumber(value){if(value===null||value===undefined||value==='')return '—';const n=Number(value);return Number.isFinite(n)?new Intl.NumberFormat('vi-VN',{maximumFractionDigits:1}).format(n):'—';}
 function hvMetricStatus(text,kind){const el=document.getElementById('hvMetricsLiveStatus');if(!el)return;const c=kind==='live'?'#16a34a':kind==='error'?'#dc6b45':'#d99a2b';el.innerHTML='<span class="w-2 h-2 rounded-full" style="background:'+c+'"></span> '+escapeHtml(text);}
@@ -104,15 +110,10 @@ function hvRenderPublicTestimonials(rows){
     const grid=document.getElementById('publicTestimonialsGrid'),meta=document.getElementById('publicTestimonialsMeta');if(!grid)return;
     const safe=Array.isArray(rows)?rows.filter(function(x){return x&&x.verified===true&&['teacher','student','parent'].includes(x.role)&&typeof x.text==='string'&&x.text.trim().length>=8&&Number(x.rating)>=1&&Number(x.rating)<=5;}):[];
     grid.setAttribute('aria-busy','false');
-    if(!safe.length){grid.innerHTML='<div class="testimonial-card md:col-span-3 text-center"><div class="text-2xl mb-2">✍️</div><p class="font-bold text-ink-700">Chưa có nhận xét công khai được duyệt</p><p class="text-xs text-ink-500 mt-2">Đánh giá sẽ chỉ xuất hiện tại đây khi người gửi đồng ý công khai và quản trị viên duyệt. Số sao tổng hợp vẫn được tính riêng, không tiết lộ danh tính.</p><button type="button" onclick="openFeedback()" class="btn-ghost text-xs font-bold px-4 py-2 rounded-xl mt-4">Gửi đánh giá thật</button></div>';if(meta)meta.textContent='Chưa có trích dẫn nào đủ điều kiện công khai.';return;}
+    if(!safe.length){grid.innerHTML='<div class="testimonial-card md:col-span-3 text-center"><div class="text-2xl mb-2">✍️</div><p class="font-bold text-ink-700">Chưa có nhận xét công khai được duyệt</p><p class="text-xs text-ink-500 mt-2">Đánh giá chỉ xuất hiện khi người gửi đồng ý công khai và quản trị viên duyệt.</p><button type="button" onclick="openFeedback()" class="btn-ghost text-xs font-bold px-4 py-2 rounded-xl mt-4">Gửi đánh giá thật</button></div>';if(meta)meta.textContent='Chưa có trích dẫn nào đủ điều kiện công khai.';return;}
     const roles={teacher:'Giáo viên',superadmin:'Quản trị viên',student:'Học sinh',parent:'Phụ huynh',visitor:'Người dùng'};
-    grid.innerHTML=safe.slice(0,6).map(function(x){
-        const role=roles[x.role]||'Người dùng',name=(x.name&&String(x.name).trim())?String(x.name):role+' (ẩn danh)';
-        const rating=Math.max(1,Math.min(5,Number(x.rating)||1));
-        const date=x.ts?new Date(Number(x.ts)).toLocaleDateString('vi-VN'):'Đã được duyệt';
-        return '<article class="testimonial-card"><div class="flex items-center justify-between gap-3 mb-3"><span class="text-amber-500 tracking-widest" aria-label="'+rating+' trên 5 sao">'+'★'.repeat(rating)+'<span class="text-ink-200">'+'★'.repeat(5-rating)+'</span></span><time class="text-[10px] text-ink-400">'+escapeHtml(date)+'</time></div><blockquote class="text-sm text-ink-700 italic relative z-10">“'+escapeHtml(x.text)+'</blockquote><div class="flex items-center gap-3 mt-4 pt-3 border-t border-ink-100"><div class="w-10 h-10 rounded-full flex items-center justify-center bg-sky-100 text-sky-800 font-black text-sm"><i class="fa-solid fa-user"></i></div><div><p class="text-xs font-black">'+escapeHtml(name)+'</p><p class="text-[10px] text-ink-500">'+escapeHtml(role)+'</p></div></div></article>';
-    }).join('');
-    if(meta)meta.textContent='Đang hiển thị '+safe.length+' nhận xét từ tài khoản đã xác thực, có đồng ý công khai và đã được quản trị viên duyệt.';
+    grid.innerHTML=safe.slice(0,6).map(function(x){const role=roles[x.role]||'Người dùng',name=(x.name&&String(x.name).trim())?String(x.name):role+' (ẩn danh)';const rating=Math.max(1,Math.min(5,Number(x.rating)||1));const date=x.ts?new Date(Number(x.ts)).toLocaleDateString('vi-VN'):'Đã được duyệt';return '<article class="testimonial-card"><div class="flex items-center justify-between gap-3 mb-3"><span class="text-amber-500 tracking-widest" aria-label="'+rating+' trên 5 sao">'+'★'.repeat(rating)+'<span class="text-ink-200">'+'★'.repeat(5-rating)+'</span></span><time class="text-[10px] text-ink-400">'+escapeHtml(date)+'</time></div><blockquote class="text-sm text-ink-700 italic relative z-10">“'+escapeHtml(x.text)+'”</blockquote><div class="flex items-center gap-3 mt-4 pt-3 border-t border-ink-100"><div class="w-10 h-10 rounded-full flex items-center justify-center bg-sky-100 text-sky-800 font-black text-sm"><i class="fa-solid fa-user"></i></div><div><p class="text-xs font-black">'+escapeHtml(name)+'</p><p class="text-[10px] text-ink-500">'+escapeHtml(role)+'</p></div></div></article>';}).join('');
+    if(meta)meta.textContent='Nhận xét từ tài khoản đã xác thực, có đồng ý công khai và được quản trị viên duyệt.';
 }
 function hvRenderPublicMetrics(m){
     if(!m||typeof m!=='object')throw new Error('Dữ liệu thống kê Cloud không hợp lệ');
@@ -120,6 +121,7 @@ function hvRenderPublicMetrics(m){
     Object.keys(vals).forEach(function(id){const el=document.getElementById(id);if(el)el.textContent=hvMetricNumber(vals[id]);});
     const sat=document.getElementById('hvMetricSatisfaction');if(sat)sat.textContent=m.satisfaction_percent===null||m.satisfaction_percent===undefined?'—':hvMetricNumber(m.satisfaction_percent)+'%';
     const sample=document.getElementById('hvMetricRatingSample');if(sample)sample.textContent=Number(m.rating_count)>0?'Từ '+hvMetricNumber(m.rating_count)+' lượt đánh giá đã xác thực':'Chưa có đánh giá';
+    const online=document.getElementById('hvMetricsActiveNow');if(online)online.innerHTML='<i class="fa-solid fa-user-group"></i> Đang trực tuyến: '+hvMetricNumber(m.online_devices===undefined?0:m.online_devices);
     const updated=document.getElementById('hvMetricsUpdated');if(updated){const dt=m.updated_at?new Date(m.updated_at):null;updated.textContent='Nguồn: Supabase · Cập nhật '+(dt&&!isNaN(dt.getTime())?dt.toLocaleTimeString('vi-VN'):'vừa xong');}
     hvRenderPublicTestimonials(m.reviews||[]);
 }
@@ -128,66 +130,56 @@ async function hvRefreshPublicMetrics(){
     if(!SupabaseDB.client&&typeof SupabaseDB.init==='function')SupabaseDB.init();
     if(!SupabaseDB.client){hvMetricStatus('Chưa cấu hình Supabase','error');return false;}
     hvPublicMetricsBusy=true;
+    try{const result=await SupabaseDB.client.rpc('hv_public_metrics');if(result.error)throw result.error;hvRenderPublicMetrics(result.data);hvMetricStatus(hvPublicMetricsRealtime?'Đang cập nhật thời gian thực':'Cloud · tự đồng bộ 20 giây',hvPublicMetricsRealtime?'live':'idle');return true;}
+    catch(e){console.warn('Public metrics:',e);hvMetricStatus('Chưa đọc được số liệu Cloud','error');const updated=document.getElementById('hvMetricsUpdated');if(updated)updated.textContent='Không thể xác minh số liệu. Không hiển thị số dự phòng hoặc số minh họa.';return false;}
+    finally{hvPublicMetricsBusy=false;}
+}
+async function hvSendDeviceHeartbeat(){
+    if(hvDeviceHeartbeatBusy||!navigator.onLine||document.visibilityState==='hidden')return false;
+    if(!SupabaseDB.client&&typeof SupabaseDB.init==='function')SupabaseDB.init();if(!SupabaseDB.client)return false;
+    hvDeviceHeartbeatBusy=true;
     try{
-        const result=await SupabaseDB.client.rpc('hv_public_metrics');
-        if(result.error)throw result.error;
-        hvRenderPublicMetrics(result.data);
-        hvMetricStatus(hvPublicMetricsRealtime?'Dữ liệu thời gian thực':'Cloud · tự đồng bộ 60 giây',hvPublicMetricsRealtime?'live':'idle');
+        const r=await SupabaseDB.client.rpc('hv_heartbeat_public_presence',{p_device_id:hvPublicDeviceId()});
+        if(r.error)throw r.error;
+        const count=r.data&&Number(r.data.online_devices);const el=document.getElementById('hvMetricsActiveNow');
+        if(el&&Number.isFinite(count))el.innerHTML='<i class="fa-solid fa-user-group"></i> Đang trực tuyến: '+hvMetricNumber(count);
         return true;
-    }catch(e){
-        console.warn('Public metrics:',e);
-        hvMetricStatus('Chưa đọc được số liệu Cloud','error');
-        const updated=document.getElementById('hvMetricsUpdated');if(updated)updated.textContent='Không thể xác minh số liệu. Không hiển thị số dự phòng hoặc số minh họa.';
-        const grid=document.getElementById('publicTestimonialsGrid');if(grid){grid.setAttribute('aria-busy','false');grid.innerHTML='<div class="testimonial-card md:col-span-3 text-center text-sm text-ink-500">Chưa tải được đánh giá từ Cloud. Vui lòng thử lại khi Supabase kết nối.</div>';}
-        return false;
-    }finally{hvPublicMetricsBusy=false;}
+    }catch(e){console.warn('Device heartbeat:',e);return false;}
+    finally{hvDeviceHeartbeatBusy=false;}
+}
+function hvStartDeviceHeartbeat(){
+    if(hvDeviceHeartbeatTimer)return;
+    hvSendDeviceHeartbeat();
+    hvDeviceHeartbeatTimer=setInterval(function(){if(document.visibilityState==='visible')hvSendDeviceHeartbeat();},25000);
+    window.addEventListener('focus',hvSendDeviceHeartbeat,{passive:true});
+    window.addEventListener('online',hvSendDeviceHeartbeat,{passive:true});
+    document.addEventListener('visibilitychange',function(){if(document.visibilityState==='visible')hvSendDeviceHeartbeat();});
 }
 function hvStartPublicMetricsRealtime(){
     try{
         if(!SupabaseDB.client||hvPublicMetricsChannel)return;
-        const visitId=hvPublicVisitId();
-        const ch=SupabaseDB.client.channel('khtn-home-metrics',{config:{private:false,presence:{key:visitId}}});
-        ch.on('broadcast',{event:'metrics_changed'},function(){clearTimeout(window.__hvMetricsDebounce);window.__hvMetricsDebounce=setTimeout(hvRefreshPublicMetrics,450);});
-        ch.on('presence',{event:'sync'},function(){
-            try{const state=ch.presenceState(),count=Object.keys(state||{}).reduce(function(n,k){return n+(Array.isArray(state[k])?state[k].length:1);},0);const el=document.getElementById('hvMetricsActiveNow');if(el)el.innerHTML='<i class="fa-solid fa-user-group"></i> Đang trực tuyến: '+hvMetricNumber(count);}catch(_){}
-        });
+        const ch=SupabaseDB.client.channel('khtn-home-metrics',{config:{private:false}});
+        ch.on('broadcast',{event:'metrics_changed'},function(){clearTimeout(window.__hvMetricsDebounce);window.__hvMetricsDebounce=setTimeout(hvRefreshPublicMetrics,350);});
         ch.subscribe(function(status){
-            if(status==='SUBSCRIBED'){
-                hvPublicMetricsRealtime=true;hvMetricStatus('Đang cập nhật thời gian thực','live');
-                try{ch.track({kind:'web-session',joined_at:new Date().toISOString()});}catch(_){}
-                hvRefreshPublicMetrics();
-            }else if(status==='CHANNEL_ERROR'||status==='TIMED_OUT'||status==='CLOSED'){
-                hvPublicMetricsRealtime=false;hvMetricStatus('Cloud · tự đồng bộ 60 giây','idle');
-                if(hvPublicMetricsChannel===ch)hvPublicMetricsChannel=null;
-                setTimeout(function(){if(navigator.onLine)hvStartPublicMetricsRealtime();},8000);
-            }
+            if(status==='SUBSCRIBED'){hvPublicMetricsRealtime=true;hvMetricStatus('Đang cập nhật thời gian thực','live');hvRefreshPublicMetrics();}
+            else if(status==='CHANNEL_ERROR'||status==='TIMED_OUT'||status==='CLOSED'){hvPublicMetricsRealtime=false;hvMetricStatus('Cloud · tự đồng bộ 20 giây','idle');if(hvPublicMetricsChannel===ch)hvPublicMetricsChannel=null;try{SupabaseDB.client.removeChannel(ch);}catch(_){}setTimeout(function(){if(navigator.onLine)hvStartPublicMetricsRealtime();},5000);}
         });
         hvPublicMetricsChannel=ch;
     }catch(e){console.warn('Metrics realtime channel:',e);hvPublicMetricsRealtime=false;}
 }
 async function hvInitPublicMetrics(){
-    if(!hvPublicMetricsPoll)hvPublicMetricsPoll=setInterval(function(){
-        if(document.visibilityState==='hidden')return;
-        if(!hvPublicMetricsStarted)hvInitPublicMetrics();
-        else hvRefreshPublicMetrics();
-    },60000);
+    if(!hvPublicMetricsPoll)hvPublicMetricsPoll=setInterval(function(){if(document.visibilityState==='visible'){if(!hvPublicMetricsStarted)hvInitPublicMetrics();else{hvSendDeviceHeartbeat();hvRefreshPublicMetrics();}}},20000);
     if(hvPublicMetricsStarted)return;
     try{
         if(!SupabaseDB.client&&typeof SupabaseDB.init==='function')SupabaseDB.init();
         if(!SupabaseDB.client){hvMetricStatus('Chưa kết nối Supabase','error');return;}
         hvPublicMetricsStarted=true;
-        const visitId=hvPublicVisitId();
-        try{const visit=await SupabaseDB.client.rpc('hv_track_public_visit',{p_visit_id:visitId});if(visit.error)console.warn('Không ghi được phiên truy cập:',visit.error.message);}catch(e){console.warn('Visit tracking:',e);}
-        await hvRefreshPublicMetrics();
-        hvStartPublicMetricsRealtime();
-    }catch(e){
-        hvPublicMetricsStarted=false;
-        console.warn('Init public metrics:',e);
-        hvMetricStatus('Không kết nối được thống kê Cloud','error');
-    }
+        try{const visit=await SupabaseDB.client.rpc('hv_track_public_visit',{p_visit_id:hvPublicVisitId()});if(visit.error)console.warn('Không ghi được phiên truy cập:',visit.error.message);}catch(e){console.warn('Visit tracking:',e);}
+        await hvSendDeviceHeartbeat();await hvRefreshPublicMetrics();hvStartPublicMetricsRealtime();hvStartDeviceHeartbeat();
+    }catch(e){hvPublicMetricsStarted=false;console.warn('Init public metrics:',e);hvMetricStatus('Không kết nối được thống kê Cloud','error');}
 }
-window.addEventListener('online',function(){hvRefreshPublicMetrics();});
-document.addEventListener('visibilitychange',function(){if(document.visibilityState==='visible')hvRefreshPublicMetrics();});
+window.addEventListener('online',function(){hvSendDeviceHeartbeat();hvRefreshPublicMetrics();});
+document.addEventListener('visibilitychange',function(){if(document.visibilityState==='visible'){hvSendDeviceHeartbeat();hvRefreshPublicMetrics();}});
 
 /* ===== PWA · mạng · giao diện ===== */
 (function(){
