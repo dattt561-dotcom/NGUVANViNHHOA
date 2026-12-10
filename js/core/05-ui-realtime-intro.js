@@ -44,19 +44,11 @@ window.addEventListener('error',function(e){console.error('KHTN HUB runtime erro
 window.addEventListener('unhandledrejection',function(e){console.error('KHTN HUB promise rejection:',e.reason);});
 setTimeout(function(){const splash=document.getElementById('introSplash');if(splash&&!splash.classList.contains('hide')){console.warn('Intro safety timeout: releasing app shell');hvIntroSetProgress(100,'Không gian học tập đã sẵn sàng · Dịch vụ nền tiếp tục cập nhật');splash.classList.add('hide');const landing=document.getElementById('landingPage');if(landing)landing.style.display='block';}},4200);
 
-/* ========== STATS COUNT-UP ========== */
+/* ========== PUBLIC METRICS · ONLY SUPABASE VALUES ========== */
 function initStatsCount(){
-    const nums=document.querySelectorAll('#landingPage .stat-num[data-count]');
-    const io=new IntersectionObserver(entries=>{
-        entries.forEach(en=>{
-            if(!en.isIntersecting)return;
-            const el=en.target;const target=parseInt(el.dataset.count)||0;
-            const start=Date.now();const dur=1800;
-            const tick=()=>{const t=Math.min(1,(Date.now()-start)/dur);const ease=1-Math.pow(1-t,4);el.textContent=Math.floor(target*ease).toLocaleString('vi-VN')+'+';if(t<1)requestAnimationFrame(tick);};
-            tick();io.unobserve(el);
-        });
-    },{threshold:0.4});
-    nums.forEach(n=>io.observe(n));
+    // Tương thích tên hàm cũ; tuyệt đối không còn đếm lên các target minh họa trong HTML.
+    if(typeof hvInitPublicMetrics==='function')hvInitPublicMetrics();
+    else document.querySelectorAll('#live-metrics .stat-num').forEach(function(el){el.textContent='—';});
 }
 
 /* ========== URL PARAMS (Portal link) ========== */
