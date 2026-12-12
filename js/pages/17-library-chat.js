@@ -55,7 +55,7 @@ async function sendChatWidget(){
     let found = null;
     for (const r of routeMap) { if (r.kw.some(k=>lowerText.includes(k)) && r.role.includes(currentUser?.role)) { found = r; break; } }
     if (found) { answer = found.ans; if (found.tab) answer += ` <br><a href="javascript:switchTab('${found.tab}')" class="text-cyan-700 underline font-bold">Mở ngay →</a>`; }
-    else if (GeminiAI.hasKey()) { try { const sys = `Bạn là trợ lý ảo KHTN HUB của trường THCS & THPT Vĩnh Hòa. Hỗ trợ Vật lí, Hóa học và Sinh học; xác định đúng phân môn trước khi trả lời, không trộn lẫn kiến thức. Trả lời ngắn gọn (2-4 câu), thân thiện. Vai trò user: ${currentUser?.role||'khách'}.`; answer = await GeminiAI.generate({prompt:text, systemPrompt:sys, temperature:0.6, maxTokens:400}); } catch(e){ answer = 'Xin lỗi, tôi không kết nối được AI. Bạn có thể thử lại sau.'; } }
+    else if (GeminiAI.hasKey()) { try { const sys = `Bạn là trợ lý ảo Physics Hub của Trường THCS & THPT Vĩnh Hòa. Hỗ trợ trọng tâm môn Vật lí; ưu tiên giải thích định luật, mô hình, công thức, đơn vị và bài tập theo chương trình học. Trả lời ngắn gọn (2-4 câu), thân thiện. Vai trò user: ${currentUser?.role||'khách'}.`; answer = await GeminiAI.generate({prompt:text, systemPrompt:sys, temperature:0.6, maxTokens:400}); } catch(e){ answer = 'Xin lỗi, tôi không kết nối được AI. Bạn có thể thử lại sau.'; } }
     else { answer = 'Xin lỗi, tôi chưa được cấu hình AI. Hãy hỏi GV hoặc thử các từ khoá: "chấm bài", "giao bài", "thí nghiệm"...'; }
     setTimeout(()=>{box.innerHTML += `<div class="chat-msg bot">${answer}</div>`;box.scrollTop = box.scrollHeight;chatWidgetHistory.push({role:'model', text:answer});safeSetItem('hv_chat_widget_history', JSON.stringify(chatWidgetHistory.slice(-30)));}, 400);
 }

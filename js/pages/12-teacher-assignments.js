@@ -1,5 +1,6 @@
 /* ========== TEACHER ASSIGNMENTS ========== */
 var hvAIDraftRequiresReview=false;
+var hvAssignmentSourceRaw='';
 function hvSetAIDraftReviewRequired(value){hvAIDraftRequiresReview=!!value;const gate=document.getElementById('assignmentAIReviewGate'),check=document.getElementById('assignmentAIReviewed');if(gate)gate.classList.toggle('hidden',!hvAIDraftRequiresReview);if(check)check.checked=false;}
 function renderAssignments(){ if(!isTeacherRole())return; const vis=getVisibleClassIds(); let filtered=assignmentsData.filter(a=>vis.includes(a.classId)); filtered.sort((a,b)=>new Date(b.createdAt||0)-new Date(a.createdAt||0)); let open=0,urg=0,exp=0; const all=assignmentsData.filter(a=>vis.includes(a.classId)); all.forEach(a=>{const s=computeDeadlineStatus(a.deadline).code;if(s==='OPEN')open++;else if(s==='URGENT')urg++;else exp++;}); document.getElementById('stat-assign-total').innerText=all.length;document.getElementById('stat-assign-open').innerText=open;document.getElementById('stat-assign-urgent').innerText=urg;document.getElementById('stat-assign-expired').innerText=exp; renderTeacherStudentStatus(); const grid=document.getElementById('assignmentsGrid'); if(!filtered.length){grid.innerHTML='<div class="col-span-full glass-card rounded-3xl p-12 text-center"><h3 class="font-bold">Chưa có bài.</h3></div>';return;} grid.innerHTML=filtered.map(a=>{const st=computeDeadlineStatus(a.deadline);const subm=submissionsData.filter(s=>s.assignmentId===a.id).length;const total=getStudentsByClass(a.classId).length;const pct=total?Math.round((subm/total)*100):0;return `<div class="profile-card p-5 space-y-3 flex flex-col ${st.code==='URGENT'?'urgent-deadline':''}"><div class="flex justify-between items-start gap-2"><span class="bg-red-50 text-cyan-800 border border-cyan-200 text-[10px] font-extrabold px-2 py-0.5 rounded-lg uppercase">${a.type}</span><span class="text-[10px] font-extrabold px-2 py-0.5 rounded-full border ${st.code==='EXPIRED'?'bg-paper-100 text-ink-500':st.code==='URGENT'?'bg-rose-100 text-rose-700':'bg-emerald-100 text-emerald-700'}">${st.label}</span></div><h3 class="font-black text-base leading-tight">${escapeHtml(a.title)}</h3><p class="text-xs text-ink-600 italic">${escapeHtml(a.topic)}</p>${a.answerKey?'<p class="text-[10px] font-bold text-emerald-700 bg-emerald-50 inline-block px-2 py-0.5 rounded-full"><i class="fa-solid fa-key mr-1"></i>Đã có đáp án GV</p>':''}<div class="space-y-1 pt-2 border-t border-ink-100 text-[11px]"><div><i class="fa-solid fa-calendar-day text-cyan-600 w-4"></i> ${formatDeadline(a.deadline)}</div><div><i class="fa-solid fa-school text-blue-500 w-4"></i> ${getClassLabel(a.classId)}</div><div><i class="fa-solid fa-paper-plane text-blue-500 w-4"></i> Giao lúc ${formatCreated(a.createdAt)} <span class="hv-ago" data-ts="${hvParseDate(a.createdAt)||''}">(${hvAgo(a.createdAt)})</span></div></div><div class="space-y-1.5 pt-2 border-t border-ink-100"><div class="flex justify-between text-[10px] font-bold"><span>Tiến độ</span><span class="text-cyan-700">${subm}/${total} (${pct}%)</span></div><div class="w-full h-1.5 bg-paper-100 rounded-full overflow-hidden"><div class="h-full bg-gradient-to-r from-red-500 to-emerald-500" style="width:${pct}%"></div></div></div><div class="flex gap-1.5 pt-1"><button onclick="openEditAssignmentModal('${a.id}')" class="flex-1 btn-ghost text-cyan-800 text-[11px] font-bold py-1.5 rounded-lg"><i class="fa-solid fa-pen mr-1"></i>Sửa</button><button onclick="deleteAssignment('${a.id}')" class="bg-rose-50 text-rose-700 text-[11px] font-bold py-1.5 px-2.5 rounded-lg"><i class="fa-solid fa-trash"></i></button></div></div>`;}).join(''); }
 function renderTeacherStudentStatus(){const c=document.getElementById('teacherStudentStatusGrid');if(!c)return;const vis=getVisibleClassIds();const list=studentsData.filter(s=>vis.includes(s.classId));if(!list.length){c.innerHTML='<p class="text-xs italic text-ink-400 col-span-full text-center">Chưa có HS.</p>';return;}const onlineCount=list.filter(s=>onlineStudents.has(s.id)).length;const badge=document.getElementById('onlineCountBadge');if(badge)badge.innerText=`${onlineCount}/${list.length} online`;c.innerHTML=list.map(s=>{const isOn=onlineStudents.has(s.id);const cls=getClassById(s.classId);const init=(s.name||'').split(' ').map(n=>n[0]).slice(-2).join('').toUpperCase();return `<div class="flex items-center gap-2.5 p-2.5 rounded-xl border transition ${isOn?'bg-emerald-50 border-emerald-200':'bg-paper-50 border-ink-100'}"><div class="w-9 h-9 rounded-full flex items-center justify-center text-white font-bold text-[11px] shrink-0" style="background:${isOn?'linear-gradient(135deg,#10b981,#059669)':'linear-gradient(135deg,#94a3b8,#64748b)'}">${init}</div><div class="flex-1 min-w-0"><p class="text-xs font-bold truncate">${escapeHtml(s.name)}</p><p class="text-[10px] text-ink-500 truncate">${cls?.name||''} • ${s.id}</p></div><span class="status-badge ${isOn?'online':'offline'}">${isOn?'<span class="online-dot"></span> Online':'<span class="offline-dot"></span> Offline'}</span></div>`;}).join('');}
@@ -72,8 +73,8 @@ function hvDocxXmlToText(xml){
         return out;
     }).join('\n').replace(/\n{3,}/g,'\n\n').trim();
 }
-function hvExamStripStyle(s){return String(s||'').replace(/⟦HVSTYLE:[^⟧]*⟧/g,'').replace(/\s+/g,' ').trim();}
-function hvExamStyles(s){const m=String(s||'').match(/⟦HVSTYLE:([^⟧]+)⟧/g)||[];return m.flatMap(x=>x.slice(9,-1).split(',')).filter(Boolean);}
+function hvExamStripStyle(s){return String(s||'').replace(/[⟦\[]+\s*HVSTYLE\s*:[^⟧\]]*[⟧\]]+/gi,'').replace(/\[\[?HVSTYLE:[^\]]+\]\]?/gi,'').replace(/\s+/g,' ').trim();}
+function hvExamStyles(s){const text=String(s||''),a=text.match(/⟦HVSTYLE:([^⟧]+)⟧/gi)||[],b=text.match(/\[HVSTYLE:([^\]]+)\]/gi)||[];return a.concat(b).flatMap(x=>{const m=x.match(/HVSTYLE:([^⟧\]]+)/i);return m?m[1].split(','):[];}).filter(Boolean);}
 function hvExamNormalize(s){return hvExamStripStyle(s).normalize('NFD').replace(/[\u0300-\u036f]/g,'').toLowerCase().replace(/đ/g,'d').replace(/[^a-z0-9]+/g,' ').trim();}
 function hvExamParseAnswerKey(source){
     const text=String(source||''),map={},orderedTF={},orderedShort={};
@@ -83,7 +84,7 @@ function hvExamParseAnswerKey(source){
     // Explicit per-question notation has the highest priority.
     let m;const mcq=/(?:Câu\s*)?(\d+)\s*[-.:)]\s*([A-H](?:\s*[,;/]\s*[A-H])*)\b/gi;
     while((m=mcq.exec(tail))){const answers=m[2].toUpperCase().split(/\s*[,;]\s*/).filter(Boolean);map[Number(m[1])]={type:'mcq',answer:answers.length>1?answers:answers[0]};}
-    const compact=/(?:^|[\s,;])(?:Câu\s*)?(\d{1,3})\s*([A-H])(?=\s|[,;|]|$)/gim;while((m=compact.exec(tail)))if(!map[Number(m[1])])map[Number(m[1])]={type:'mcq',answer:m[2].toUpperCase()};
+    const compact=/(?:^|[\s,;])(?:Câu[ \t]*)?(\d{1,3})[ \t]*([A-H])(?=[ \t]|[,;|]|$)/gim;while((m=compact.exec(tail)))if(!map[Number(m[1])])map[Number(m[1])]={type:'mcq',answer:m[2].toUpperCase()};
     const tf=/(?:Câu\s*)?(\d+)\s*[:.]\s*((?:[a-h]\s*[-:=]\s*[đdsf]|[đdsf])(?:\s*[,;]\s*(?:[a-h]\s*[-:=]\s*[đdsf]|[đdsf])){1,7})/gi;
     while((m=tf.exec(tail))){const bits={},re=/([a-h])\s*[-:=]\s*([đdsf])/gi;let b;while((b=re.exec(m[2])))bits[b[1].toLowerCase()]=/[đd]/i.test(b[2]);if(Object.keys(bits).length)map[Number(m[1])]={type:'tf',answers:bits};}
     const shortInline=/(?:Câu\s*)(\d+)\s*[-.:)]\s*(-?\d+(?:[,.]\d+)?)/gi;while((m=shortInline.exec(tail)))if(!map[Number(m[1])])map[Number(m[1])]={type:'short',answer:m[2].replace(',','.').trim()};
@@ -120,6 +121,10 @@ function hvExamParseAnswerKey(source){
         const groups=[];let cur=[];
         row.nums.forEach((n,i)=>{if(n===1&&cur.length){groups.push(cur);cur=[];}cur.push(n);});if(cur.length)groups.push(cur);
         const cellValues=cells(lines[answerLine]);const merged=cellValues.length>1?cellValues:answerTokens;
+        // Numeric short-answer results may share the same row with compact Đ/S strings.
+        // Parse this sequence even when the table has only one numeric header group.
+        const shortValues=merged.filter(x=>/^-?\d+(?:[,.]\d+)?$/.test(String(x||'')));
+        if(shortValues.length>=2)shortValues.forEach((v,i)=>{orderedShort[i+1]={type:'short',answer:String(v).replace(',','.').trim()};});
         if(merged.length>=2&&groups.length>=2){
             let gi=0;
             for(let k=0;k<groups.length&&gi<merged.length;k++){
@@ -132,8 +137,6 @@ function hvExamParseAnswerKey(source){
                     orderedShort[k+1]={type:'short',answer:token.replace(',','.').trim()};gi++;
                 }
             }
-            // Numeric short-answer values following TF blocks form their own 1..N sequence.
-            const nums=merged.filter(x=>/^-?\d+(?:[,.]\d+)?$/.test(x));if(nums.length>=2)nums.forEach((v,i)=>{orderedShort[i+1]={type:'short',answer:v.replace(',','.').trim()};});
         }
         // A compact true/false answer row may have no repeated header groups.
         if(merged.length>=1&&groups.length>=1){
@@ -202,9 +205,9 @@ function hvExamDeterministicParse(source){
         }
     }
     const valid=questions.filter(q=>q.text&&q.text.length>2);
-    const keyQuestionCount=Object.keys(answerMap).filter(k=>/^\d+$/.test(k)).length,parsedQuestionCount=new Set(valid.map(q=>q.sourceIndex)).size;
-    if(keyQuestionCount&&keyQuestionCount!==parsedQuestionCount){valid.forEach(q=>{q.warnings=(q.warnings||[]).concat('ANSWER_KEY_COUNT_MISMATCH');if(q.confidence>.84)q.confidence=.84;});valid.forEach(q=>fallback.push({index:q.sourceIndex,text:hvExamStripStyle((blocks.find(b=>b.index===q.sourceIndex)||{raw:[]}).raw.join('\n')),reason:'ANSWER_KEY_COUNT_MISMATCH'}));}
-    return {title:'',topic:'',questions:valid,blocks:blocks.length,answerMap,fallback,confidence:valid.length?valid.reduce((a,q)=>a+q.confidence,0)/valid.length:0,warnings:keyQuestionCount&&keyQuestionCount!==parsedQuestionCount?['ANSWER_KEY_COUNT_MISMATCH']:[],sourceTail:original.length>42000?original.slice(42000):''};
+    const keyQuestionCount=Object.keys(answerMap).filter(k=>/^\d+$/.test(k)).length,parsedMCQCount=valid.filter(q=>q.type==='mcq').length;
+    if(keyQuestionCount&&keyQuestionCount!==parsedMCQCount){valid.filter(q=>q.type==='mcq').forEach(q=>{q.warnings=(q.warnings||[]).concat('ANSWER_KEY_COUNT_MISMATCH');if(q.confidence>.84)q.confidence=.84;});valid.filter(q=>q.type==='mcq').forEach(q=>fallback.push({index:q.sourceIndex,text:hvExamStripStyle((blocks.find(b=>b.index===q.sourceIndex)||{raw:[]}).raw.join('\n')),reason:'ANSWER_KEY_COUNT_MISMATCH'}));}
+    return {title:'',topic:'',questions:valid,blocks:blocks.length,answerMap,fallback,confidence:valid.length?valid.reduce((a,q)=>a+q.confidence,0)/valid.length:0,warnings:keyQuestionCount&&keyQuestionCount!==parsedMCQCount?['ANSWER_KEY_COUNT_MISMATCH']:[],sourceTail:original.length>42000?original.slice(42000):''};
 }
 function hvCompressImage(dataUrl,maxW){
     return new Promise(function(res){const im=new Image();im.onload=function(){try{const r=Math.min(1,(maxW||1280)/im.width);const c=document.createElement('canvas');c.width=Math.round(im.width*r);c.height=Math.round(im.height*r);c.getContext('2d').drawImage(im,0,0,c.width,c.height);res(c.toDataURL('image/jpeg',0.82));}catch(_){res(dataUrl);}};im.onerror=function(){res(dataUrl);};im.src=dataUrl;});
@@ -212,7 +215,8 @@ function hvCompressImage(dataUrl,maxW){
 function hvReadAsDataUrl(f){return new Promise(function(res,rej){const r=new FileReader();r.onload=function(){res(r.result);};r.onerror=rej;r.readAsDataURL(f);});}
 function appendAssignmentContent(text,targetId){
     if(!text)return;const ta=document.getElementById(targetId||'assignmentDescription');if(!ta)return;
-    ta.value=(ta.value.trim()?ta.value.trim()+'\n\n':'')+text;
+    const visible=String(text).replace(/[⟦\[]+\s*HVSTYLE\s*:[^⟧\]]*[⟧\]]+/gi,'').replace(/\[\[?HVSTYLE:[^\]]+\]\]?/gi,'');
+    ta.value=(ta.value.trim()?ta.value.trim()+'\n\n':'')+visible;
     ta.rows=Math.min(24,Math.max(10,ta.value.split('\n').length+1));ta.scrollTop=ta.scrollHeight;
 }
 function questionsToText(list){const L='ABCD';return list.map(function(q,i){return 'Câu '+(i+1)+'. '+q.text+'\n'+(q.options||[]).map(function(o,j){return (L[j]||(j+1))+'. '+o;}).join('\n');}).join('\n\n');}
@@ -266,7 +270,7 @@ async function hvExtractAssignmentText(file){
     throw new Error('Định dạng chưa hỗ trợ. Chọn PDF, DOCX, XLSX, XLS, CSV, TXT hoặc ảnh.');
 }
 async function handleAssignmentSourceSelect(e){
-    const files=Array.from(e.target.files||[]);e.target.value='';if(!files.length)return;
+    const files=Array.from(e.target.files||[]);e.target.value='';if(!files.length)return;hvAssignmentSourceRaw='';
     const status=document.getElementById('assignmentSourceFileList'),progress=document.getElementById('assignmentAIStatus');
     if(files.length>8){showToast('Mỗi lần chọn tối đa 8 tệp nguồn.','error');return;}
     let extracted=0,failed=[];const names=[];
@@ -275,6 +279,7 @@ async function handleAssignmentSourceSelect(e){
             if(f.size>25*1024*1024)throw new Error('Tệp vượt quá 25 MB.');
             const text=await hvExtractAssignmentText(f);
             if(!text||!text.trim())throw new Error('Không trích xuất được văn bản.');
+            hvAssignmentSourceRaw+=(hvAssignmentSourceRaw?'\n\n':'')+'--- NGUỒN: '+f.name+' ---\n'+text.trim();
             appendAssignmentContent('--- NGUỒN: '+f.name+' ---\n'+text.trim());extracted++;names.push(f.name);
         }catch(err){failed.push(f.name+': '+(err.message||err));}
     }
@@ -329,7 +334,8 @@ function hvAssessmentParseJSON(raw){
 }
 async function hvAnalyzeAssignmentSource(options){
     options=options||{};
-    const source=String(document.getElementById('assignmentDescription')?.value||'').trim();
+    const visibleSource=String(document.getElementById('assignmentDescription')?.value||'').trim();
+    const source=(hvAssignmentSourceRaw&&visibleSource)?hvAssignmentSourceRaw:visibleSource;
     if(!source){showToast('Hãy tải tài liệu hoặc nhập nội dung đề trước khi phân tích.','error');return false;}
     const button=document.getElementById('analyzeAssignmentBtn'),progress=document.getElementById('assignmentAIStatus');
     if(button){button.disabled=true;button.dataset.oldText=button.textContent;button.textContent='Đang nhận diện…';}
@@ -434,8 +440,8 @@ function hvApplyAIDraftQuestions(input){
     const n=mcq.length+tf.length+other.length;showToast('Đã tạo bản nháp '+n+' câu ('+mcq.length+' trắc nghiệm, '+tf.length+' đúng/sai, '+other.length+' tự luận/điền khuyết). Tất cả đáp án phải được duyệt.','success');
 }
 
-function openAddAssignmentModal(){hvSetAIDraftReviewRequired(false);document.getElementById('assignmentModalTitle').innerHTML='<i class="fa-solid fa-clipboard-list text-cyan-700 mr-1"></i>Giao bài';document.getElementById('assignmentEditId').value='-1';document.getElementById('assignmentForm').reset();document.getElementById('assignmentSaveBtnText').innerText='Giao';mcqList=[];tfList=[];pendingAssignmentAttachments=[];{const sf=document.getElementById('assignmentSourceFileList');if(sf)sf.textContent='Chưa chọn file nguồn. Sau khi chọn, KHTN HUB tự đọc và tạo bản nháp câu hỏi bên dưới.';const si=document.getElementById('assignmentSourceFiles');if(si)si.value='';}document.getElementById('mcqList').innerHTML='';document.getElementById('tfList').innerHTML='';document.getElementById('assignmentAttachList').innerHTML='';document.getElementById('mcqBuilder').classList.add('hidden');document.getElementById('tfBuilder').classList.add('hidden');document.getElementById('assignmentDate').value=hvVNParts(hvNow()+7*86400000).date;{const _tl=document.getElementById('assignmentTimeLimit');if(_tl)_tl.value=0;}document.getElementById('assignmentTime').value='23:59';populateClassDropdowns();const vis=getVisibleClasses();if(vis.length)document.getElementById('assignmentClass').value=vis[0].id;openModalShell('assignmentModal');}
-function openEditAssignmentModal(id){hvSetAIDraftReviewRequired(false);const a=assignmentsData.find(x=>x.id===id);if(!a)return;document.getElementById('assignmentModalTitle').innerHTML='<i class="fa-solid fa-pen text-cyan-700 mr-1"></i>Sửa';document.getElementById('assignmentEditId').value=id;document.getElementById('assignmentTitle').value=a.title||'';document.getElementById('assignmentType').value=a.type||'Bài tập định lượng';populateClassDropdowns();document.getElementById('assignmentClass').value=a.classId||'';document.getElementById('assignmentTopic').value=a.topic||'';document.getElementById('assignmentDescription').value=a.description||'';document.getElementById('assignmentAnswerKey').value=a.answerKey||'';document.getElementById('assignmentRubricGuide').value=a.rubricGuide||'';document.getElementById('assignmentReadingPassage').value=a.readingPassage||'';if(a.deadline){const p=hvVNParts(a.deadline);document.getElementById('assignmentDate').value=p.date;document.getElementById('assignmentTime').value=p.time;}{const _tl=document.getElementById('assignmentTimeLimit');if(_tl)_tl.value=a.timeLimit||0;}document.getElementById('assignmentSaveBtnText').innerText='Cập nhật';mcqList=(a.mcqs||[]).map(q=>({...q,options:[...q.options]}));tfList=(a.tfs||[]).map(q=>({...q}));pendingAssignmentAttachments=(a.attachments||[]).slice();{const sf=document.getElementById('assignmentSourceFileList');if(sf)sf.textContent='Chọn file nguồn riêng nếu muốn AI phân tích thêm tài liệu.';const si=document.getElementById('assignmentSourceFiles');if(si)si.value='';}onAssignTypeChange();renderMCQBuilder();renderTFBuilder();renderAssignmentAttachList();openModalShell('assignmentModal');}
+function openAddAssignmentModal(){hvAssignmentSourceRaw='';hvSetAIDraftReviewRequired(false);document.getElementById('assignmentModalTitle').innerHTML='<i class="fa-solid fa-clipboard-list text-cyan-700 mr-1"></i>Giao bài';document.getElementById('assignmentEditId').value='-1';document.getElementById('assignmentForm').reset();document.getElementById('assignmentSaveBtnText').innerText='Giao';mcqList=[];tfList=[];pendingAssignmentAttachments=[];{const sf=document.getElementById('assignmentSourceFileList');if(sf)sf.textContent='Chưa chọn file nguồn. Sau khi chọn, Physics Hub tự đọc và tạo bản nháp câu hỏi bên dưới.';const si=document.getElementById('assignmentSourceFiles');if(si)si.value='';}document.getElementById('mcqList').innerHTML='';document.getElementById('tfList').innerHTML='';document.getElementById('assignmentAttachList').innerHTML='';document.getElementById('mcqBuilder').classList.add('hidden');document.getElementById('tfBuilder').classList.add('hidden');document.getElementById('assignmentDate').value=hvVNParts(hvNow()+7*86400000).date;{const _tl=document.getElementById('assignmentTimeLimit');if(_tl)_tl.value=0;}document.getElementById('assignmentTime').value='23:59';populateClassDropdowns();const vis=getVisibleClasses();if(vis.length)document.getElementById('assignmentClass').value=vis[0].id;openModalShell('assignmentModal');}
+function openEditAssignmentModal(id){hvAssignmentSourceRaw='';hvSetAIDraftReviewRequired(false);const a=assignmentsData.find(x=>x.id===id);if(!a)return;document.getElementById('assignmentModalTitle').innerHTML='<i class="fa-solid fa-pen text-cyan-700 mr-1"></i>Sửa';document.getElementById('assignmentEditId').value=id;document.getElementById('assignmentTitle').value=a.title||'';document.getElementById('assignmentType').value=a.type||'Bài tập định lượng';populateClassDropdowns();document.getElementById('assignmentClass').value=a.classId||'';document.getElementById('assignmentTopic').value=a.topic||'';document.getElementById('assignmentDescription').value=a.description||'';document.getElementById('assignmentAnswerKey').value=a.answerKey||'';document.getElementById('assignmentRubricGuide').value=a.rubricGuide||'';document.getElementById('assignmentReadingPassage').value=a.readingPassage||'';if(a.deadline){const p=hvVNParts(a.deadline);document.getElementById('assignmentDate').value=p.date;document.getElementById('assignmentTime').value=p.time;}{const _tl=document.getElementById('assignmentTimeLimit');if(_tl)_tl.value=a.timeLimit||0;}document.getElementById('assignmentSaveBtnText').innerText='Cập nhật';mcqList=(a.mcqs||[]).map(q=>({...q,options:[...q.options]}));tfList=(a.tfs||[]).map(q=>({...q}));pendingAssignmentAttachments=(a.attachments||[]).slice();{const sf=document.getElementById('assignmentSourceFileList');if(sf)sf.textContent='Chọn file nguồn riêng nếu muốn AI phân tích thêm tài liệu.';const si=document.getElementById('assignmentSourceFiles');if(si)si.value='';}onAssignTypeChange();renderMCQBuilder();renderTFBuilder();renderAssignmentAttachList();openModalShell('assignmentModal');}
 function closeAssignmentModal(){closeModalShell('assignmentModal');}
 async function handleSaveAssignment(e){
     if(e)e.preventDefault();
