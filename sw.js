@@ -1,5 +1,5 @@
-/* Physics Hub – Service Worker 6.2.5.8 (giới hạn cache, hạn dùng TTL, Navigation Preload, Background Sync) */
-const VERSION = 'hv-6.2.5.11';
+/* Physics Hub – Service Worker 6.2.5.12 (giới hạn cache, hạn dùng TTL, Navigation Preload, Background Sync) */
+const VERSION = 'hv-6.2.5.12';
 const SHELL_CACHE = 'hv-shell-' + VERSION;
 const ASSET_CACHE = 'hv-assets-' + VERSION;
 const SHELL = [
@@ -24,7 +24,7 @@ const SHELL = [
   './js/core/05-ui-realtime-intro.js?v=f1f4f640',
   './js/pages/10-nav-tabs.js?v=d805ea9c',
   './js/pages/11-student-submit.js?v=b0202a63',
-  './js/pages/12-teacher-assignments.js?v=c788c64f',
+  './js/pages/12-teacher-assignments.js?v=87d5aab0',
   './js/pages/13-classes-accounts.js?v=41db8294',
   './js/pages/14-grading.js?v=7e229834',
   './js/pages/15-dashboard-khbd.js?v=5bcd9adb',
@@ -35,7 +35,7 @@ const SHELL = [
   './js/pages/20-social.js?v=a845b123',
   './js/pages/21-analytics.js?v=b00f25f2',
   './js/pages/22-landing-init.js?v=c895215b',
-  './js/features/30-community.js?v=c458a1d4',
+  './js/features/30-community.js?v=dd959af9',
   './js/features/31-feedback-pwa.js?v=9bbbc331',
   './js/features/32-effects-landing.js?v=18a0b142',
   './js/features/33-accounts-session.js?v=55eed92f',
