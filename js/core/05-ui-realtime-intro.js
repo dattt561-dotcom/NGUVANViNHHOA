@@ -40,8 +40,8 @@ function runIntroAnimation(){
     setTimeout(()=>{if(!window.__hvBootDone&&window.__hvIntroTarget<70)hvIntroSetProgress(68,'Đang kiểm tra dịch vụ Cloud…');},640);
     hvHideIntroWhenReady(prefersReduced?650:1280,prefersReduced?1200:2700);
 }
-window.addEventListener('error',function(e){console.error('KHTN HUB runtime error:',e.message,'| Line:',e.lineno);const s=document.getElementById('introSplash');if(s&&!s.classList.contains('hide'))s.classList.add('hide');});
-window.addEventListener('unhandledrejection',function(e){console.error('KHTN HUB promise rejection:',e.reason);});
+window.addEventListener('error',function(e){console.error('Physics Hub runtime error:',e.message,'| Line:',e.lineno);const s=document.getElementById('introSplash');if(s&&!s.classList.contains('hide'))s.classList.add('hide');});
+window.addEventListener('unhandledrejection',function(e){console.error('Physics Hub promise rejection:',e.reason);});
 setTimeout(function(){const splash=document.getElementById('introSplash');if(splash&&!splash.classList.contains('hide')){console.warn('Intro safety timeout: releasing app shell');hvIntroSetProgress(100,'Không gian học tập đã sẵn sàng · Dịch vụ nền tiếp tục cập nhật');splash.classList.add('hide');const landing=document.getElementById('landingPage');if(landing)landing.style.display='block';}},4200);
 
 /* ========== PUBLIC METRICS · ONLY SUPABASE VALUES ========== */

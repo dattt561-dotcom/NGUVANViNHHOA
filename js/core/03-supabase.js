@@ -97,7 +97,7 @@ const SupabaseDB = {
             if(error) throw error;
         }
     },
-    async upsertAccounts(){ throw new Error('KHTN HUB 6.2.5 đã ngừng ghi tài khoản/mật khẩu cấp sẵn. Dữ liệu legacy hiện có được giữ nguyên.'); },
+    async upsertAccounts(){ throw new Error('Physics Hub 6.2.5 đã ngừng ghi tài khoản/mật khẩu cấp sẵn. Dữ liệu legacy hiện có được giữ nguyên.'); },
     _scheduleHeal(){ /* Legacy student_accounts auto-provisioning intentionally disabled in 6.2.5. */ },
     async healAccounts(){ return {created:0,pushed:0,adopted:0,disabled:true}; },
     async insert(table, row){
