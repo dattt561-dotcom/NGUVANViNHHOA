@@ -4,8 +4,8 @@ function renderTeacherStudentStatus(){const c=document.getElementById('teacherSt
 function onAssignTypeChange(){const t=document.getElementById('assignmentType').value;document.getElementById('mcqBuilder').classList.toggle('hidden',!(t==='Trắc nghiệm'||t==='Hỗn hợp'));document.getElementById('tfBuilder').classList.toggle('hidden',!(t==='Đúng/Sai'||t==='Hỗn hợp'));}
 function addMCQ(){mcqList.push({text:'',options:['','','',''],correct:0});renderMCQBuilder();}
 function addTF(){tfList.push({text:'',correct:true});renderTFBuilder();}
-function renderMCQBuilder(){const c=document.getElementById('mcqList');c.innerHTML=mcqList.map((q,i)=>`<div style="background:white;padding:12px;border-radius:10px;border:1px solid rgba(31,29,26,.08);margin-bottom:8px;"><input type="text" value="${escapeHtml(q.text)}" oninput="mcqList[${i}].text=this.value" placeholder="Câu ${i+1}" class="input-editorial w-full px-3 py-2 rounded-lg text-xs mb-2">${q.options.map((o,j)=>`<div style="display:flex;gap:8px;margin-bottom:4px;"><input type="radio" name="mcq-correct-${i}" ${q.correct===j?'checked':''} onchange="mcqList[${i}].correct=${j}" class="accent-emerald-600"><input type="text" value="${escapeHtml(o)}" oninput="mcqList[${i}].options[${j}]=this.value" placeholder="Lựa chọn ${String.fromCharCode(65+j)}" class="input-editorial flex-1 px-3 py-1.5 rounded-lg text-xs"></div>`).join('')}</div>`).join('');}
-function renderTFBuilder(){const c=document.getElementById('tfList');c.innerHTML=tfList.map((q,i)=>`<div style="display:flex;gap:8px;background:white;padding:12px;border-radius:10px;border:1px solid rgba(31,29,26,.08);margin-bottom:6px;"><input type="text" value="${escapeHtml(q.text)}" oninput="tfList[${i}].text=this.value" placeholder="Câu ${i+1}" class="input-editorial flex-1 px-3 py-2 rounded-lg text-xs"><select onchange="tfList[${i}].correct=(this.value==='true')" class="input-editorial px-3 py-2 rounded-lg text-xs font-bold"><option value="true" ${q.correct?'selected':''}>Đúng</option><option value="false" ${!q.correct?'selected':''}>Sai</option></select></div>`).join('');}
+function renderMCQBuilder(){const c=document.getElementById('mcqList');c.innerHTML=mcqList.map((q,i)=>`<div style="background:white;padding:12px;border-radius:10px;border:1px solid rgba(31,29,26,.08);margin-bottom:8px;"><input type="text" value="${escapeHtml(q.text)}" oninput="mcqList[${i}].text=this.value" placeholder="Câu ${i+1}" class="input-editorial w-full px-3 py-2 rounded-lg text-xs mb-2">${q.aiNeedsReview?'<p class="text-[10px] font-bold text-amber-700 mb-2">AI gợi ý · cần giáo viên kiểm tra đáp án trước khi giao</p>':''}${q.aiExplanation?`<p class="text-[10px] text-ink-500 mb-2">Giải thích AI: ${escapeHtml(q.aiExplanation)}</p>`:''}${q.options.map((o,j)=>`<div style="display:flex;gap:8px;margin-bottom:4px;"><input type="radio" name="mcq-correct-${i}" ${q.correct===j?'checked':''} onchange="mcqList[${i}].correct=${j};mcqList[${i}].aiNeedsReview=false;renderMCQBuilder()" class="accent-emerald-600"><input type="text" value="${escapeHtml(o)}" oninput="mcqList[${i}].options[${j}]=this.value" placeholder="Lựa chọn ${String.fromCharCode(65+j)}" class="input-editorial flex-1 px-3 py-1.5 rounded-lg text-xs"></div>`).join('')}</div>`).join('');}
+function renderTFBuilder(){const c=document.getElementById('tfList');c.innerHTML=tfList.map((q,i)=>`<div style="display:flex;gap:8px;background:white;padding:12px;border-radius:10px;border:1px solid rgba(31,29,26,.08);margin-bottom:6px;"><div class="flex-1 min-w-0"><input type="text" value="${escapeHtml(q.text)}" oninput="tfList[${i}].text=this.value" placeholder="Câu ${i+1}" class="input-editorial w-full px-3 py-2 rounded-lg text-xs">${q.aiNeedsReview?'<p class="text-[10px] font-bold text-amber-700 mt-1">AI gợi ý · cần giáo viên xác minh</p>':''}${q.aiExplanation?`<p class="text-[10px] text-ink-500 mt-1">${escapeHtml(q.aiExplanation)}</p>`:''}</div><select onchange="tfList[${i}].correct=(this.value==='true');tfList[${i}].aiNeedsReview=false" class="input-editorial px-3 py-2 rounded-lg text-xs font-bold"><option value="" ${q.correct===null?'selected':''}>Chọn đáp án</option><option value="true" ${q.correct===true?'selected':''}>Đúng</option><option value="false" ${q.correct===false?'selected':''}>Sai</option></select></div>`).join('');}
 
 /* ===== Word / Ảnh -> nội dung đề (không dùng thư viện ngoài) ===== */
 async function hvInflateRaw(u8){const ds=new DecompressionStream('deflate-raw');const st=new Blob([u8]).stream().pipeThrough(ds);return new Uint8Array(await new Response(st).arrayBuffer());}
@@ -38,48 +38,165 @@ function appendAssignmentContent(text,targetId){
 }
 function questionsToText(list){const L='ABCD';return list.map(function(q,i){return 'Câu '+(i+1)+'. '+q.text+'\n'+(q.options||[]).map(function(o,j){return (L[j]||(j+1))+'. '+o;}).join('\n');}).join('\n\n');}
 function questionsAnswerText(list){const L='ABCD';return list.map(function(q,i){return 'Câu '+(i+1)+': '+(L[q.correct]||'?');}).join(' | ');}
+async function hvReadPDFTextForHub(file){
+    if(typeof hvEnsure==='function')await hvEnsure('pdfjs');
+    if(!window.pdfjsLib)throw new Error('Không tải được bộ đọc PDF.');
+    window.pdfjsLib.GlobalWorkerOptions.workerSrc='https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.worker.min.js';
+    const pdf=await window.pdfjsLib.getDocument({data:await file.arrayBuffer()}).promise;const all=[];let needsOCR=[];
+    for(let i=1;i<=Math.min(pdf.numPages,20);i++){
+        const page=await pdf.getPage(i);const tc=await page.getTextContent();const text=tc.items.map(x=>x.str||'').join(' ').trim();
+        if(text.replace(/\s/g,'').length>=18)all.push(text);
+        else{all.push('');needsOCR.push({page,index:i-1});}
+    }
+    if(needsOCR.length&&typeof hvEnsure==='function')await hvEnsure('tesseract');
+    if(needsOCR.length&&window.Tesseract){
+        for(const item of needsOCR.slice(0,10)){
+            const viewport=item.page.getViewport({scale:1.5}),canvas=document.createElement('canvas');canvas.width=viewport.width;canvas.height=viewport.height;
+            await item.page.render({canvasContext:canvas.getContext('2d'),viewport}).promise;
+            const result=await window.Tesseract.recognize(canvas,'vie+eng');all[item.index]=result.data.text||'';
+        }
+    }
+    return all.join('\n').trim();
+}
+
+async function hvExtractAssignmentText(file){
+    const name=(file.name||'').toLowerCase();
+    if(/\.docx$/.test(name)){if(typeof DecompressionStream==='undefined')throw new Error('Trình duyệt không hỗ trợ đọc DOCX.');const zip=await hvReadZip(await file.arrayBuffer()),xml=await zip.get('word/document.xml');if(!xml)throw new Error('Không đọc được nội dung Word.');return hvDocxXmlToText(new TextDecoder().decode(xml));}
+    if(/\.(xlsx|xls|csv)$/.test(name)){if(typeof hvEnsure==='function')await hvEnsure('xlsx');if(!window.XLSX)throw new Error('Không tải được bộ đọc Excel.');const wb=window.XLSX.read(await file.arrayBuffer(),{type:'array'});return wb.SheetNames.map(n=>'[Sheet '+n+']\n'+window.XLSX.utils.sheet_to_csv(wb.Sheets[n])).join('\n\n');}
+    if(/\.pdf$/.test(name))return hvReadPDFTextForHub(file);
+    if(/\.txt$/i.test(name)||/text\//.test(file.type||''))return file.text();
+    if(/^image\//.test(file.type||'')||/\.(png|jpe?g|webp)$/i.test(name)){if(typeof hvEnsure==='function')await hvEnsure('tesseract');if(!window.Tesseract)throw new Error('Không tải được OCR.');const r=await window.Tesseract.recognize(file,'vie+eng');return r.data.text||'';}
+    throw new Error('Định dạng chưa hỗ trợ. Chọn PDF, DOCX, XLSX, XLS, CSV, TXT hoặc ảnh.');
+}
 async function handleAssignmentFileSelect(e){
     const files=Array.from(e.target.files||[]);e.target.value='';
     for(const f of files){
         try{
-            const name=(f.name||'').toLowerCase();
-            if(/\.docx$/.test(name)){
-                if(typeof DecompressionStream==='undefined'){showToast('Trình duyệt chưa hỗ trợ đọc Word — hãy cập nhật trình duyệt.','error');continue;}
-                const zip=await hvReadZip(await f.arrayBuffer());
-                const xmlBytes=await zip.get('word/document.xml');
-                if(!xmlBytes)throw new Error('Không đọc được nội dung Word');
-                const text=hvDocxXmlToText(new TextDecoder().decode(xmlBytes));
-                appendAssignmentContent(text||'(File Word không có chữ)');
-                let imgs=0;
-                for(const nm of zip.names.filter(function(n){return /^word\/media\/.+\.(png|jpe?g|gif|webp)$/i.test(n);}).slice(0,8)){
-                    const bytes=await zip.get(nm);if(!bytes)continue;
-                    const ext=nm.split('.').pop().toLowerCase();const mime='image/'+(ext==='jpg'?'jpeg':ext);
-                    const raw=await hvReadAsDataUrl(new Blob([bytes],{type:mime}));
-                    const du=await hvCompressImage(raw,1280);
-                    pendingAssignmentAttachments.push({name:nm.split('/').pop(),type:'image/jpeg',size:Math.round(du.length*0.75),dataUrl:du});imgs++;
-                }
-                showToast('Đã đưa nội dung Word'+(imgs?(' + '+imgs+' ảnh'):'')+' vào đề!','success');
-            }else if(/\.txt$/.test(name)){
-                appendAssignmentContent((await hvReadTextStream(f)).trim());showToast('Đã đưa nội dung vào đề!','success');
-            }else if(/^image\//.test(f.type||'')){
-                const du=await hvCompressImage(await hvReadAsDataUrl(f),1280);
-                pendingAssignmentAttachments.push({name:f.name,type:'image/jpeg',size:Math.round(du.length*0.75),dataUrl:du});showToast('Đã thêm ảnh vào đề!','success');
-            }else if(/\.doc$/.test(name)){
-                showToast('File .doc cũ chưa đọc được — hãy lưu lại thành .docx rồi thêm.','error');
-            }else{
-                const du=await hvReadAsDataUrl(f);
-                pendingAssignmentAttachments.push({name:f.name,type:f.type||'',size:f.size,dataUrl:du});showToast('Đã đính kèm file!','success');
-            }
-        }catch(err){showToast('Lỗi đọc file: '+(err&&err.message?err.message:err),'error');}
+            const text=await hvExtractAssignmentText(f);
+            if(text&&text.trim())appendAssignmentContent('--- '+f.name+' ---\n'+text.trim());
+            pendingAssignmentAttachments.push({name:f.name,type:f.type||'application/octet-stream',size:f.size,rawFile:f});
+            showToast((text&&text.trim()?'Đã trích xuất nội dung và đính kèm ':'Đã đính kèm ')+f.name,'success');
+        }catch(err){showToast('Không đọc được '+f.name+': '+(err.message||err),'error');}
     }
     renderAssignmentAttachList();
 }
 
-function renderAssignmentAttachList(){const c=document.getElementById('assignmentAttachList');const pv=document.getElementById('assignmentContentPreview');if(pv){pv.innerHTML=pendingAssignmentAttachments.map((a,i)=>/^image\//.test(a.type||'')?`<div style="position:relative;width:96px;height:96px;border-radius:12px;overflow:hidden;border:1px solid #dbeafe;background:#fff"><img src="${a.dataUrl}" alt="${escapeHtml(a.name)}" style="width:100%;height:100%;object-fit:cover"><button type="button" onclick="pendingAssignmentAttachments.splice(${i},1);renderAssignmentAttachList()" style="position:absolute;top:2px;right:2px;width:20px;height:20px;border-radius:50%;background:rgba(0,0,0,.6);color:#fff;border:0;font-size:10px;cursor:pointer"><i class="fa-solid fa-xmark"></i></button></div>`:'').join('');}if(!c)return;if(!pendingAssignmentAttachments.length){c.innerHTML='<p class="text-[10px] text-ink-400 italic">Chưa có file.</p>';return;}c.innerHTML=pendingAssignmentAttachments.map((a,i)=>`<div style="display:flex; align-items:center; gap:8px; padding:8px; background:white; border-radius:10px; border:1px solid #dbeafe; font-size:11px;"><i class="fa-solid ${/^image\//.test(a.type||'')?'fa-image':'fa-file'} text-blue-500"></i><span style="flex:1; font-weight:700; word-break:break-all">${escapeHtml(a.name)}</span><span style="font-size:10px; color:#999;">${(a.size/1024).toFixed(1)}KB</span><button type="button" onclick="pendingAssignmentAttachments.splice(${i},1);renderAssignmentAttachList()" style="color:#999; background:none; border:none; cursor:pointer;"><i class="fa-solid fa-xmark"></i></button></div>`).join('');}
-async function autoGenerateQuestions(){const topic=document.getElementById('autoGenTopic').value.trim();const count=parseInt(document.getElementById('autoGenCount').value);if(!topic){showToast('Nhập chủ đề!','error');return;}showToast('AI đang tạo...','success');const sys=`Tạo ${count} câu hỏi trắc nghiệm về: "${topic}". JSON: [{"text":"...","options":["A","B","C","D"],"correct":0}]`;try{let raw;if(GeminiAI.hasKey())raw=await GeminiAI.generate({prompt:`Tạo ${count} câu về: ${topic}`,systemPrompt:sys,temperature:0.6,maxTokens:2500,task:'quiz'});else raw=await callAI(sys,`Tạo ${count} câu về: ${topic}`,{temperature:0.6,maxTokens:2500,task:'quiz'});const m=raw.match(/\[[\s\S]*\]/);const arr=JSON.parse(m?m[0]:raw);mcqList=arr.map(q=>({text:q.text,options:q.options||['','','',''],correct:q.correct||0}));document.getElementById('assignmentType').value='Trắc nghiệm';onAssignTypeChange();renderMCQBuilder();appendAssignmentContent(questionsToText(mcqList));appendAssignmentContent(questionsAnswerText(mcqList),'assignmentAnswerKey');showToast(`Đã tạo ${mcqList.length} câu và điền vào đề!`,'success');}catch(e){showToast('Lỗi AI: '+e.message,'error');}}
+function renderAssignmentAttachList(){
+    const c=document.getElementById('assignmentAttachList');
+    const pv=document.getElementById('assignmentContentPreview');
+    if(pv){pv.innerHTML=pendingAssignmentAttachments.map((a,i)=>/^image\//.test(a.type||'')&&a.dataUrl?`<div style="position:relative;width:96px;height:96px;border-radius:12px;overflow:hidden;border:1px solid #dbeafe;background:#fff"><img src="${a.dataUrl}" alt="${escapeHtml(a.name)}" style="width:100%;height:100%;object-fit:cover"><button type="button" onclick="pendingAssignmentAttachments.splice(${i},1);renderAssignmentAttachList()" style="position:absolute;top:2px;right:2px;width:20px;height:20px;border-radius:50%;background:rgba(0,0,0,.6);color:#fff;border:0;font-size:10px;cursor:pointer"><i class="fa-solid fa-xmark"></i></button></div>`:'').join('');}
+    if(!c)return;
+    if(!pendingAssignmentAttachments.length){c.innerHTML='<p class="text-[10px] text-ink-400 italic">Chưa có file.</p>';return;}
+    c.innerHTML=pendingAssignmentAttachments.map((a,i)=>`<div style="display:flex;align-items:center;gap:8px;padding:8px;background:white;border-radius:10px;border:1px solid #dbeafe;font-size:11px;"><i class="fa-solid ${/^image\//.test(a.type||'')?'fa-image':'fa-file'} text-blue-500"></i><span style="flex:1;font-weight:700;word-break:break-all">${escapeHtml(a.name)}</span><span style="font-size:10px;color:#999;">${((a.size||0)/1024).toFixed(1)}KB</span>${a.bucket==='assessment-files'&&a.path?`<button type="button" onclick="hvOpenAssessmentAttachment('${String(a.path).replace(/'/g,'%27')}')" class="text-cyan-700" title="Mở tệp"><i class="fa-solid fa-arrow-up-right-from-square"></i></button>`:''}<button type="button" onclick="pendingAssignmentAttachments.splice(${i},1);renderAssignmentAttachList()" style="color:#999;background:none;border:none;cursor:pointer;"><i class="fa-solid fa-xmark"></i></button></div>`).join('');
+}
+async function hvPersistAssignmentAttachments(items,classId,assignmentId){
+    const client=SupabaseDB.client;if(!client)throw new Error('Chưa kết nối Supabase.');
+    const out=[];
+    for(const item of (items||[])){
+        if(item.bucket==='assessment-files'&&item.path){out.push({bucket:item.bucket,path:item.path,name:item.name,type:item.type||'',size:item.size||0});continue;}
+        let blob=item.rawFile instanceof Blob?item.rawFile:null;
+        if(!blob&&item.dataUrl){const parts=item.dataUrl.split(',');const mime=(parts[0].match(/data:([^;]+)/)||[])[1]||item.type||'application/octet-stream';const bin=atob(parts[1]||'');const bytes=new Uint8Array(bin.length);for(let i=0;i<bin.length;i++)bytes[i]=bin.charCodeAt(i);blob=new Blob([bytes],{type:mime});}
+        if(!blob)throw new Error('Tệp '+(item.name||'đính kèm')+' không còn dữ liệu để tải lên. Hãy chọn lại tệp.');
+        const safeName=String(item.name||'file').normalize('NFD').replace(/[\u0300-\u036f]/g,'').replace(/[^A-Za-z0-9._-]+/g,'_').slice(-100)||'file';
+        const path=String(classId)+'/'+String(assignmentId)+'/'+Date.now()+'-'+Math.random().toString(36).slice(2,8)+'-'+safeName;
+        const {error}=await client.storage.from('assessment-files').upload(path,blob,{contentType:item.type||blob.type||'application/octet-stream',upsert:false});
+        if(error)throw error;
+        out.push({bucket:'assessment-files',path,name:item.name||safeName,type:item.type||blob.type||'',size:blob.size});
+    }
+    return out;
+}
+async function hvOpenAssessmentAttachment(path){
+    if(!path||!SupabaseDB.client){showToast('Không tìm thấy tệp hoặc kết nối.','error');return;}
+    const {data,error}=await SupabaseDB.client.storage.from('assessment-files').createSignedUrl(path,300);
+    if(error||!data?.signedUrl){showToast(error?.message||'Không tạo được liên kết tệp riêng tư.','error');return;}
+    window.open(data.signedUrl,'_blank','noopener,noreferrer');
+}
+async function hvAnalyzeAssignmentSource(){
+    const source=String(document.getElementById('assignmentDescription')?.value||'').trim();
+    if(!source){showToast('Hãy tải tài liệu hoặc nhập nội dung đề trước khi phân tích.','error');return;}
+    if(!window.HVAIRouter||!window.HVAIRouter.available()){showToast('AI Router chưa sẵn sàng. Hãy đăng nhập và kiểm tra ai-orchestrator.','error');return;}
+    const system='Bạn là chuyên gia phân tích đề KHTN. Chỉ trả JSON object {questions:[{type:"mcq|tf|essay|fill",text,options:["A","B","C","D"],answer,explanation,rubric,difficulty,confidence,needsReview}]}. Chỉ trích xuất hoặc đề xuất dựa trên nguồn. Không tự bịa dữ kiện. Nếu đáp án không có căn cứ rõ ràng, answer để trống và needsReview=true. Mọi đáp án là gợi ý cần giáo viên duyệt, không tự giao bài.';
+    try{const raw=await window.HVAIRouter.generate({prompt:'Phân tích và cấu trúc hóa tài liệu sau thành các câu hỏi KHTN. Nhận diện trắc nghiệm 4 lựa chọn, đúng/sai, tự luận, điền khuyết và đề hỗn hợp. Đưa ra thang điểm/rubric và mức độ khi nguồn hỗ trợ.\n\n'+source.slice(0,42000),systemPrompt:system,temperature:0.2,maxTokens:6000,task:'quiz'});hvApplyAIDraftQuestions(raw);}
+    catch(err){showToast('Không phân tích được tài liệu: '+(err.message||err),'error');}
+}
+
+async function autoGenerateQuestions(){
+    const topic=document.getElementById('autoGenTopic').value.trim();
+    const count=Math.max(1,Math.min(30,parseInt(document.getElementById('autoGenCount').value)||10));
+    if(!topic){showToast('Nhập chủ đề!','error');return;}
+    if(!window.HVAIRouter||!window.HVAIRouter.available()){showToast('AI Router chưa sẵn sàng. Hãy đăng nhập và kiểm tra Edge Function ai-orchestrator.','error');return;}
+    try{
+        const system='Tạo bản nháp câu hỏi KHTN. Chỉ trả JSON object {questions:[{type:"mcq|tf|essay|fill",text,options:[A,B,C,D],answer,explanation,rubric,difficulty,confidence,needsReview}]}. Mọi đáp án chỉ là gợi ý, needsReview=true nếu nguồn không đủ căn cứ. Không tự bịa dữ kiện.';
+        const raw=await window.HVAIRouter.generate({prompt:'Tạo '+count+' câu hỏi KHTN về: '+topic,systemPrompt:system,temperature:0.35,maxTokens:4000,task:'quiz'});
+        hvApplyAIDraftQuestions(raw);
+    }catch(err){showToast('AI Router: '+(err.message||err),'error');}
+}
+function hvApplyAIDraftQuestions(raw){
+    const cleaned=String(raw||'').replace(/^```json\s*/i,'').replace(/^```\s*/,'').replace(/```\s*$/,'').trim();
+    const match=cleaned.match(/\{[\s\S]*\}/);if(!match)throw new Error('AI không trả về JSON bản nháp hợp lệ.');
+    const parsed=JSON.parse(match[0]);const qs=Array.isArray(parsed)?parsed:(parsed.questions||[]);if(!qs.length)throw new Error('Không nhận được câu hỏi.');
+    const mcq=[],tf=[],other=[],suggested=[];
+    qs.forEach((q,i)=>{
+        const type=String(q.type||'').toLowerCase();const text=String(q.text||q.question||'').trim();if(!text)return;
+        const needs=true; // Every AI-suggested answer requires explicit teacher review in the builder.
+        if(type==='mcq'||type==='multiple_choice'||(Array.isArray(q.options)&&q.options.length>=2)){
+            const opts=(q.options||[]).slice(0,4).map(String);while(opts.length<4)opts.push('');
+            const rawAnswer=String(q.answer??q.correct??'').trim().toUpperCase();const numericCorrect=String(q.correct??'').trim();const idx=/^[A-D]$/.test(rawAnswer)?rawAnswer.charCodeAt(0)-65:(/^[0-3]$/.test(numericCorrect)?Number(numericCorrect):-1);
+            mcq.push({text,options:opts,correct:idx>=0&&idx<4?idx:-1,aiNeedsReview:needs,aiExplanation:String(q.explanation||'')});
+            suggested.push('Câu '+(i+1)+': '+(rawAnswer||'Chưa đề xuất')+(needs?' [CẦN GV KIỂM TRA]':' [GỢI Ý AI]'));
+        }else if(type==='tf'||type==='true_false'||type==='boolean'){
+            const a=String(q.answer??q.correct??'').trim().toLowerCase();const tfAnswer=['true','đúng','dung','1'].includes(a)?true:(['false','sai','0'].includes(a)?false:null);tf.push({text,correct:tfAnswer,aiNeedsReview:needs||tfAnswer===null,aiExplanation:String(q.explanation||'')});
+            suggested.push('Câu '+(i+1)+': '+(tfAnswer===null?'Chưa đề xuất':(tfAnswer?'Đúng':'Sai'))+' [CẦN GV KIỂM TRA]');
+        }else{
+            other.push('Câu '+(i+1)+' ['+(type||'tự luận/điền khuyết')+']: '+text+(q.answer?'\nGợi ý đáp án: '+q.answer:'')+(q.rubric?'\nRubric/thang điểm: '+q.rubric:'')+'\nMức độ: '+(q.difficulty||'Chưa phân loại')+' • '+(needs?'CẦN GV KIỂM TRA':'GỢI Ý AI'));
+            suggested.push('Câu '+(i+1)+': '+(q.answer?'Có đáp án gợi ý':'Chưa có đáp án')+(needs?' [CẦN GV KIỂM TRA]':' [GỢI Ý AI]'));
+        }
+    });
+    if(mcq.length)mcqList=mcq;if(tf.length)tfList=tf;
+    if(mcq.length&&tf.length)document.getElementById('assignmentType').value='Hỗn hợp';else if(mcq.length)document.getElementById('assignmentType').value='Trắc nghiệm';else if(tf.length)document.getElementById('assignmentType').value='Đúng/Sai';else document.getElementById('assignmentType').value='Tự luận KHTN';
+    onAssignTypeChange();renderMCQBuilder();renderTFBuilder();
+    if(other.length)appendAssignmentContent(other.join('\n\n'),'assignmentDescription');
+    const key=document.getElementById('assignmentAnswerKey');key.value=(key.value?key.value+'\n\n':'')+'GỢI Ý AI — GIÁO VIÊN PHẢI DUYỆT TRƯỚC KHI GIAO:\n'+suggested.join('\n');
+    const rubric=document.getElementById('assignmentRubricGuide');if(other.some(x=>x.includes('Rubric')))rubric.value=(rubric.value?rubric.value+'\n\n':'')+other.filter(x=>x.includes('Rubric')).join('\n\n');
+    showToast('Đã đưa '+qs.length+' câu vào bản nháp. Tất cả đáp án AI cần được giáo viên kiểm tra trước khi giao.','success');
+}
+
 function openAddAssignmentModal(){document.getElementById('assignmentModalTitle').innerHTML='<i class="fa-solid fa-clipboard-list text-cyan-700 mr-1"></i>Giao bài';document.getElementById('assignmentEditId').value='-1';document.getElementById('assignmentForm').reset();document.getElementById('assignmentSaveBtnText').innerText='Giao';mcqList=[];tfList=[];pendingAssignmentAttachments=[];document.getElementById('mcqList').innerHTML='';document.getElementById('tfList').innerHTML='';document.getElementById('assignmentAttachList').innerHTML='';document.getElementById('mcqBuilder').classList.add('hidden');document.getElementById('tfBuilder').classList.add('hidden');document.getElementById('assignmentDate').value=hvVNParts(hvNow()+7*86400000).date;{const _tl=document.getElementById('assignmentTimeLimit');if(_tl)_tl.value=0;}document.getElementById('assignmentTime').value='23:59';populateClassDropdowns();const vis=getVisibleClasses();if(vis.length)document.getElementById('assignmentClass').value=vis[0].id;openModalShell('assignmentModal');}
 function openEditAssignmentModal(id){const a=assignmentsData.find(x=>x.id===id);if(!a)return;document.getElementById('assignmentModalTitle').innerHTML='<i class="fa-solid fa-pen text-cyan-700 mr-1"></i>Sửa';document.getElementById('assignmentEditId').value=id;document.getElementById('assignmentTitle').value=a.title||'';document.getElementById('assignmentType').value=a.type||'Bài tập định lượng';populateClassDropdowns();document.getElementById('assignmentClass').value=a.classId||'';document.getElementById('assignmentTopic').value=a.topic||'';document.getElementById('assignmentDescription').value=a.description||'';document.getElementById('assignmentAnswerKey').value=a.answerKey||'';document.getElementById('assignmentRubricGuide').value=a.rubricGuide||'';document.getElementById('assignmentReadingPassage').value=a.readingPassage||'';if(a.deadline){const p=hvVNParts(a.deadline);document.getElementById('assignmentDate').value=p.date;document.getElementById('assignmentTime').value=p.time;}{const _tl=document.getElementById('assignmentTimeLimit');if(_tl)_tl.value=a.timeLimit||0;}document.getElementById('assignmentSaveBtnText').innerText='Cập nhật';mcqList=(a.mcqs||[]).map(q=>({...q,options:[...q.options]}));tfList=(a.tfs||[]).map(q=>({...q}));pendingAssignmentAttachments=(a.attachments||[]).slice();onAssignTypeChange();renderMCQBuilder();renderTFBuilder();renderAssignmentAttachList();openModalShell('assignmentModal');}
 function closeAssignmentModal(){closeModalShell('assignmentModal');}
-async function handleSaveAssignment(e){if(e)e.preventDefault();const id=document.getElementById('assignmentEditId').value;const title=document.getElementById('assignmentTitle').value.trim();const type=document.getElementById('assignmentType').value;const classId=document.getElementById('assignmentClass').value;const topic=document.getElementById('assignmentTopic').value.trim();const answerKey=document.getElementById('assignmentAnswerKey').value.trim();const rubricGuide=document.getElementById('assignmentRubricGuide').value.trim();const readingPassage=document.getElementById('assignmentReadingPassage').value.trim();const date=document.getElementById('assignmentDate').value;const time=document.getElementById('assignmentTime').value||'23:59';const description=document.getElementById('assignmentDescription').value.trim();const allowLate=document.getElementById('assignmentNotify').checked;if(!title||!topic||!date||!classId){showToast('Điền đủ!','error');return;}const obj={title,type,classId,topic,description,answerKey,rubricGuide,readingPassage,deadline:hvToInstant(date,time),dlv:2,timeLimit:Math.max(0,Math.min(300,parseInt((document.getElementById('assignmentTimeLimit')||{}).value)||0)),allowLate,mcqs:(type==='Trắc nghiệm'||type==='Hỗn hợp')?mcqList.filter(q=>q.text):[],tfs:(type==='Đúng/Sai'||type==='Hỗn hợp')?tfList.filter(q=>q.text):[],attachments: pendingAssignmentAttachments.slice()};let full;if(id==='-1'){obj.id='ASG_'+Date.now();obj.createdAt=new Date(hvNow()).toISOString();obj.createdBy=currentUser.name;obj.teacherCode=(getClassById(classId)||{}).teacherCode||currentUser.teacherCode||'';full=obj;}else{const old=assignmentsData.find(x=>x.id===id);if(!old)return;full={...old,...obj};}const ok=await SupabaseDB.commit(()=>SupabaseDB.upsert('assignments',SupabaseDB.row.assignments(full)));if(!ok)return;if(id==='-1')assignmentsData.unshift(full);else{const i=assignmentsData.findIndex(x=>x.id===id);if(i!==-1)assignmentsData[i]=full;}saveLocalData();broadcastRT('submission_new',{});closeAssignmentModal();if(isTeacherRole())renderAssignments();else renderStudentAssignmentsFiltered();showToast('Đã lưu!','success');}
+async function handleSaveAssignment(e){
+    if(e)e.preventDefault();
+    const id=document.getElementById('assignmentEditId').value;
+    const title=document.getElementById('assignmentTitle').value.trim();
+    const type=document.getElementById('assignmentType').value;
+    const classId=document.getElementById('assignmentClass').value;
+    const topic=document.getElementById('assignmentTopic').value.trim();
+    const answerKey=document.getElementById('assignmentAnswerKey').value.trim();
+    const rubricGuide=document.getElementById('assignmentRubricGuide').value.trim();
+    const readingPassage=document.getElementById('assignmentReadingPassage').value.trim();
+    const date=document.getElementById('assignmentDate').value;
+    const time=document.getElementById('assignmentTime').value||'23:59';
+    const description=document.getElementById('assignmentDescription').value.trim();
+    const allowLate=document.getElementById('assignmentNotify').checked;
+    if(!title||!topic||!date||!classId){showToast('Điền đủ!','error');return;}
+    if(!getVisibleClassIds().includes(classId)){showToast('Bạn không có quyền giao bài ở lớp này.','error');return;}
+    const existing=id==='-1'?null:assignmentsData.find(x=>x.id===id);
+    if(id!=='-1'&&(!existing||(!isSuperAdmin()&&existing.teacherCode!==currentUser.teacherCode))){showToast('Bạn chỉ sửa được bài do chính mình tạo hoặc được cấp quyền quản trị.','error');return;}
+    const assignmentId=id==='-1'?'ASG_'+Date.now():id;
+    const ownerClass=getClassById(classId);
+    const newAttachments=await hvPersistAssignmentAttachments(pendingAssignmentAttachments,classId,assignmentId).catch(err=>{showToast('Không tải được tệp lên kho riêng tư: '+err.message,'error');return null;});
+    if(newAttachments===null)return;
+    const obj={title,type,classId,topic,description,answerKey,rubricGuide,readingPassage,deadline:hvToInstant(date,time),dlv:2,timeLimit:Math.max(0,Math.min(300,parseInt((document.getElementById('assignmentTimeLimit')||{}).value)||0)),allowLate,mcqs:(type==='Trắc nghiệm'||type==='Hỗn hợp')?mcqList.filter(q=>q.text):[],tfs:(type==='Đúng/Sai'||type==='Hỗn hợp')?tfList.filter(q=>q.text):[],attachments:newAttachments};
+    let full;
+    if(id==='-1'){obj.id=assignmentId;obj.createdAt=new Date(hvNow()).toISOString();obj.createdBy=currentUser.name;obj.teacherCode=String(currentUser.teacherCode||'').trim();if(!obj.teacherCode){showToast('Không xác định được mã giáo viên tạo bài.','error');return;}full=obj;}
+    else full={...existing,...obj,teacherCode:existing.teacherCode,createdBy:existing.createdBy};
+    const ok=await SupabaseDB.commit(()=>SupabaseDB.upsert('assignments',SupabaseDB.row.assignments(full)));
+    if(!ok)return;
+    if(id==='-1')assignmentsData.unshift(full);else{const i=assignmentsData.findIndex(x=>x.id===id);if(i!==-1)assignmentsData[i]=full;}
+    pendingAssignmentAttachments=full.attachments.slice();saveLocalData();broadcastRT('submission_new',{});closeAssignmentModal();
+    if(isTeacherRole())renderAssignments();else renderStudentAssignmentsFiltered();
+    showToast('Đã lưu bài và tệp trong kho riêng tư!','success');
+}
+
 function deleteAssignment(id){showConfirm('Xóa bài tập?','Bài tập sẽ bị xóa.',async()=>{const ok=await SupabaseDB.commit(()=>SupabaseDB.remove('assignments','id',id));if(!ok)return;assignmentsData=assignmentsData.filter(x=>x.id!==id);saveLocalData();renderAssignments();showToast('Đã xóa!','success');});}
 
