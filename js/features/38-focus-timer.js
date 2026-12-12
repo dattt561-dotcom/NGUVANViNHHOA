@@ -14,7 +14,7 @@ const hvBlobUrls=new Set();
 function hvObjUrl(blob){const u=URL.createObjectURL(blob);hvBlobUrls.add(u);setTimeout(function(){URL.revokeObjectURL(u);hvBlobUrls.delete(u);},60000);return u;}
 
 /* ----- Thư viện nặng nạp theo nhu cầu (xlsx, mermaid, html2pdf) ----- */
-const HV_LIBS={xlsx:['XLSX','https://cdn.jsdelivr.net/npm/xlsx@0.18.5/dist/xlsx.full.min.js'],mermaid:['mermaid','https://cdn.jsdelivr.net/npm/mermaid@10/dist/mermaid.min.js'],html2pdf:['html2pdf','https://cdnjs.cloudflare.com/ajax/libs/html2pdf.js/0.10.1/html2pdf.bundle.min.js']};
+const HV_LIBS={xlsx:['XLSX','https://cdn.jsdelivr.net/npm/xlsx@0.18.5/dist/xlsx.full.min.js'],mermaid:['mermaid','https://cdn.jsdelivr.net/npm/mermaid@10/dist/mermaid.min.js'],html2pdf:['html2pdf','https://cdnjs.cloudflare.com/ajax/libs/html2pdf.js/0.10.1/html2pdf.bundle.min.js'],pdfjs:['pdfjsLib','https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.min.js'],tesseract:['Tesseract','https://cdn.jsdelivr.net/npm/tesseract.js@5/dist/tesseract.min.js']};
 const HV_LOADING={};
 function hvEnsure(name){
     const L=HV_LIBS[name];if(!L)return Promise.resolve();if(window[L[0]])return Promise.resolve();if(HV_LOADING[name])return HV_LOADING[name];
@@ -68,7 +68,7 @@ let hvStartOrig=null;
 })();
 async function hvTimeUp(aid){
     if(HV_T.fired===aid)return;HV_T.fired=aid;setTimeout(function(){if(HV_T.fired===aid)HV_T.fired=null;},30000);
-    const done=function(){return submissionsData.some(function(s){return s.assignmentId===aid&&s.studentName===currentUser.name;});};
+    const done=function(){return submissionsData.some(function(s){return s.assignmentId===aid&&String(s.studentId||'')===String(currentUser.studentId||'');});};
     if(done()){hvAttemptDel(aid);hvTimerStop();return;}
     const ov=document.createElement('div');ov.style.cssText='position:fixed;inset:0;z-index:100070;display:flex;align-items:center;justify-content:center;background:rgba(15,17,23,.82);backdrop-filter:blur(10px);color:#fff;text-align:center;padding:20px';
     ov.innerHTML='<div><div style="font-size:64px">⏰</div><h2 style="font-family:Outfit,sans-serif;font-weight:900;font-size:28px;margin:8px 0">Hết giờ làm bài!</h2><p style="opacity:.85">Đang nộp phần em đã viết…</p></div>';document.body.appendChild(ov);
@@ -94,7 +94,7 @@ function hvAttemptScan(){
         for(let i=localStorage.length-1;i>=0;i--){
             const k=localStorage.key(i);if(!k||k.indexOf(pre)!==0)continue;const aid=k.slice(pre.length);let at=null;try{at=JSON.parse(localStorage.getItem(k)||'null');}catch(_){}
             if(!at){localStorage.removeItem(k);continue;}
-            if(submissionsData.some(function(s){return s.assignmentId===aid&&s.studentName===currentUser.name;})){localStorage.removeItem(k);continue;}
+            if(submissionsData.some(function(s){return s.assignmentId===aid&&String(s.studentId||'')===String(currentUser.studentId||'');})){localStorage.removeItem(k);continue;}
             if(hvRemainMs(at)<=0)hvTimeUp(aid);else if(!HV_T.aid)hvTimerStart(aid);
         }
     }catch(_){}
@@ -143,7 +143,7 @@ function hvFocusExit(navigate,fromPop){
     };
     const _ub=hvUpdateBar;hvUpdateBar=function(){_ub.apply(this,arguments);try{if(document.body.classList.contains('hv-focus'))hvFocusUpdate();}catch(_){}};
     const _sb=hvSubmitFromBar;
-    hvSubmitFromBar=async function(){const b=document.getElementById('hvFocusSubmit');if(b)b.disabled=true;try{return await _sb.apply(this,arguments);}finally{if(b)b.disabled=false;try{if(!document.getElementById('splitView').classList.contains('hidden')&&submissionsData.some(function(s){return s.assignmentId===currentAssignmentContext&&s.studentName===currentUser.name;}))hvFocusExit(false);}catch(_){}}};
+    hvSubmitFromBar=async function(){const b=document.getElementById('hvFocusSubmit');if(b)b.disabled=true;try{return await _sb.apply(this,arguments);}finally{if(b)b.disabled=false;try{if(!document.getElementById('splitView').classList.contains('hidden')&&submissionsData.some(function(s){return s.assignmentId===currentAssignmentContext&&String(s.studentId||'')===String(currentUser.studentId||'');}))hvFocusExit(false);}catch(_){}}};
     const _fw=hvFitWork;hvFitWork=hvRafThrottle(_fw);
     try{if(window.ResizeObserver){const bar=document.getElementById('hvWorkBar');if(bar)new ResizeObserver(function(){hvFitWork();}).observe(bar);}}catch(_){}
 })();

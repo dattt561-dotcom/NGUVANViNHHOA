@@ -39,7 +39,7 @@ async function submitFeedback(){
     const btn=document.getElementById('fbSubmit');btn.disabled=true;
     try{
         const visitId=hvPublicVisitId();
-        const sessionToken=(currentUser&&(currentUser.role==='student'||currentUser.role==='parent'))?(currentUser.sessionToken||safeGetItem('hv_session_token')):null;
+        const sessionToken=(currentUser&&currentUser.role==='parent')?(currentUser.sessionToken||safeGetItem('hv_session_token')):null;
         const result=await SupabaseDB.client.rpc('hv_submit_public_feedback',{
             p_visit_id:visitId,p_session_token:sessionToken,p_feedback:data
         });

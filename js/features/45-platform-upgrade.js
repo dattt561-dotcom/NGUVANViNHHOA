@@ -1,12 +1,10 @@
 /* KHTN HUB 6.0 — platform reliability, multi-model AI client, exports and diagnostics */
 (function () {
   'use strict';
-  const APP_VERSION = '6.0.5';
+  const APP_VERSION = '6.2.5';
   const ROUTE_KEY = 'hv_ai_provider_order';
   const DEFAULT_ROUTE = 'openai,anthropic,gemini,deepseek,groq,mistral,openrouter';
   const allowedProviders = ['openai', 'anthropic', 'gemini', 'deepseek', 'groq', 'mistral', 'openrouter'];
-  const legacyGenerate = (typeof GeminiAI !== 'undefined' && GeminiAI.generate) ? GeminiAI.generate.bind(GeminiAI) : null;
-  const legacyChat = (typeof GeminiAI !== 'undefined' && GeminiAI.chat) ? GeminiAI.chat.bind(GeminiAI) : null;
 
   function hvText(v) { return String(v == null ? '' : v); }
   function hvTaskFrom(prompt, systemPrompt, requestedTask) {
@@ -98,31 +96,17 @@
   window.HVAIRouter = HVAIRouter;
 
   if (typeof GeminiAI !== 'undefined') {
-    GeminiAI.hasKey = function () { return HVAIRouter.available() || (typeof legacyGenerate === 'function' && !!this.getApiKey()); };
+    GeminiAI.hasKey = function () { return HVAIRouter.available(); };
     GeminiAI.generate = async function (opts) {
-      try { return await HVAIRouter.generate(opts || {}); }
-      catch (routerError) {
-        HVAIRouter.lastError = routerError;
-        if (typeof legacyGenerate === 'function' && this.getApiKey()) {
-          try { return await legacyGenerate(opts || {}); } catch (legacyError) { routerError = legacyError; }
-        }
-        // Do not silently send student work to an unauthenticated public fallback.
-        // The only browser-side compatibility fallback is a key the user explicitly saved locally.
-        throw routerError;
-      }
+      if (!HVAIRouter.available()) throw new Error('AI Router chưa sẵn sàng. Đăng nhập và kiểm tra Supabase Edge Function.');
+      return HVAIRouter.generate(opts || {});
     };
     GeminiAI.chat = async function (opts) {
-      try { return await HVAIRouter.chat(opts || {}); }
-      catch (routerError) {
-        HVAIRouter.lastError = routerError;
-        if (typeof legacyChat === 'function' && this.getApiKey()) {
-          try { return await legacyChat(opts || {}); } catch (legacyError) { routerError = legacyError; }
-        }
-        // Keep chat data inside the configured, authenticated provider chain.
-        throw routerError;
-      }
+      if (!HVAIRouter.available()) throw new Error('AI Router chưa sẵn sàng. Đăng nhập và kiểm tra Supabase Edge Function.');
+      return HVAIRouter.chat(opts || {});
     };
   }
+
   /* Prevent the old Gemini panel from claiming readiness just because a public fallback exists. */
   const oldRefreshGeminiUI = window.refreshGeminiUI;
   window.refreshGeminiUI = function () {
@@ -140,19 +124,14 @@
   window.testGeminiConfig = async function () {
     const status = document.getElementById('geminiStatus');
     if (!status) return;
-    if (!GeminiAI.getApiKey() || typeof legacyGenerate !== 'function') {
-      status.textContent = 'Chưa lưu khóa Gemini dự phòng trên thiết bị.';
-      showToast('Chưa cấu hình khóa Gemini dự phòng.', 'warning');
-      return;
-    }
-    status.textContent = 'Đang kiểm tra Gemini dự phòng…';
+    status.textContent = 'Đang kiểm tra AI Router trên Supabase…';
     try {
-      const answer = await legacyGenerate({ prompt: 'Trả lời đúng một từ: OK', temperature: 0, maxTokens: 8 });
-      status.textContent = 'Gemini dự phòng hoạt động: ' + hvText(answer).slice(0, 60);
-      showToast('Gemini dự phòng hoạt động.', 'success');
+      const answer = await HVAIRouter.generate({ prompt: 'Trả lời đúng một từ: OK', temperature: 0, maxTokens: 8, task: 'general' });
+      status.textContent = HVAIRouter.available() ? 'AI Router đã phản hồi: ' + hvText(answer).slice(0, 60) : 'AI Router chưa sẵn sàng.';
+      showToast('AI Router đã phản hồi.', 'success');
     } catch (err) {
-      status.textContent = 'Gemini dự phòng lỗi: ' + (err.message || err);
-      showToast('Gemini kiểm tra thất bại: ' + (err.message || ''), 'error');
+      status.textContent = 'AI Router lỗi: ' + (err.message || err);
+      showToast('Kiểm tra AI Router thất bại: ' + (err.message || ''), 'error');
     }
   };
 
@@ -162,9 +141,6 @@
       return await HVAIRouter.generate({ systemPrompt, prompt: userPrompt, ...options, task: hvTaskFrom(userPrompt, systemPrompt, options.task) });
     } catch (routerError) {
       HVAIRouter.lastError = routerError;
-      if (typeof legacyGenerate === 'function' && typeof GeminiAI !== 'undefined' && GeminiAI.getApiKey()) {
-        try { return await legacyGenerate({ systemPrompt, prompt: userPrompt, ...options }); } catch (_) {}
-      }
       throw routerError;
     }
   };
@@ -235,9 +211,7 @@
         const outStudents = (studentsData || []).filter(scope.owns);
         const outSubmissions = (submissionsData || []).filter(scope.owns);
         const outAssignments = inScope(assignmentsData);
-        const outAccounts = (getStudentAccounts() || []).filter(scope.owns);
-        const outParentCodes = {};
-        Object.entries(getParentCodes() || {}).forEach(([key, value]) => { if (scope.owns(value)) outParentCodes[key] = value; });
+        // 6.2.5: do not export legacy student plaintext credentials.
         const registry = getTeacherRegistry() || {};
         const outTeachers = scope.admin ? registry : (scope.code && registry[scope.code] ? { [scope.code]: registry[scope.code] } : {});
         const payload = {
@@ -245,7 +219,7 @@
           exportedAt: new Date().toISOString(),
           counts: { students: outStudents.length, submissions: outSubmissions.length, assignments: outAssignments.length, classes: outClasses.length },
           students: outStudents, submissions: outSubmissions, assignments: outAssignments, classes: outClasses,
-          teachers: outTeachers, users: scope.admin ? getUsers() : {}, studentAccounts: outAccounts, parentCodes: outParentCodes,
+          teachers: outTeachers,
           discussion: inScope(discussionData), chat: inScope(chatData), customRewards: inScope(getCustomRewards()), weeklyMedals: inScope(getWeeklyMedals()),
           schedule: inScope(getSchedule()), khbd: inScope(khbdList), gradeHistory: inScope(gradeHistoryData)
         };
@@ -263,7 +237,7 @@
         showToast('Không thể tạo bản sao lưu an toàn: ' + e.message, 'error');
       }
     };
-    const warning = 'File có thể chứa dữ liệu cá nhân, tài khoản học sinh và mã phụ huynh. Không gửi công khai hoặc lưu ở nơi người khác truy cập được. Backup v3 có mã SHA-256 để kiểm tra toàn vẹn khi phục hồi.';
+    const warning = 'File có thể chứa dữ liệu học tập và dữ liệu cá nhân. Không gửi công khai hoặc lưu ở nơi người khác truy cập được. Mật khẩu học sinh không được đưa vào backup 6.2.5. Backup có mã SHA-256 để kiểm tra toàn vẹn khi phục hồi.';
     if (typeof showConfirm === 'function') showConfirm('Tạo bản sao lưu hệ thống?', warning, createBackup);
     else if (window.confirm(warning)) await createBackup();
   };
@@ -287,31 +261,29 @@
           const actual = await hvSha256Hex(JSON.stringify(check));
           if (!expected || actual !== expected) throw new Error('SHA-256 không khớp: file backup đã bị thay đổi hoặc hỏng.');
         }
-        const arrayLimits = { students: 20000, submissions: 100000, assignments: 20000, classes: 2000, studentAccounts: 50000,
+        const arrayLimits = { students: 20000, submissions: 100000, assignments: 20000, classes: 2000,
           discussion: 100000, chat: 100000, khbd: 20000, gradeHistory: 200000, schedule: 20000, customRewards: 20000, weeklyMedals: 50000 };
         Object.keys(arrayLimits).forEach(function (k) {
           if (data[k] != null && !Array.isArray(data[k])) throw new Error('Trường ' + k + ' không đúng kiểu danh sách.');
           if (Array.isArray(data[k]) && data[k].length > arrayLimits[k]) throw new Error('Trường ' + k + ' vượt ngưỡng số dòng an toàn (' + arrayLimits[k] + ').');
           if (Array.isArray(data[k]) && data[k].some(item => !item || typeof item !== 'object' || Array.isArray(item))) throw new Error('Mục ' + k + ' chứa bản ghi không hợp lệ.');
         });
-        const requiredFields = { classes: ['id'], students: ['id','classId'], submissions: ['id','classId'], assignments: ['id'], studentAccounts: ['studentId','classId'] };
+        const requiredFields = { classes: ['id'], students: ['id','classId'], submissions: ['id','classId'], assignments: ['id'] };
         Object.entries(requiredFields).forEach(([table, fields]) => {
           if (Array.isArray(data[table]) && data[table].some(row => fields.some(field => row[field] == null || String(row[field]).trim() === ''))) {
             throw new Error('Backup thiếu trường bắt buộc trong mục ' + table + '.');
           }
         });
-        ['teachers', 'users', 'parentCodes'].forEach(function (k) {
+        ['teachers'].forEach(function (k) {
           if (data[k] != null && (typeof data[k] !== 'object' || Array.isArray(data[k]))) throw new Error('Trường ' + k + ' không đúng kiểu đối tượng.');
         });
         const scope = hvBackupScope();
         if (!scope.admin) {
           const visible = new Set(scope.ids);
           if (Array.isArray(data.classes) && data.classes.some(c => !c || !visible.has(c.id))) throw new Error('Backup chứa lớp ngoài phạm vi được phép. Chỉ quản trị cấp cao mới được khôi phục nhiều lớp/giáo viên.');
-          const scopedKeys = ['students','submissions','assignments','studentAccounts','discussion','chat','khbd','gradeHistory','schedule','customRewards','weeklyMedals'];
+          const scopedKeys = ['students','submissions','assignments','discussion','chat','khbd','gradeHistory','schedule','customRewards','weeklyMedals'];
           scopedKeys.forEach(k => { if (Array.isArray(data[k]) && data[k].some(item => !scope.owns(item))) throw new Error('Backup có dữ liệu ngoài phạm vi được phép trong mục ' + k + '.'); });
-          if (data.parentCodes && Object.values(data.parentCodes).some(item => !scope.owns(item))) throw new Error('Backup chứa mã phụ huynh ngoài phạm vi được phép.');
           if (data.teachers && Object.keys(data.teachers).some(code => code !== scope.code)) throw new Error('Giáo viên không được khôi phục hồ sơ giáo viên khác.');
-          if (data.users && Object.keys(data.users).length) throw new Error('Chỉ quản trị cấp cao được khôi phục danh sách người dùng toàn hệ thống.');
         }
         if (!data.students && !data.classes && !data.assignments && !data.submissions) throw new Error('Backup không có dữ liệu hệ thống để khôi phục.');
         const info = 'Backup phiên bản ' + (data.backupVersion || 'cũ') + ' · ' + (data.exportedAt || 'không rõ ngày') + '\n' + Object.keys(data.counts || {}).map(k => k + ': ' + data.counts[k]).join(' · ') + '\n' + (data.integrity ? 'Đã xác minh SHA-256.' : 'Backup cũ không có checksum.') + '\n\nDữ liệu sẽ được ghi lên Supabase. Nên tải backup hiện tại trước khi tiếp tục.';
