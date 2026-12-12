@@ -1,30 +1,30 @@
-/* KHTN HUB – Service Worker 6.2.5 (giới hạn cache, hạn dùng TTL, Navigation Preload, Background Sync) */
-const VERSION = 'hv-6.2.5';
+/* KHTN HUB – Service Worker 6.2.5.1 (giới hạn cache, hạn dùng TTL, Navigation Preload, Background Sync) */
+const VERSION = 'hv-6.2.5.1';
 const SHELL_CACHE = 'hv-shell-' + VERSION;
 const ASSET_CACHE = 'hv-assets-' + VERSION;
 const SHELL = [
   './', './index.html',
-  './css/01-base.css?v=877058cc',
-  './css/02-responsive.css?v=f23fb384',
-  './css/03-dark-a11y.css?v=fa956701',
-  './css/04-community.css?v=df5ee867',
-  './css/05-effects.css?v=4535cb8d',
-  './css/06-materials.css?v=ec65457f',
-  './css/07-hubs.css?v=39adb494',
-  './css/08-workspace.css?v=bf0144fc',
-  './css/09-intro.css?v=91aab36a',
-  './css/10-focus-login.css?v=c667d3f4',
-  './css/11-perf-modern.css?v=bddbb8d0',
-  './css/12-smooth.css?v=a42d02fa',
-  './css/13-device-adaptive.css?v=3c969078',
+  './css/01-base.css?v=66a9e11e',
+  './css/02-responsive.css?v=404273b6',
+  './css/03-dark-a11y.css?v=16262b42',
+  './css/04-community.css?v=c3e37fb1',
+  './css/05-effects.css?v=6f7f5190',
+  './css/06-materials.css?v=5d66b7d9',
+  './css/07-hubs.css?v=957321dc',
+  './css/08-workspace.css?v=d7adacc2',
+  './css/09-intro.css?v=16b4d71a',
+  './css/10-focus-login.css?v=be88e3b6',
+  './css/11-perf-modern.css?v=0484cb4b',
+  './css/12-smooth.css?v=5387d13f',
+  './css/13-device-adaptive.css?v=ba3a6ffe',
   './js/core/01-boot.js?v=1c598fa3',
   './js/core/02-storage-sound-theme.js?v=5568cd52',
   './js/core/03-supabase.js?v=918fc59a',
   './js/core/04-ai-auth.js?v=5c7fe507',
   './js/core/05-ui-realtime-intro.js?v=06eed425',
-  './js/pages/10-nav-tabs.js?v=5f2f2f13',
+  './js/pages/10-nav-tabs.js?v=a6ad7187',
   './js/pages/11-student-submit.js?v=01d4c7e2',
-  './js/pages/12-teacher-assignments.js?v=dc7405be',
+  './js/pages/12-teacher-assignments.js?v=bdbaa143',
   './js/pages/13-classes-accounts.js?v=c5a07e41',
   './js/pages/14-grading.js?v=cbf2435a',
   './js/pages/15-dashboard-khbd.js?v=9c8b2343',
@@ -50,7 +50,7 @@ const SHELL = [
   './js/features/42-gpu-bg.js?v=48d869eb',
   './js/features/43-device-runtime.js?v=b812d756',
   './js/features/44-motion-system.js?v=6348c49d',
-  './js/features/45-platform-upgrade.js?v=9f44fd9f',
+  './js/features/45-platform-upgrade.js?v=b061a5b7',
   './js/core/99-sw-register.js?v=8d189faa'
 ];
 const MAX_ASSETS = 80;                    // số tệp tối đa trong cache tài nguyên

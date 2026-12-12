@@ -20,7 +20,7 @@
 <meta property="og:type" content="website">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="mobile-web-app-capable" content="yes">
-<title>KHTN HUB 6.2.5 — Natural Science Learning</title>
+<title>KHTN HUB 6.2.5.1 — Natural Science Learning</title>
 <link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'><text y='.9em' font-size='90'>🔬</text></svg>">
 <script src="https://cdn.tailwindcss.com"></script>
 <script defer src="https://cdn.jsdelivr.net/npm/gsap@3.15.1/dist/gsap.min.js"></script>
@@ -54,21 +54,21 @@ tailwind.config = {
 }
 </script>
 <!-- CSS (thứ tự tải = thứ tự cascade, đừng đảo) -->
-<link rel="stylesheet" href="css/01-base.css?v=877058cc">
-<link rel="stylesheet" href="css/02-responsive.css?v=f23fb384">
-<link rel="stylesheet" href="css/03-dark-a11y.css?v=fa956701">
-<link rel="stylesheet" href="css/04-community.css?v=df5ee867">
-<link rel="stylesheet" href="css/05-effects.css?v=4535cb8d">
-<link rel="stylesheet" href="css/06-materials.css?v=ec65457f">
-<link rel="stylesheet" href="css/07-hubs.css?v=39adb494">
-<link rel="stylesheet" href="css/08-workspace.css?v=bf0144fc">
-<link rel="stylesheet" href="css/09-intro.css?v=91aab36a">
-<link rel="stylesheet" href="css/10-focus-login.css?v=c667d3f4">
-<link rel="stylesheet" href="css/11-perf-modern.css?v=bddbb8d0">
-<link rel="stylesheet" href="css/12-smooth.css?v=a42d02fa">
-<link rel="stylesheet" href="css/13-device-adaptive.css?v=3c969078">
+<link rel="stylesheet" href="css/01-base.css?v=66a9e11e">
+<link rel="stylesheet" href="css/02-responsive.css?v=404273b6">
+<link rel="stylesheet" href="css/03-dark-a11y.css?v=16262b42">
+<link rel="stylesheet" href="css/04-community.css?v=c3e37fb1">
+<link rel="stylesheet" href="css/05-effects.css?v=6f7f5190">
+<link rel="stylesheet" href="css/06-materials.css?v=5d66b7d9">
+<link rel="stylesheet" href="css/07-hubs.css?v=957321dc">
+<link rel="stylesheet" href="css/08-workspace.css?v=d7adacc2">
+<link rel="stylesheet" href="css/09-intro.css?v=16b4d71a">
+<link rel="stylesheet" href="css/10-focus-login.css?v=be88e3b6">
+<link rel="stylesheet" href="css/11-perf-modern.css?v=0484cb4b">
+<link rel="stylesheet" href="css/12-smooth.css?v=5387d13f">
+<link rel="stylesheet" href="css/13-device-adaptive.css?v=ba3a6ffe">
 <meta name="hv-version" content="6.2.5">
-<!-- hv-compat: const HV_VERSION='6.2.5'; (giữ dòng này để các tab đang mở bản cũ nhận ra có bản mới) -->
+<!-- hv-compat: const HV_VERSION='6.2.5.1'; (giữ dòng này để các tab đang mở bản cũ nhận ra có bản mới) -->
 
 <script type="speculationrules">{"prefetch":[{"source":"document","where":{"href_matches":"/*"},"eagerness":"moderate"}]}</script>
 <!-- JS (defer: chạy đúng thứ tự như bản 1 tệp) -->
@@ -77,9 +77,9 @@ tailwind.config = {
 <script defer src="js/core/03-supabase.js?v=918fc59a"></script>
 <script defer src="js/core/04-ai-auth.js?v=5c7fe507"></script>
 <script defer src="js/core/05-ui-realtime-intro.js?v=06eed425"></script>
-<script defer src="js/pages/10-nav-tabs.js?v=5f2f2f13"></script>
+<script defer src="js/pages/10-nav-tabs.js?v=a6ad7187"></script>
 <script defer src="js/pages/11-student-submit.js?v=01d4c7e2"></script>
-<script defer src="js/pages/12-teacher-assignments.js?v=dc7405be"></script>
+<script defer src="js/pages/12-teacher-assignments.js?v=bdbaa143"></script>
 <script defer src="js/pages/13-classes-accounts.js?v=c5a07e41"></script>
 <script defer src="js/pages/14-grading.js?v=cbf2435a"></script>
 <script defer src="js/pages/15-dashboard-khbd.js?v=9c8b2343"></script>
@@ -105,7 +105,7 @@ tailwind.config = {
 <script defer src="js/features/42-gpu-bg.js?v=48d869eb"></script>
 <script defer src="js/features/43-device-runtime.js?v=b812d756"></script>
 <script defer src="js/features/44-motion-system.js?v=6348c49d"></script>
-<script defer src="js/features/45-platform-upgrade.js?v=9f44fd9f"></script>
+<script defer src="js/features/45-platform-upgrade.js?v=b061a5b7"></script>
 <script defer src="js/core/99-sw-register.js?v=8d189faa"></script>
 </head>
 <body class="h-full antialiased custom-scrollbar">
@@ -711,9 +711,24 @@ tailwind.config = {
 <!-- SURVEYS -->
 <section id="tab-surveys" class="tab-content hidden space-y-5">
     <div class="pb-4 border-b border-ink-100"><h2 class="hero-title text-2xl md:text-3xl font-black"><i class="fa-solid fa-square-poll-vertical text-cyan-700 mr-2"></i>Khảo sát lớp học</h2><p class="text-xs text-ink-500 mt-1">Khảo sát có danh tính tài khoản; học sinh chỉ xem và gửi phản hồi của mình.</p></div>
-    <div id="hvSurveyTeacherPane" class="hidden grid grid-cols-1 lg:grid-cols-2 gap-4">
-        <div class="glass-card rounded-3xl p-5 space-y-3"><h3 class="font-black text-sm">Tạo khảo sát mới</h3><input id="hvSurveyTitle" class="input-editorial w-full px-3 py-2.5 rounded-xl text-xs" placeholder="Tiêu đề khảo sát"><textarea id="hvSurveyDescription" rows="2" class="input-editorial w-full px-3 py-2.5 rounded-xl text-xs" placeholder="Mô tả / mục đích"></textarea><label class="text-xs font-bold">Chọn lớp (có thể chọn nhiều)</label><select id="hvSurveyClassIds" multiple size="4" class="input-editorial w-full px-3 py-2 rounded-xl text-xs"></select><div class="space-y-2"><div class="flex flex-wrap gap-2"><button class="btn-ghost text-[11px] px-3 py-1.5 rounded-lg" onclick="hvSurveyAddQuestion('short')">+ Trả lời ngắn</button><button class="btn-ghost text-[11px] px-3 py-1.5 rounded-lg" onclick="hvSurveyAddQuestion('paragraph')">+ Đoạn văn</button><button class="btn-ghost text-[11px] px-3 py-1.5 rounded-lg" onclick="hvSurveyAddQuestion('single')">+ Một lựa chọn</button><button class="btn-ghost text-[11px] px-3 py-1.5 rounded-lg" onclick="hvSurveyAddQuestion('multiple')">+ Nhiều lựa chọn</button><button class="btn-ghost text-[11px] px-3 py-1.5 rounded-lg" onclick="hvSurveyAddQuestion('scale')">+ Thang điểm</button></div><div id="hvSurveyQuestionEditor" class="space-y-2"></div></div><button class="btn-primary w-full text-xs font-bold px-4 py-2.5 rounded-xl" onclick="hvCreateSurvey()">Lưu bản nháp khảo sát</button><p class="text-[10px] text-ink-500">Sau khi kiểm tra nội dung, giáo viên mới bấm “Mở khảo sát”. Không hỗ trợ chế độ ẩn danh trong phiên bản này.</p></div>
-        <div class="glass-card rounded-3xl p-5 space-y-3"><h3 class="font-black text-sm">Khảo sát và kết quả</h3><div id="hvSurveyList" class="space-y-3"></div></div>
+    <div id="hvSurveyTeacherPane" class="hidden grid grid-cols-1 xl:grid-cols-2 gap-4">
+        <div class="glass-card rounded-3xl p-5 space-y-3">
+            <div class="flex items-center justify-between gap-2"><h3 id="hvSurveyEditorHeading" class="font-black text-sm">Tạo khảo sát mới</h3><span class="text-[10px] bg-cyan-50 text-cyan-800 rounded-full px-2 py-1">Kiểu Google Forms</span></div>
+            <input id="hvSurveyTitle" maxlength="200" class="input-editorial w-full px-3 py-2.5 rounded-xl text-xs" placeholder="Tiêu đề khảo sát">
+            <textarea id="hvSurveyDescription" rows="2" maxlength="2000" class="input-editorial w-full px-3 py-2.5 rounded-xl text-xs" placeholder="Mô tả / mục đích khảo sát"></textarea>
+            <div class="rounded-2xl border border-cyan-100 bg-cyan-50/50 p-3 space-y-2">
+                <div><b class="text-xs text-cyan-900"><i class="fa-solid fa-file-arrow-up mr-1"></i>Tải tài liệu để AI tạo khảo sát</b><p class="text-[10px] text-ink-500">Chọn PDF, DOCX, Excel, CSV, TXT hoặc ảnh. AI tạo câu hỏi thành bản nháp để thầy/cô rà soát.</p></div>
+                <label class="btn-ghost inline-flex cursor-pointer text-xs px-3 py-2 rounded-lg"><i class="fa-solid fa-upload mr-1"></i>Chọn tệp nguồn<input type="file" accept=".pdf,.docx,.xlsx,.xls,.csv,.txt,.png,.jpg,.jpeg,.webp" class="hidden" onchange="hvSurveyAnalyzeFile(this)"></label>
+                <p id="hvSurveyAIStatus" class="text-[10px] text-cyan-900" aria-live="polite">AI không tự công bố khảo sát. Giáo viên luôn duyệt trước khi mở.</p>
+            </div>
+            <label class="text-xs font-bold">Lớp nhận khảo sát (chọn nhiều lớp)</label>
+            <select id="hvSurveyClassIds" multiple size="5" class="input-editorial w-full px-3 py-2 rounded-xl text-xs"></select>
+            <div class="grid grid-cols-1 sm:grid-cols-2 gap-2"><div><label class="block text-[10px] font-bold text-ink-500 mb-1">Thời điểm mở (có thể để trống)</label><input id="hvSurveyOpenAt" type="datetime-local" class="input-editorial w-full px-3 py-2 rounded-xl text-xs"></div><div><label class="block text-[10px] font-bold text-ink-500 mb-1">Thời điểm đóng (có thể để trống)</label><input id="hvSurveyCloseAt" type="datetime-local" class="input-editorial w-full px-3 py-2 rounded-xl text-xs"></div></div>
+            <div class="space-y-2"><div class="flex flex-wrap gap-2"><button type="button" class="btn-ghost text-[11px] px-3 py-1.5 rounded-lg" onclick="hvSurveyAddQuestion('short')">+ Trả lời ngắn</button><button type="button" class="btn-ghost text-[11px] px-3 py-1.5 rounded-lg" onclick="hvSurveyAddQuestion('paragraph')">+ Đoạn văn</button><button type="button" class="btn-ghost text-[11px] px-3 py-1.5 rounded-lg" onclick="hvSurveyAddQuestion('single')">+ Một lựa chọn</button><button type="button" class="btn-ghost text-[11px] px-3 py-1.5 rounded-lg" onclick="hvSurveyAddQuestion('multiple')">+ Nhiều lựa chọn</button><button type="button" class="btn-ghost text-[11px] px-3 py-1.5 rounded-lg" onclick="hvSurveyAddQuestion('scale')">+ Thang điểm</button></div><div id="hvSurveyQuestionEditor" class="space-y-2"></div></div>
+            <div class="flex flex-wrap gap-2"><button id="hvSurveySaveButton" type="button" class="btn-primary flex-1 text-xs font-bold px-4 py-2.5 rounded-xl" onclick="hvSurveySaveDraft()">Lưu bản nháp khảo sát</button><button id="hvSurveyCancelEdit" type="button" class="hidden btn-ghost text-xs px-4 py-2.5 rounded-xl" onclick="hvSurveyResetEditor()">Hủy sửa</button></div>
+            <p class="text-[10px] text-ink-500">Khảo sát có danh tính học sinh; không có chế độ ẩn danh. Chỉ mở sau khi rà soát nội dung và lớp nhận.</p>
+        </div>
+        <div class="glass-card rounded-3xl p-5 space-y-3"><div class="flex items-center justify-between"><h3 class="font-black text-sm">Biểu mẫu và kết quả</h3><span class="text-[10px] text-ink-400">Cập nhật realtime</span></div><div id="hvSurveyList" class="space-y-3"></div></div>
     </div>
     <div id="hvSurveyStudentPane" class="hidden"><div id="hvSurveyStudentList" class="space-y-3"></div></div>
 </section>
@@ -1100,7 +1115,7 @@ tailwind.config = {
                 <div><label class="block text-[10px] font-bold text-emerald-700 uppercase mb-1">Mô tả hiện tượng / dữ kiện (nếu có — sẽ hiện song song cho HS) <button type="button" class="hv-fmt-btn" onclick="hvFormatField('assignmentReadingPassage')">✨ Chuẩn hóa trình bày đề bài</button></label><textarea id="assignmentReadingPassage" rows="5" placeholder="Nhập mô tả hiện tượng, dữ kiện, bảng số liệu hoặc hình vẽ cần phân tích..." class="input-editorial w-full px-3 py-2 rounded-xl text-xs"></textarea></div>
             </div>
             <div class="bg-blue-50/60 p-4 rounded-xl border border-blue-200 space-y-3">
-                <div class="flex justify-between items-center"><h4 class="font-bold text-blue-800 text-xs flex items-center gap-2"><i class="fa-solid fa-paperclip"></i> THÊM TỆP / ẢNH THÍ NGHIỆM (hiện trong đề)</h4><label class="text-[11px] font-bold text-blue-700 bg-white border border-blue-200 px-3 py-1.5 rounded-lg cursor-pointer"><i class="fa-solid fa-plus mr-1"></i>Chọn file<input type="file" id="assignmentFiles" multiple accept=".pdf,.docx,.doc,.xlsx,.xls,.csv,.txt,.png,.jpg,.jpeg,.webp" class="hidden" onchange="handleAssignmentFileSelect(event)"></label></div>
+                <div class="flex justify-between items-center"><h4 class="font-bold text-blue-800 text-xs flex items-center gap-2"><i class="fa-solid fa-paperclip"></i> THÊM TỆP / ẢNH THÍ NGHIỆM (hiện trong đề)</h4><label class="text-[11px] font-bold text-blue-700 bg-white border border-blue-200 px-3 py-1.5 rounded-lg cursor-pointer"><i class="fa-solid fa-plus mr-1"></i>Chọn file<input type="file" id="assignmentFiles" multiple accept=".pdf,.docx,.xlsx,.xls,.csv,.txt,.png,.jpg,.jpeg,.webp" class="hidden" onchange="handleAssignmentFileSelect(event)"></label></div>
                 <div id="assignmentAttachList" class="space-y-1.5 max-h-40 overflow-y-auto custom-scrollbar"></div>
             </div>
             <div><label class="block text-[11px] font-bold text-ink-500 uppercase mb-1">Hạn nộp</label><div class="grid grid-cols-2 gap-3"><input type="date" id="assignmentDate" required class="input-editorial w-full px-3.5 py-2.5 rounded-xl text-xs"><input type="time" id="assignmentTime" required value="23:59" class="input-editorial w-full px-3.5 py-2.5 rounded-xl text-xs"></div></div>
@@ -1108,7 +1123,7 @@ tailwind.config = {
 <div><label class="block text-[11px] font-bold text-ink-500 uppercase mb-1">Hướng dẫn / Nội dung đề (xem &amp; sửa trực tiếp) <button type="button" class="hv-fmt-btn" onclick="hvFormatField('assignmentDescription')">✨ Chuẩn hóa trình bày đề bài</button></label><textarea id="assignmentDescription" rows="10" placeholder="Thêm file Word hoặc ảnh ở trên — nội dung sẽ hiện ngay tại đây. Câu hỏi AI tạo cũng tự điền vào đây để thầy/cô chỉnh sửa." class="input-editorial w-full px-3.5 py-2.5 rounded-xl text-xs"></textarea><div id="assignmentContentPreview" class="flex flex-wrap gap-2 mt-2"></div></div>
             <div id="mcqBuilder" class="hidden bg-cyan-50/40 p-4 rounded-xl border border-cyan-100 space-y-3"><div class="flex justify-between"><h4 class="font-bold text-red-800 text-xs">Trắc nghiệm</h4><button type="button" onclick="addMCQ()" class="text-[11px] font-bold text-cyan-800 bg-white border border-cyan-200 px-3 py-1.5 rounded-lg"><i class="fa-solid fa-plus mr-1"></i>Thêm</button></div><div id="mcqList" class="space-y-2"></div></div>
             <div id="tfBuilder" class="hidden bg-amber-50/40 p-4 rounded-xl border border-amber-100 space-y-3"><div class="flex justify-between"><h4 class="font-bold text-amber-800 text-xs">Đúng/Sai</h4><button type="button" onclick="addTF()" class="text-[11px] font-bold text-amber-700 bg-white border border-amber-200 px-3 py-1.5 rounded-lg"><i class="fa-solid fa-plus mr-1"></i>Thêm</button></div><div id="tfList" class="space-y-2"></div></div>
-            <div class="bg-emerald-50/40 p-4 rounded-xl border border-emerald-100 space-y-2"><h4 class="font-bold text-emerald-800 text-xs">AI tạo câu hỏi</h4><div class="grid grid-cols-2 gap-2"><input type="text" id="autoGenTopic" placeholder="Chủ đề" class="input-editorial px-3 py-2 rounded-xl text-xs"><select id="autoGenCount" class="input-editorial text-xs rounded-xl px-3 py-2"><option value="5">5 câu</option><option value="10" selected>10 câu</option><option value="15">15 câu</option></select></div><div class="grid grid-cols-1 sm:grid-cols-2 gap-2"><button type="button" onclick="autoGenerateQuestions()" class="btn-primary text-xs font-bold px-4 py-2 rounded-xl w-full"><i class="fa-solid fa-robot mr-1"></i>Tạo câu hỏi theo chủ đề</button><button type="button" onclick="hvAnalyzeAssignmentSource()" class="btn-ghost text-xs font-bold px-4 py-2 rounded-xl w-full"><i class="fa-solid fa-file-circle-check mr-1"></i>Phân tích tài liệu bằng AI</button></div></div>
+            <div class="bg-emerald-50/50 p-4 rounded-xl border border-emerald-100 space-y-2"><div class="flex items-center justify-between gap-2"><h4 class="font-bold text-emerald-900 text-sm"><i class="fa-solid fa-wand-magic-sparkles mr-1"></i>AI tạo đề từ tài liệu</h4><span class="text-[10px] rounded-full bg-white px-2 py-1 text-emerald-800">Tự động khi tải file</span></div><p class="text-[10px] text-ink-500">Chọn PDF, Word DOCX, Excel, CSV, TXT hoặc ảnh. KHTN HUB trích xuất nội dung, nhận diện loại câu hỏi và tạo bản nháp ngay trong màn hình này.</p><div class="grid grid-cols-2 gap-2"><input type="text" id="autoGenTopic" placeholder="Chủ đề (AI tự nhận diện nếu để trống)" class="input-editorial px-3 py-2 rounded-xl text-xs"><select id="autoGenCount" class="input-editorial text-xs rounded-xl px-3 py-2"><option value="5">5 câu</option><option value="10" selected>10 câu</option><option value="15">15 câu</option><option value="20">20 câu</option></select></div><div class="grid grid-cols-1 sm:grid-cols-2 gap-2"><button type="button" onclick="autoGenerateQuestions()" class="btn-primary text-xs font-bold px-4 py-2 rounded-xl w-full"><i class="fa-solid fa-robot mr-1"></i>Tạo đề theo chủ đề</button><button type="button" id="analyzeAssignmentBtn" onclick="hvAnalyzeAssignmentSource()" class="btn-ghost text-xs font-bold px-4 py-2 rounded-xl w-full"><i class="fa-solid fa-file-circle-check mr-1"></i>Phân tích lại tài liệu</button></div><p id="assignmentAIStatus" class="text-[10px] text-emerald-900" aria-live="polite">Đáp án, giải thích và rubric do AI gợi ý luôn ở trạng thái chờ giáo viên duyệt.</p><label id="assignmentAIReviewGate" class="hidden rounded-xl border border-amber-300 bg-amber-50 p-3 text-[11px] font-semibold text-amber-900 flex items-start gap-2"><input type="checkbox" id="assignmentAIReviewed" class="mt-0.5 accent-amber-600"><span>Tôi đã xem lại toàn bộ câu hỏi, đáp án gợi ý và rubric của AI; nội dung đã chính xác và đủ điều kiện giao cho học sinh.</span></label></div>
             <div class="flex items-center gap-2"><input type="checkbox" id="assignmentNotify" checked class="w-4 h-4 accent-red-600"><label class="text-xs">Cho phép nộp muộn</label></div>
         </form>
     </div>
