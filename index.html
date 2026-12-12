@@ -20,7 +20,7 @@
 <meta property="og:type" content="website">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="mobile-web-app-capable" content="yes">
-<title>KHTN HUB 6.2.5.2 — Natural Science Learning</title>
+<title>KHTN HUB 6.2.5.4 — Natural Science Learning</title>
 <link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'><text y='.9em' font-size='90'>🔬</text></svg>">
 <script src="https://cdn.tailwindcss.com"></script>
 <script defer src="https://cdn.jsdelivr.net/npm/gsap@3.15.1/dist/gsap.min.js"></script>
@@ -67,19 +67,19 @@ tailwind.config = {
 <link rel="stylesheet" href="css/11-perf-modern.css?v=bddbb8d0">
 <link rel="stylesheet" href="css/12-smooth.css?v=a42d02fa">
 <link rel="stylesheet" href="css/13-device-adaptive.css?v=3c969078">
-<meta name="hv-version" content="6.2.5.3">
-<!-- hv-compat: const HV_VERSION='6.2.5.3'; (giữ dòng này để các tab đang mở bản cũ nhận ra có bản mới) -->
+<meta name="hv-version" content="6.2.5.4">
+<!-- hv-compat: const HV_VERSION='6.2.5.4'; (giữ dòng này để các tab đang mở bản cũ nhận ra có bản mới) -->
 
 <script type="speculationrules">{"prefetch":[{"source":"document","where":{"href_matches":"/*"},"eagerness":"moderate"}]}</script>
 <!-- JS (defer: chạy đúng thứ tự như bản 1 tệp) -->
 <script defer src="js/core/01-boot.js?v=204d9dfa"></script>
 <script defer src="js/core/02-storage-sound-theme.js?v=e0e4c592"></script>
-<script defer src="js/core/03-supabase.js?v=bf0c2e05"></script>
+<script defer src="js/core/03-supabase.js?v=7ee1f409"></script>
 <script defer src="js/core/04-ai-auth.js?v=07e62968"></script>
 <script defer src="js/core/05-ui-realtime-intro.js?v=f2184599"></script>
-<script defer src="js/pages/10-nav-tabs.js?v=740f9047"></script>
+<script defer src="js/pages/10-nav-tabs.js?v=0f0eb9aa"></script>
 <script defer src="js/pages/11-student-submit.js?v=7eec1b4d"></script>
-<script defer src="js/pages/12-teacher-assignments.js?v=210490ec"></script>
+<script defer src="js/pages/12-teacher-assignments.js?v=9826d6ed"></script>
 <script defer src="js/pages/13-classes-accounts.js?v=bb0efc59"></script>
 <script defer src="js/pages/14-grading.js?v=e226bd49"></script>
 <script defer src="js/pages/15-dashboard-khbd.js?v=5bcd9adb"></script>
@@ -90,7 +90,7 @@ tailwind.config = {
 <script defer src="js/pages/20-social.js?v=1437c2b3"></script>
 <script defer src="js/pages/21-analytics.js?v=b00f25f2"></script>
 <script defer src="js/pages/22-landing-init.js?v=66e34f91"></script>
-<script defer src="js/features/30-community.js?v=26ad1e2c"></script>
+<script defer src="js/features/30-community.js?v=f95f1270"></script>
 <script defer src="js/features/31-feedback-pwa.js?v=92633e27"></script>
 <script defer src="js/features/32-effects-landing.js?v=18a0b142"></script>
 <script defer src="js/features/33-accounts-session.js?v=dd4e1e3e"></script>
@@ -724,7 +724,7 @@ tailwind.config = {
             <label class="text-xs font-bold">Lớp nhận khảo sát (chọn nhiều lớp)</label>
             <select id="hvSurveyClassIds" multiple size="5" class="input-editorial w-full px-3 py-2 rounded-xl text-xs"></select>
             <div class="grid grid-cols-1 sm:grid-cols-2 gap-2"><div><label class="block text-[10px] font-bold text-ink-500 mb-1">Thời điểm mở (có thể để trống)</label><input id="hvSurveyOpenAt" type="datetime-local" class="input-editorial w-full px-3 py-2 rounded-xl text-xs"></div><div><label class="block text-[10px] font-bold text-ink-500 mb-1">Thời điểm đóng (có thể để trống)</label><input id="hvSurveyCloseAt" type="datetime-local" class="input-editorial w-full px-3 py-2 rounded-xl text-xs"></div></div>
-            <div class="space-y-2"><p class="rounded-lg bg-blue-50 border border-blue-100 p-2 text-[10px] text-blue-900"><b>Biểu mẫu khảo sát:</b> mỗi câu chọn loại riêng và mỗi lựa chọn có một ô nhập riêng. Khảo sát không có đáp án đúng/sai; muốn chấm điểm và đánh dấu đáp án đúng, hãy dùng mục <b>Giao bài → Trắc nghiệm</b>.</p><div class="flex flex-wrap gap-2"><button type="button" class="btn-ghost text-[11px] px-3 py-1.5 rounded-lg" onclick="hvSurveyAddQuestion('short')">+ Trả lời ngắn</button><button type="button" class="btn-ghost text-[11px] px-3 py-1.5 rounded-lg" onclick="hvSurveyAddQuestion('paragraph')">+ Đoạn văn</button><button type="button" class="btn-ghost text-[11px] px-3 py-1.5 rounded-lg" onclick="hvSurveyAddQuestion('single')">+ Trắc nghiệm</button><button type="button" class="btn-ghost text-[11px] px-3 py-1.5 rounded-lg" onclick="hvSurveyAddQuestion('multiple')">+ Hộp kiểm</button><button type="button" class="btn-ghost text-[11px] px-3 py-1.5 rounded-lg" onclick="hvSurveyAddQuestion('dropdown')">+ Danh sách thả xuống</button><button type="button" class="btn-ghost text-[11px] px-3 py-1.5 rounded-lg" onclick="hvSurveyAddQuestion('scale')">+ Thang đo</button><button type="button" class="btn-ghost text-[11px] px-3 py-1.5 rounded-lg" onclick="hvSurveyAddQuestion('grid_single')">+ Lưới trắc nghiệm</button><button type="button" class="btn-ghost text-[11px] px-3 py-1.5 rounded-lg" onclick="hvSurveyAddQuestion('grid_multiple')">+ Lưới hộp kiểm</button><button type="button" class="btn-primary text-[11px] px-3 py-1.5 rounded-lg" onclick="hvSurveyAddQuestion('section')">+ Thêm phần / rẽ nhánh</button></div><div id="hvSurveyQuestionEditor" class="space-y-2"></div></div>
+            <div class="rounded-xl border border-violet-200 bg-violet-50 p-3 space-y-2"><label class="flex items-center gap-2 text-xs font-black text-violet-900"><input id="hvSurveyIsQuiz" type="checkbox" class="w-4 h-4 accent-violet-700" onchange="hvSurveySetQuizMode(this.checked)"> Chế độ BÀI KIỂM TRA (có đáp án đúng và chấm điểm)</label><p id="hvSurveyModeNote" class="text-[10px] text-violet-800">Chế độ KHẢO SÁT: không có đáp án đúng/sai; mọi lựa chọn đều bình đẳng.</p><p class="text-[10px] text-violet-800">Khi bật bài kiểm tra, đánh dấu đáp án đúng ngay trên từng lựa chọn. Khóa đáp án lưu ở bảng riêng, học sinh không thể đọc trước.</p></div><div class="space-y-2"><p class="rounded-lg bg-blue-50 border border-blue-100 p-2 text-[10px] text-blue-900"><b>Biểu mẫu:</b> chọn loại khảo sát hoặc bật chế độ bài kiểm tra để có đáp án đúng, thang điểm và tổng hợp điểm riêng.</p><div class="flex flex-wrap gap-2"><button type="button" class="btn-ghost text-[11px] px-3 py-1.5 rounded-lg" onclick="hvSurveyAddQuestion('short')">+ Trả lời ngắn</button><button type="button" class="btn-ghost text-[11px] px-3 py-1.5 rounded-lg" onclick="hvSurveyAddQuestion('paragraph')">+ Đoạn văn</button><button type="button" class="btn-ghost text-[11px] px-3 py-1.5 rounded-lg" onclick="hvSurveyAddQuestion('single')">+ Trắc nghiệm</button><button type="button" class="btn-ghost text-[11px] px-3 py-1.5 rounded-lg" onclick="hvSurveyAddQuestion('multiple')">+ Hộp kiểm</button><button type="button" class="btn-ghost text-[11px] px-3 py-1.5 rounded-lg" onclick="hvSurveyAddQuestion('dropdown')">+ Danh sách thả xuống</button><button type="button" class="btn-ghost text-[11px] px-3 py-1.5 rounded-lg" onclick="hvSurveyAddQuestion('scale')">+ Thang đo</button><button type="button" class="btn-ghost text-[11px] px-3 py-1.5 rounded-lg" onclick="hvSurveyAddQuestion('grid_single')">+ Lưới trắc nghiệm</button><button type="button" class="btn-ghost text-[11px] px-3 py-1.5 rounded-lg" onclick="hvSurveyAddQuestion('grid_multiple')">+ Lưới hộp kiểm</button><button type="button" class="btn-primary text-[11px] px-3 py-1.5 rounded-lg" onclick="hvSurveyAddQuestion('section')">+ Thêm phần / rẽ nhánh</button></div><div id="hvSurveyQuestionEditor" class="space-y-2"></div></div>
             <div class="flex flex-wrap gap-2"><button id="hvSurveySaveButton" type="button" class="btn-primary flex-1 text-xs font-bold px-4 py-2.5 rounded-xl" onclick="hvSurveySaveDraft()">Lưu bản nháp khảo sát</button><button id="hvSurveyCancelEdit" type="button" class="hidden btn-ghost text-xs px-4 py-2.5 rounded-xl" onclick="hvSurveyResetEditor()">Hủy sửa</button></div>
             <p class="text-[10px] text-ink-500">Khảo sát có danh tính học sinh; không có chế độ ẩn danh. Chỉ mở sau khi rà soát nội dung và lớp nhận.</p>
         </div>
