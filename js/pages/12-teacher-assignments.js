@@ -76,16 +76,71 @@ function hvExamStripStyle(s){return String(s||'').replace(/⟦HVSTYLE:[^⟧]*⟧
 function hvExamStyles(s){const m=String(s||'').match(/⟦HVSTYLE:([^⟧]+)⟧/g)||[];return m.flatMap(x=>x.slice(9,-1).split(',')).filter(Boolean);}
 function hvExamNormalize(s){return hvExamStripStyle(s).normalize('NFD').replace(/[\u0300-\u036f]/g,'').toLowerCase().replace(/đ/g,'d').replace(/[^a-z0-9]+/g,' ').trim();}
 function hvExamParseAnswerKey(source){
-    const text=String(source||''), map={}, tailStart=text.search(/(?:BẢNG\s+ĐÁP\s+ÁN|ĐÁP\s+ÁN\s+THAM\s+KHẢO|ANSWER\s+KEY|(?:^|\n)\s*HẾT\s*(?=\n|$))/i);
+    const text=String(source||''),map={},orderedTF={},orderedShort={};
+    const tailStart=text.search(/(?:BẢNG\s+ĐÁP\s+ÁN|ĐÁP\s+ÁN(?:\s+THAM\s+KHẢO)?|ANSWER\s+KEY|(?:^|\n)\s*HẾT\s*(?=\n|$))/i);
     if(tailStart<0)return map;
-    const tail=text.slice(tailStart);
-    let m;const mcq=/(?:Câu\s*)?(\d+)\s*[-.:)]\s*([A-H](?:\s*[,;]\s*[A-H])*)\b/gi;
+    const tail=text.slice(tailStart),lines=tail.split(/\r?\n/).map(x=>hvExamStripStyle(x)).filter(Boolean);
+    // Explicit per-question notation has the highest priority.
+    let m;const mcq=/(?:Câu\s*)?(\d+)\s*[-.:)]\s*([A-H](?:\s*[,;/]\s*[A-H])*)\b/gi;
     while((m=mcq.exec(tail))){const answers=m[2].toUpperCase().split(/\s*[,;]\s*/).filter(Boolean);map[Number(m[1])]={type:'mcq',answer:answers.length>1?answers:answers[0]};}
-    const compact=/(?:^|[\s,;])(?:(?:Câu\s*)?)(\d{1,3})\s*([A-H])(?=\s|[,;|]|$)/gim;while((m=compact.exec(tail)))if(!map[Number(m[1])])map[Number(m[1])]={type:'mcq',answer:m[2].toUpperCase()};
+    const compact=/(?:^|[\s,;])(?:Câu\s*)?(\d{1,3})\s*([A-H])(?=\s|[,;|]|$)/gim;while((m=compact.exec(tail)))if(!map[Number(m[1])])map[Number(m[1])]={type:'mcq',answer:m[2].toUpperCase()};
     const tf=/(?:Câu\s*)?(\d+)\s*[:.]\s*((?:[a-h]\s*[-:=]\s*[đdsf]|[đdsf])(?:\s*[,;]\s*(?:[a-h]\s*[-:=]\s*[đdsf]|[đdsf])){1,7})/gi;
     while((m=tf.exec(tail))){const bits={},re=/([a-h])\s*[-:=]\s*([đdsf])/gi;let b;while((b=re.exec(m[2])))bits[b[1].toLowerCase()]=/[đd]/i.test(b[2]);if(Object.keys(bits).length)map[Number(m[1])]={type:'tf',answers:bits};}
-    const short=/(?:Câu\s*)?(\d+)\s*[-.:)]\s*(-?\d+(?:[,.]\d+)?|[A-Za-zÀ-ỹ][^,;\n]{0,30})/g;
-    while((m=short.exec(tail))){if(!map[Number(m[1])])map[Number(m[1])]={type:'short',answer:m[2].trim()};}
+    const shortInline=/(?:Câu\s*)(\d+)\s*[-.:)]\s*(-?\d+(?:[,.]\d+)?)/gi;while((m=shortInline.exec(tail)))if(!map[Number(m[1])])map[Number(m[1])]={type:'short',answer:m[2].replace(',','.').trim()};
+    // Parse table-like answer keys emitted by PDF.js: a horizontal row of question numbers
+    // followed by a horizontal row of answers (the common school-exam layout).
+    const splitDelimited=(line,delimiter)=>{const out=[];let cur='',quoted=false;for(let i=0;i<line.length;i++){const ch=line[i];if(ch==='"'){if(quoted&&line[i+1]==='"'){cur+='"';i++;}else quoted=!quoted;}else if(ch===delimiter&&!quoted){out.push(cur.trim());cur='';}else cur+=ch;}out.push(cur.trim());return out.filter(Boolean);};
+    const cells=line=>{const value=String(line||'');if(value.includes('\t'))return splitDelimited(value,'\t');if(value.includes('|'))return splitDelimited(value,'|');if(value.includes(';'))return splitDelimited(value,';');if(value.includes(',')&&(value.includes('\",\"')||/^\s*\"/.test(value)||/^\s*\d{1,3}(?:\s*,\s*\d{1,3}){3,}\s*$/.test(value)))return splitDelimited(value,',');return value.split(/\s{2,}/).map(x=>x.trim()).filter(Boolean);};
+    const tokens=line=>{const c=cells(line);return c.length>1?c:line.trim().split(/\s+/).filter(Boolean);};
+    const numericRows=[];
+    for(let i=0;i<lines.length;i++){
+        const tableCells=cells(lines[i]),t=tableCells.length>=4?tableCells:tokens(lines[i]);
+        if(t.length>=4&&t.every(x=>/^\d{1,3}$/.test(x))){
+            // Numeric row may be space-separated, tabular, or CSV from an Excel source.
+            numericRows.push({line:i,nums:t.map(Number)});
+        }
+    }
+    const isTFChar=x=>/^[ĐđDSsfF]$/.test(String(x||''));
+    const isTFToken=x=>/^(?:[ĐđDđSsFf](?:[ĐđDđSsfF]){1,7}|[ĐđDđSsfF](?:\s*[/,-]\s*[ĐđDđSsfF]){1,7})$/.test(String(x||''));
+    const toTF=x=>{const chars=String(x||'').replace(/[\s,;/|-]/g,'').toUpperCase().replace(/D/g,'Đ').replace(/F/g,'S');if(!/^[ĐS]{2,8}$/.test(chars))return null;const ans={};[...chars].forEach((v,i)=>ans[String.fromCharCode(97+i)]=v==='Đ');return ans;};
+    for(const row of numericRows){
+        let answerLine=-1,answerTokens=[];
+        for(let j=row.line+1;j<Math.min(lines.length,row.line+5);j++){
+            const t=tokens(lines[j]),norm=hvExamNormalize(lines[j]);
+            if(t.length<2||/^dap an$/.test(norm)||/^het$/.test(norm)||t.every(x=>/^\d{1,3}$/.test(x)))continue;
+            answerLine=j;answerTokens=t;break;
+        }
+        if(answerLine<0)continue;
+        // A simple numbered header 1..N plus N answer letters.
+        const seq=row.nums.every((n,i)=>n===i+1);
+        if(seq&&answerTokens.length===row.nums.length&&answerTokens.every(x=>/^[A-H](?:\s*[,;/]\s*[A-H])*$/i.test(x))){
+            answerTokens.forEach((a,i)=>{if(!map[i+1]){const answers=a.toUpperCase().split(/\s*[,;/]\s*/).filter(Boolean);map[i+1]={type:'mcq',answer:answers.length>1?answers:answers[0]};}});continue;
+        }
+        // Merged answer cells: e.g. SĐĐS | ĐSĐS | 9,63 | 2,4 ...
+        const groups=[];let cur=[];
+        row.nums.forEach((n,i)=>{if(n===1&&cur.length){groups.push(cur);cur=[];}cur.push(n);});if(cur.length)groups.push(cur);
+        const cellValues=cells(lines[answerLine]);const merged=cellValues.length>1?cellValues:answerTokens;
+        if(merged.length>=2&&groups.length>=2){
+            let gi=0;
+            for(let k=0;k<groups.length&&gi<merged.length;k++){
+                const token=merged[gi];
+                if(groups[k].length>=2&&isTFToken(token)){
+                    const ans=toTF(token);if(ans)orderedTF[k+1]={type:'tf',answers:ans};gi++;
+                }else if(groups[k].length>=4&&merged.slice(gi,gi+4).length===4&&merged.slice(gi,gi+4).every(isTFChar)){
+                    const ans=toTF(merged.slice(gi,gi+4).join(''));if(ans)orderedTF[k+1]={type:'tf',answers:ans};gi+=4;
+                }else if(groups[k].length>=1&&/^-?\d+(?:[,.]\d+)?$/.test(token)){
+                    orderedShort[k+1]={type:'short',answer:token.replace(',','.').trim()};gi++;
+                }
+            }
+            // Numeric short-answer values following TF blocks form their own 1..N sequence.
+            const nums=merged.filter(x=>/^-?\d+(?:[,.]\d+)?$/.test(x));if(nums.length>=2)nums.forEach((v,i)=>{orderedShort[i+1]={type:'short',answer:v.replace(',','.').trim()};});
+        }
+        // A compact true/false answer row may have no repeated header groups.
+        if(merged.length>=1&&groups.length>=1){
+            merged.forEach((token,i)=>{if(isTFToken(token)){const ans=toTF(token);if(ans&&!orderedTF[i+1])orderedTF[i+1]={type:'tf',answers:ans};}else if(i<groups.length&&groups[i].length===4&&merged.slice(i*4,i*4+4).length===4&&merged.slice(i*4,i*4+4).every(isTFChar)){const ans=toTF(merged.slice(i*4,i*4+4).join(''));if(ans&&!orderedTF[i+1])orderedTF[i+1]={type:'tf',answers:ans};}});
+        }
+    }
+    map.__tf=orderedTF;map.__short=orderedShort;
     return map;
 }
 function hvExamOutlierOption(options){
@@ -122,7 +177,7 @@ function hvExamDeterministicParse(source){
             const explicitlyMarked=/^\s*(?:\*|\[x\]|[✓✔])/i.test(raw.replace(/^(?:\s*⟦HVSTYLE:[^⟧]*⟧)+/,''));let labelLine=raw.replace(/^(?:\s*⟦HVSTYLE:[^⟧]*⟧)+/,'').replace(/^\s*(?:\*\s*|[✓✔]\s*|\[x\]\s*)/i,'');let m=labelLine.match(/^\s*([A-H])[.)]\s*(.*)$/);if(m)optionLines.push({label:m[1].toUpperCase(),text:hvExamStripStyle(m[2]),raw,explicitlyMarked});
             else {labelLine=raw.replace(/^(?:\s*⟦HVSTYLE:[^⟧]*⟧)+/,'');m=labelLine.match(/^\s*([a-h])[).]\s*(.*)$/);if(m)tfLines.push({label:m[1].toLowerCase(),text:hvExamStripStyle(m[2]),raw});else other.push(hvExamStripStyle(raw));}
         }
-        const answer=answerMap[block.index];
+        const sectionText=hvExamNormalize(block.section||'');const answer=/(?:^|\s)phan ii(?:\s|$)|(?:^|\s)phan 2(?:\s|$)|(?:^|\s)part ii(?:\s|$)/.test(sectionText)?(answerMap.__tf?.[block.index]||answerMap[block.index]):(/(?:^|\s)phan iii(?:\s|$)|(?:^|\s)phan 3(?:\s|$)|(?:^|\s)part iii(?:\s|$)/.test(sectionText)?(answerMap.__short?.[block.index]||answerMap[block.index]):answerMap[block.index]);
         if(optionLines.length>=2){
             let correct=-1,correctLabels=[],confidence=.66,warnings=[];
             const explicit=optionLines.filter(o=>o.explicitlyMarked);
@@ -147,7 +202,7 @@ function hvExamDeterministicParse(source){
         }
     }
     const valid=questions.filter(q=>q.text&&q.text.length>2);
-    const keyQuestionCount=Object.keys(answerMap).length,parsedQuestionCount=new Set(valid.map(q=>q.sourceIndex)).size;
+    const keyQuestionCount=Object.keys(answerMap).filter(k=>/^\d+$/.test(k)).length,parsedQuestionCount=new Set(valid.map(q=>q.sourceIndex)).size;
     if(keyQuestionCount&&keyQuestionCount!==parsedQuestionCount){valid.forEach(q=>{q.warnings=(q.warnings||[]).concat('ANSWER_KEY_COUNT_MISMATCH');if(q.confidence>.84)q.confidence=.84;});valid.forEach(q=>fallback.push({index:q.sourceIndex,text:hvExamStripStyle((blocks.find(b=>b.index===q.sourceIndex)||{raw:[]}).raw.join('\n')),reason:'ANSWER_KEY_COUNT_MISMATCH'}));}
     return {title:'',topic:'',questions:valid,blocks:blocks.length,answerMap,fallback,confidence:valid.length?valid.reduce((a,q)=>a+q.confidence,0)/valid.length:0,warnings:keyQuestionCount&&keyQuestionCount!==parsedQuestionCount?['ANSWER_KEY_COUNT_MISMATCH']:[],sourceTail:original.length>42000?original.slice(42000):''};
 }
