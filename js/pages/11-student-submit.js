@@ -8,6 +8,24 @@ function hvQuizCleanText(v){
     s=s.replace(/\[(?:img|image)_?\d+\]/gi,'〔hình minh họa〕');
     return s.replace(/\[HVSTYLE:[^\]]+\]/gi,'').replace(/[ \t]{2,}/g,' ').replace(/\s+\n/g,'\n').trim();
 }
+var hvQuizSignedSourceImages=Object.create(null);
+async function hvQuizLoadSourceImages(a){
+    const refs=a&&a.sourceImageRefs&&typeof a.sourceImageRefs==='object'?a.sourceImageRefs:{};
+    if(!SupabaseDB.client)return;
+    for(const [id,path] of Object.entries(refs)){
+        const key=String(a.id)+'|'+String(id),cached=hvQuizSignedSourceImages[key];
+        if(cached&&cached.expires>Date.now()+15000)continue;
+        try{const {data,error}=await SupabaseDB.client.storage.from('assessment-files').createSignedUrl(String(path),300);if(!error&&data?.signedUrl)hvQuizSignedSourceImages[key]={url:data.signedUrl,expires:Date.now()+270000};}catch(_){}
+    }
+}
+function hvQuizRichHTML(value,a){
+    const raw=String(value==null?'':value),clean=hvQuizCleanText(raw),refs=a&&a.sourceImageRefs||{};let out='',last=0,m;const re=/\[img:\$([^$]+)\$\]/gi;
+    while((m=re.exec(clean))){out+=escapeHtml(clean.slice(last,m.index)).replace(/\n/g,'<br>');const key=String(a&&a.id||'')+'|'+m[1],signed=hvQuizSignedSourceImages[key];
+        if(signed?.url)out+='<img src="'+escapeHtml(signed.url)+'" alt="Hình trong đề" loading="lazy" style="display:block;max-width:100%;max-height:420px;object-fit:contain;margin:8px auto;border-radius:9px">';
+        else out+='<span class="text-xs text-amber-700">〔Hình minh họa không tải được〕</span>';last=re.lastIndex;
+    }
+    out+=escapeHtml(clean.slice(last)).replace(/\n/g,'<br>');return out;
+}
 var hvQuizTimerInterval=null,hvQuizTimerDeadline=0;
 function hvQuizStopTimer(){if(hvQuizTimerInterval){clearInterval(hvQuizTimerInterval);hvQuizTimerInterval=null;}hvQuizTimerDeadline=0;}
 function hvQuizStartTimer(a){
@@ -37,7 +55,7 @@ function prepareStudentSubmit(){
         document.getElementById('normalView').classList.add('hidden');document.getElementById('splitView').classList.add('hidden');
         document.getElementById('hvFocusBar')?.classList.add('hidden');document.getElementById('hvWorkBar')?.classList.add('hidden');
         const banner=document.getElementById('currentAssignmentBanner');if(banner)banner.classList.remove('hidden');
-        renderHVQuizAttempt(a);hvQuizStartTimer(a);renderMySubmissionsList();return;
+        renderHVQuizAttempt(a);hvQuizLoadSourceImages(a).then(()=>{if(hvQuizCurrentAssignmentId===a.id)renderHVQuizAttempt(a);});hvQuizStartTimer(a);renderMySubmissionsList();return;
     }
     if(quiz)quiz.classList.add('hidden');hvQuizStopTimer();const timer=document.getElementById('hvQuizTimer');if(timer){timer.classList.add('hidden');timer.classList.remove('is-urgent');}
     document.getElementById('hvFocusBar')?.classList.remove('hidden');
@@ -64,15 +82,15 @@ function hvRenderQuizQuestion(ref,displayIndex){
     const a=assignmentsData.find(x=>x.id===hvQuizCurrentAssignmentId);if(!a)return '';const q=ref.kind==='mcq'?a.mcqs[ref.index]:a.tfs[ref.index],name=hvQuizInputName(ref.kind,ref.index);if(!q)return '';
     if(ref.kind==='mcq'){
         const opts=(q.options||[]).map((x,j)=>({text:String(x||''),index:j})).filter(x=>x.text.trim());
-        return `<article id="hvQuizQuestion-${displayIndex}" class="hv-quiz-question-card"><div class="hv-quiz-question-top"><span class="hv-quiz-question-number">Câu ${displayIndex+1}</span><span class="hv-quiz-points">${Number(q.points)||1} điểm</span></div><div class="hv-quiz-question-text">${escapeHtml(hvQuizCleanText(q.text||''))}</div><div class="hv-quiz-options">${opts.map((o,j)=>`<label class="hv-quiz-option"><input type="${q.multipleCorrect?'checkbox':'radio'}" name="${name}" value="${o.index}" onchange="hvQuizUpdateSheet()"><span class="hv-quiz-option-letter">${String.fromCharCode(65+o.index)}</span><span class="hv-quiz-option-content">${escapeHtml(hvQuizCleanText(o.text))}</span><i class="fa-solid fa-check hv-quiz-option-check"></i></label>`).join('')}</div>${q.multipleCorrect?'<p class="hv-quiz-question-hint">Câu này có thể chọn nhiều phương án.</p>':''}</article>`;
+        return `<article id="hvQuizQuestion-${displayIndex}" class="hv-quiz-question-card"><div class="hv-quiz-question-top"><span class="hv-quiz-question-number">Câu ${displayIndex+1}</span><span class="hv-quiz-points">${Number(q.points)||1} điểm</span></div><div class="hv-quiz-question-text">${hvQuizRichHTML(q.text||'',a)}</div><div class="hv-quiz-options">${opts.map((o,j)=>`<label class="hv-quiz-option"><input type="${q.multipleCorrect?'checkbox':'radio'}" name="${name}" value="${o.index}" onchange="hvQuizUpdateSheet()"><span class="hv-quiz-option-letter">${String.fromCharCode(65+o.index)}</span><span class="hv-quiz-option-content">${hvQuizRichHTML(o.text,a)}</span><i class="fa-solid fa-check hv-quiz-option-check"></i></label>`).join('')}</div>${q.multipleCorrect?'<p class="hv-quiz-question-hint">Câu này có thể chọn nhiều phương án.</p>':''}</article>`;
     }
-    return `<article id="hvQuizQuestion-${displayIndex}" class="hv-quiz-question-card"><div class="hv-quiz-question-top"><span class="hv-quiz-question-number">Câu ${displayIndex+1} · Đúng/Sai</span><span class="hv-quiz-points">${Number(q.points)||1} điểm</span></div><div class="hv-quiz-question-text">${escapeHtml(hvQuizCleanText(q.text||''))}</div><div class="hv-quiz-options hv-quiz-tf-options"><label class="hv-quiz-option"><input type="radio" name="${name}" value="true" onchange="hvQuizUpdateSheet()"><span class="hv-quiz-option-letter">Đ</span><span class="hv-quiz-option-content">Đúng</span><i class="fa-solid fa-check hv-quiz-option-check"></i></label><label class="hv-quiz-option"><input type="radio" name="${name}" value="false" onchange="hvQuizUpdateSheet()"><span class="hv-quiz-option-letter">S</span><span class="hv-quiz-option-content">Sai</span><i class="fa-solid fa-check hv-quiz-option-check"></i></label></div></article>`;
+    return `<article id="hvQuizQuestion-${displayIndex}" class="hv-quiz-question-card"><div class="hv-quiz-question-top"><span class="hv-quiz-question-number">Câu ${displayIndex+1} · Đúng/Sai</span><span class="hv-quiz-points">${Number(q.points)||1} điểm</span></div><div class="hv-quiz-question-text">${hvQuizRichHTML(q.text||'',a)}</div><div class="hv-quiz-options hv-quiz-tf-options"><label class="hv-quiz-option"><input type="radio" name="${name}" value="true" onchange="hvQuizUpdateSheet()"><span class="hv-quiz-option-letter">Đ</span><span class="hv-quiz-option-content">Đúng</span><i class="fa-solid fa-check hv-quiz-option-check"></i></label><label class="hv-quiz-option"><input type="radio" name="${name}" value="false" onchange="hvQuizUpdateSheet()"><span class="hv-quiz-option-letter">S</span><span class="hv-quiz-option-content">Sai</span><i class="fa-solid fa-check hv-quiz-option-check"></i></label></div></article>`;
 }
 function renderHVQuizAttempt(a){
     if(!a)return;hvQuizCurrentAssignmentId=a.id;const box=document.getElementById('hvQuizQuestionList'),title=document.getElementById('hvQuizAttemptTitle'),meta=document.getElementById('hvQuizAttemptMeta');if(!box)return;
     if(title)title.textContent=a.title||'Bài kiểm tra';if(meta)meta.textContent=(getClassLabel(a.classId)||'')+' · Hạn nộp '+formatDeadline(a.deadline)+' · '+(a.timeLimit>0?a.timeLimit+' phút':'Không giới hạn thời gian');
     const refs=hvQuizQuestionRefs(a);box.innerHTML=refs.map((ref,i)=>hvRenderQuizQuestion(ref,i)).join('')||'<p class="p-6 text-center text-sm text-ink-500">Đề này chưa có câu hỏi trắc nghiệm.</p>';
-    hvQuizUpdateSheet();
+    hvQuizUpdateSheet();if(typeof hvRenderExamMath==='function')hvRenderExamMath(box);
 }
 function hvConfirmQuizSubmit(){const a=assignmentsData.find(x=>x.id===hvQuizCurrentAssignmentId);if(!a)return;const refs=hvQuizQuestionRefs(a),missing=refs.filter(r=>!hvQuizIsAnswered(r)).length;const msg=missing?'Còn '+missing+' câu chưa trả lời. Em vẫn muốn nộp bài?':'Em đã trả lời tất cả câu hỏi. Xác nhận nộp bài?';const submit=()=>handleStudentSubmitHomework({preventDefault(){}});if(typeof showConfirm==='function')showConfirm('Nộp bài kiểm tra',msg,submit);else if(confirm(msg))submit();}
 function renderMCQForStudent(mcqs){const a=document.getElementById('mcqArea');a.classList.remove('hidden');a.innerHTML=`<h3 class="font-bold text-sm flex items-center gap-2"><i class="fa-solid fa-list-check text-cyan-700"></i> Trắc nghiệm</h3>`+mcqs.map((q,i)=>`<div class="bg-paper-50 rounded-xl p-4 border border-ink-100 space-y-2"><p class="font-bold text-sm">Câu ${i+1}: ${escapeHtml(q.text)}</p><div class="grid grid-cols-1 md:grid-cols-2 gap-2">${q.options.map((o,j)=>`<label class="flex items-center gap-2 p-2 bg-white border border-ink-100 rounded-lg cursor-pointer"><input type="radio" name="mcq-${i}" value="${j}" class="accent-red-600"><span class="text-xs">${String.fromCharCode(65+j)}. ${escapeHtml(hvQuizCleanText(o))}</span></label>`).join('')}</div></div>`).join('');}
