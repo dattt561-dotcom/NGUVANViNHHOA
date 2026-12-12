@@ -293,7 +293,7 @@ const SupabaseDB = {
         else if(tb==='materials'){ if(ev==='DELETE') materialsData = drop(materialsData); else if(D) put(materialsData,D); else return false; hvSaveMaterials(); }
         else if(tb==='class_surveys'){
             if(ev==='DELETE') classSurveysData=classSurveysData.filter(function(x){return x.id!==id;});
-            else if(row) { const x={id:row.id,creatorId:row.creator_id,title:row.title,description:row.description||'',targetClassIds:row.target_class_ids||[],questions:row.questions||[],status:row.status,allowAnonymous:false,opensAt:row.opens_at,closesAt:row.closes_at,createdAt:row.created_at,updatedAt:row.updated_at}; const i=classSurveysData.findIndex(function(v){return v.id===x.id;}); if(i<0)classSurveysData.push(x);else classSurveysData[i]=x; }
+            else if(row) { const x={id:row.id,creatorId:row.creator_id,title:row.title,description:row.description||'',targetClassIds:row.target_class_ids||[],questions:row.questions||[],isQuiz:!!row.is_quiz,status:row.status,allowAnonymous:false,opensAt:row.opens_at,closesAt:row.closes_at,createdAt:row.created_at,updatedAt:row.updated_at}; const i=classSurveysData.findIndex(function(v){return v.id===x.id;}); if(i<0)classSurveysData.push(x);else classSurveysData[i]=x; }
             else return false;
         }
         else if(tb==='class_survey_responses'){
@@ -309,7 +309,7 @@ const SupabaseDB = {
         const byTs = function(k, dir){ return function(a,b){ return dir*((a[k]||0)-(b[k]||0)); }; };
         if(d.classes && (d.classes.length || currentUser)) classesData = d.classes.map(function(c){ return { id:c.id, name:c.name, code:c.code, teacherCode:c.teacher_code, grade:c.grade, createdAt:c.created_at }; });
         if(d.class_teachers) classTeachersData = d.class_teachers.map(function(x){ return {classId:x.class_id,teacherCode:x.teacher_code,assignedBy:x.assigned_by,createdAt:x.created_at}; });
-        if(d.class_surveys) classSurveysData = d.class_surveys.map(function(x){ return {id:x.id,creatorId:x.creator_id,title:x.title,description:x.description||'',targetClassIds:x.target_class_ids||[],questions:x.questions||[],status:x.status,allowAnonymous:false,opensAt:x.opens_at,closesAt:x.closes_at,createdAt:x.created_at,updatedAt:x.updated_at}; });
+        if(d.class_surveys) classSurveysData = d.class_surveys.map(function(x){ return {id:x.id,creatorId:x.creator_id,title:x.title,description:x.description||'',targetClassIds:x.target_class_ids||[],questions:x.questions||[],isQuiz:!!x.is_quiz,status:x.status,allowAnonymous:false,opensAt:x.opens_at,closesAt:x.closes_at,createdAt:x.created_at,updatedAt:x.updated_at}; });
         if(d.class_survey_responses) classSurveyResponsesData = d.class_survey_responses.map(function(x){ return {id:x.id,surveyId:x.survey_id,respondentId:x.respondent_id,studentId:x.student_id,classId:x.class_id,answers:x.answers||{},submittedAt:x.submitted_at}; });
         if(d.students && (d.students.length || currentUser)) studentsData = d.students.map(function(s){ return {
             id:s.id, name:s.name, classId:s.class_id,
