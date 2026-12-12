@@ -17,6 +17,10 @@ function hvPullSignal(tableName){
 const HV_SUPABASE_URL = 'https://nehjwjmgmxkgxujcpric.supabase.co';
 const HV_SUPABASE_ANON_KEY = 'eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6Im5laGp3am1nbXhrZ3h1amNwcmljIiwicm9sZSI6ImFub24iLCJpYXQiOjE3OTIwNDc3MDEsImV4cCI6MjEwNzYyMzcwMX0.3tgfX26YiEqGhmDkKjESxfLizCnTlaXKFtLmVCzS5sw';
 
+var classTeachersData = [];
+var classSurveysData = [];
+var classSurveyResponsesData = [];
+
 const SupabaseDB = {
     LS_URL:'hv_supabase_url', LS_KEY:'hv_supabase_anon_key', client:null, online:false, authUser:null, connectionState:'unconfigured', lastSyncResult:null, lastPullErrors:[],
     getUrl(){ return HV_SUPABASE_URL || safeGetItem(this.LS_URL,'') || ''; },
@@ -55,27 +59,21 @@ const SupabaseDB = {
             return { ok:true, user:data.user, session:data.session, profile };
         }catch(e){ return { ok:false, error:e.message }; }
     },
-    async signUpTeacher({email, password, name, teacherCode, school}){
+    async signUpStudent({email, password, name}){
         if(!this.client) this.init();
         if(!this.client) return {ok:false, error:'Chưa cấu hình Supabase'};
         try{
+            // Role is intentionally omitted. The server trigger provisions new public signups as students.
             const { data, error } = await this.client.auth.signUp({
-                email, password,
-                options:{ data:{ full_name:name, role:'teacher', teacher_code:teacherCode, school:school||'THCS & THPT Vĩnh Hòa' } }
+                email:String(email||'').trim().toLowerCase(), password,
+                options:{ data:{ full_name:String(name||'').trim(), school:'THCS & THPT Vĩnh Hòa' } }
             });
             if(error) throw error;
-            try{
-                await this.saveTeacherRow({ email, name, teacher_code:teacherCode, school:school||'THCS & THPT Vĩnh Hòa', auth_user_id: data.user?.id || null });
-            }catch(te){ console.warn('teachers row', te); }
-            if(data.user){
-                await this.client.from('profiles').upsert([{
-                    id:data.user.id, email, full_name:name,
-                    role:'teacher', // Quyền quản trị chỉ được cấp bởi superadmin hiện hữu.
-                    teacher_code:teacherCode, school:school||'THCS & THPT Vĩnh Hòa'
-                }], { onConflict:'id' });
-            }
-            return { ok:true, data };
-        }catch(e){ return { ok:false, error:e.message }; }
+            return {ok:true,data};
+        }catch(e){return {ok:false,error:e.message||'Không tạo được tài khoản học sinh.'};}
+    },
+    async signUpTeacher(){
+        return {ok:false,error:'Không cho phép tự đăng ký vai trò giáo viên. Nhà trường cần tạo hồ sơ giáo viên trước.'};
     },
     async signOut(){
         if(!this.client) return;
@@ -99,83 +97,9 @@ const SupabaseDB = {
             if(error) throw error;
         }
     },
-    async upsertAccounts(list, ignore){
-        list = Array.isArray(list) ? list : [list];
-        if(!list.length) return;
-        const dup = function(e){ return e && (e.code==='23505' || /duplicate|unique/i.test(e.message||'')); };
-        const r = await this.client.from('student_accounts').upsert(list.map(function(a){ return SupabaseDB.row.accounts(a); }), { onConflict:'id', ignoreDuplicates: !!ignore });
-        if(!r.error) return;
-        if(!dup(r.error)) throw r.error;
-        for(const a of list){
-            for(let t=0;t<10;t++){
-                const e = await this.client.from('student_accounts').upsert([this.row.accounts(a)], { onConflict:'id', ignoreDuplicates: !!ignore });
-                if(!e.error) break;
-                if(!dup(e.error) || t===9) throw e.error;
-                const m = e.error.message || '';
-                if(/email/i.test(m)){ const p = String(a.email).split('@'); a.email = p[0].replace(/\d{2,3}$/,'') + (Math.floor(Math.random()*900)+100) + '@' + (p[1]||'edu.vn'); }
-                else if(/parent/i.test(m)){ a.parentCode = 'PH-' + String(a.studentId).replace(/[^A-Z0-9]/gi,'').toUpperCase().slice(0,6) + '-' + Math.random().toString(36).slice(2,6).toUpperCase(); }
-                else throw e.error;
-            }
-        }
-    },
-    _healT:null, _healBusy:false, _healLast:0,
-    _scheduleHeal(){
-        if(typeof currentUser==='undefined' || !currentUser || typeof isTeacherRole!=='function' || !isTeacherRole()) return;
-        clearTimeout(this._healT);
-        const self = this;
-        this._healT = setTimeout(function(){
-            if(self._healBusy || Date.now()-self._healLast < 45000) return;
-            self.healAccounts().then(function(r){ if(r && (r.pushed||r.adopted)){ try{ showToast(r.adopted?('Đã đồng bộ '+r.adopted+' tài khoản học sinh theo Cloud ✓'):('Đã tự lưu '+r.pushed+' tài khoản học sinh lên Cloud ✓'),'success'); renderStudentTable(); }catch(_){} } }).catch(function(e){ console.warn('heal accounts', e); });
-        }, 2500);
-    },
-    async healAccounts(force){
-        if(this._healBusy || !this.client || !this.online) return {created:0,pushed:0,adopted:0};
-        this._healBusy = true;
-        try{
-            const vis = getVisibleClassIds();
-            const studs = studentsData.filter(function(s){ return vis.indexOf(s.classId)!==-1; });
-            if(!studs.length) return {created:0,pushed:0,adopted:0};
-            const accounts = getStudentAccounts().slice();
-            const cloud = {};
-            const classIds = Array.from(new Set(studs.map(function(s){ return s.classId; })));
-            for(const cid of classIds){
-                const r = await this.client.from('student_accounts').select('id,student_id,class_id,teacher_code,email,password_plain,parent_code,parent_password').eq('class_id', cid).limit(5000);
-                if(!r.error && r.data) r.data.forEach(function(x){ cloud[x.id] = x; });
-            }
-            // 1) Cloud là nguồn đúng: nhận lại tài khoản đã có trên Cloud (không tạo mới đè lên, tránh lệch giữa các máy)
-            let adopted = 0;
-            studs.forEach(function(st){
-                const c = cloud[st.id+'__'+st.classId];if(!c) return;
-                const acc = { studentId:st.id, classId:st.classId, teacherCode:c.teacher_code||'', email:c.email, password:c.password_plain, parentCode:c.parent_code, parentPassword:c.parent_password };
-                const i = accounts.findIndex(function(a){ return a.studentId===st.id && a.classId===st.classId; });
-                if(i<0){ accounts.push(acc); adopted++; }
-                else if(accounts[i].email!==acc.email || accounts[i].password!==acc.password){ accounts[i] = Object.assign({}, accounts[i], acc); adopted++; }
-            });
-            // 2) Chỉ tạo mới cho học sinh chưa có tài khoản ở cả máy lẫn Cloud
-            const created = [];
-            studs.forEach(function(st){
-                if(!accounts.some(function(a){ return a.studentId===st.id && a.classId===st.classId; })){
-                    const tc = (getClassById(st.classId)||{}).teacherCode || '';
-                    const taken = accounts.concat(created).map(function(x){ return x.email; });
-                    created.push(generateStudentAccount(st.id, st.name, st.classId, tc, taken));
-                }
-            });
-            const mine = accounts.concat(created).filter(function(a){ return studs.some(function(st){ return st.id===a.studentId && st.classId===a.classId; }); });
-            const missing = mine.filter(function(a){ return !cloud[a.studentId+'__'+a.classId]; });
-            if(missing.length) await this.upsertAccounts(missing, true);
-            if(created.length || adopted || missing.length){
-                const all = accounts.concat(created);
-                saveStudentAccounts(all);
-                const pc = getParentCodes();
-                all.forEach(function(a){ if(a.parentCode) pc[a.parentCode] = { studentId:a.studentId, classId:a.classId, password:a.parentPassword }; });
-                saveParentCodes(pc);
-            }
-            return {created:created.length, pushed:missing.length, adopted:adopted};
-        }catch(e){
-            showCloudStatus('Không đồng bộ được tài khoản HS với Cloud: '+(e && e.message ? e.message : e),'error');
-            return {created:0,pushed:0,adopted:0};
-        }finally{ this._healBusy=false; this._healLast=Date.now(); }
-    },
+    async upsertAccounts(){ throw new Error('KHTN HUB 6.2.5 đã ngừng ghi tài khoản/mật khẩu cấp sẵn. Dữ liệu legacy hiện có được giữ nguyên.'); },
+    _scheduleHeal(){ /* Legacy student_accounts auto-provisioning intentionally disabled in 6.2.5. */ },
+    async healAccounts(){ return {created:0,pushed:0,adopted:0,disabled:true}; },
     async insert(table, row){
         const { error } = await this.client.from(table).insert([row]);
         if(error) throw error;
@@ -231,7 +155,7 @@ const SupabaseDB = {
             ['id','title','topic','type','classId','teacherCode','answerKey','rubricGuide','deadline','attachments','createdBy','createdAt'].forEach(function(k){ delete rest[k]; });
             return {
                 id:a.id, title:a.title, topic:a.topic, type:a.type, class_id:a.classId,
-                teacher_code:a.teacherCode || (typeof getClassById==='function' && getClassById(a.classId) ? getClassById(a.classId).teacherCode : null) || (currentUser && currentUser.teacherCode) || null,
+                teacher_code:a.teacherCode || (currentUser && currentUser.teacherCode) || null,
                 answer_key:a.answerKey, rubric_guide:a.rubricGuide, deadline:a.deadline || null,
                 attachments:a.attachments || [], created_by:a.createdBy, created_at:a.createdAt || new Date().toISOString(),
                 data:rest
@@ -239,10 +163,10 @@ const SupabaseDB = {
         },
         submissions(s){
             const rest = Object.assign({}, s);
-            ['id','studentId','studentName','assignmentId','classId','content','type','topic','score','comment','gradedBy','gradedAt','attachments','status','createdAt'].forEach(function(k){ delete rest[k]; });
+            ['id','studentId','studentName','assignmentId','classId','teacherCode','content','type','topic','score','comment','gradedBy','gradedAt','attachments','status','createdAt'].forEach(function(k){ delete rest[k]; });
             return {
                 id:s.id, student_id:s.studentId || null, student_name:s.studentName || 'unknown',
-                assignment_id:s.assignmentId || null, class_id:s.classId || null,
+                assignment_id:s.assignmentId || null, class_id:s.classId || null, teacher_code:s.teacherCode || null,
                 content:s.content || '', type:s.type || '', topic:s.topic || '',
                 score:(s.score===undefined?null:s.score), comment:s.comment || null,
                 graded_by:s.gradedBy || null, graded_at:s.gradedAt || null,
@@ -250,10 +174,6 @@ const SupabaseDB = {
                 created_at:s.createdAt || new Date().toISOString(), data:rest
             };
         },
-        accounts(a){ return {
-            id:a.studentId+'__'+a.classId, student_id:a.studentId, class_id:a.classId, teacher_code:a.teacherCode || null,
-            email:a.email, password_plain:a.password, parent_code:a.parentCode, parent_password:a.parentPassword
-        }; },
         extra(o, id){ return { id:String(id!=null ? id : o.id), data:o, updated_at:new Date().toISOString() }; }
     },
     _needFull(){
@@ -269,10 +189,15 @@ const SupabaseDB = {
         if(!this.client) return {ok:false, data:{}, errors:[{table:'Supabase',code:'NO_CLIENT',message:'Chưa khởi tạo được Supabase client'}]};
         const out = {}; let any = false; const errors = [];
         const full = !only && this._needFull();
-        const names = only || (full ? ['classes','students','assignments','submissions','teachers','student_accounts'].concat(this.TABLES_X) : ['community_posts']);
+        const names = only || (full ? ['classes','students','assignments','submissions','teachers','class_teachers','class_surveys','class_survey_responses'].concat(this.TABLES_X) : ['community_posts']);
         await Promise.all(names.map(async function(t){
             try{
-                const q = SupabaseDB.client.from(t).select('*');
+                // Students/parents read a sanitized assignment view. Direct table access
+                // is reserved for teachers/admins so answer_key and correct options stay private.
+                const learner = typeof currentUser!=='undefined' && currentUser &&
+                    (currentUser.role==='student' || currentUser.role==='parent');
+                const sourceTable = t==='assignments' && learner ? 'hv_student_assignments_625' : t;
+                const q = SupabaseDB.client.from(sourceTable).select('*');
                 const pullSignal = hvPullSignal(t);
                 const request = pullSignal && typeof q.abortSignal === 'function' ? q.abortSignal(pullSignal) : q;
                 const { data, error } = await request;
@@ -349,6 +274,14 @@ const SupabaseDB = {
     },
     _applyPayload(tb, p){
         const ev = p.eventType, row = (ev==='DELETE') ? p.old : p.new;
+        if(tb==='class_teachers'){
+            if(!row||!row.class_id||!row.teacher_code)return false;
+            const match=function(x){return String(x.classId)===String(row.class_id)&&String(x.teacherCode)===String(row.teacher_code);};
+            if(ev==='DELETE')classTeachersData=classTeachersData.filter(function(x){return !match(x);});
+            else{const x={classId:row.class_id,teacherCode:row.teacher_code,assignedBy:row.assigned_by||null,createdAt:row.created_at||null};const i=classTeachersData.findIndex(match);if(i<0)classTeachersData.push(x);else classTeachersData[i]=x;}
+            this._saveSoon();
+            return true;
+        }
         if(!row || row.id==null) return false;
         const id = String(row.id), D = row.data;
         const put = function(arr, obj){ const i = arr.findIndex(function(x){ return String(x.id)===id; }); if(i>=0) arr[i]=obj; else arr.push(obj); return arr; };
@@ -358,6 +291,16 @@ const SupabaseDB = {
         else if(tb==='community_posts'){ if(ev==='DELETE') communityPosts = drop(communityPosts); else if(D) put(communityPosts,D); else return false; try{ cmPersist(); }catch(_){} }
         else if(tb==='khbd'){ if(ev==='DELETE') khbdList = drop(khbdList); else if(D) put(khbdList,D); else return false; }
         else if(tb==='materials'){ if(ev==='DELETE') materialsData = drop(materialsData); else if(D) put(materialsData,D); else return false; hvSaveMaterials(); }
+        else if(tb==='class_surveys'){
+            if(ev==='DELETE') classSurveysData=classSurveysData.filter(function(x){return x.id!==id;});
+            else if(row) { const x={id:row.id,creatorId:row.creator_id,title:row.title,description:row.description||'',targetClassIds:row.target_class_ids||[],questions:row.questions||[],status:row.status,allowAnonymous:false,opensAt:row.opens_at,closesAt:row.closes_at,createdAt:row.created_at,updatedAt:row.updated_at}; const i=classSurveysData.findIndex(function(v){return v.id===x.id;}); if(i<0)classSurveysData.push(x);else classSurveysData[i]=x; }
+            else return false;
+        }
+        else if(tb==='class_survey_responses'){
+            if(ev==='DELETE') classSurveyResponsesData=classSurveyResponsesData.filter(function(x){return x.id!==id;});
+            else if(row) { const x={id:row.id,surveyId:row.survey_id,respondentId:row.respondent_id,studentId:row.student_id,classId:row.class_id,answers:row.answers||{},submittedAt:row.submitted_at}; const i=classSurveyResponsesData.findIndex(function(v){return v.id===x.id;}); if(i<0)classSurveyResponsesData.push(x);else classSurveyResponsesData[i]=x; }
+            else return false;
+        }
         else return false;
         this._saveSoon();
         return true;
@@ -365,6 +308,9 @@ const SupabaseDB = {
     _applyPulled(d){
         const byTs = function(k, dir){ return function(a,b){ return dir*((a[k]||0)-(b[k]||0)); }; };
         if(d.classes && (d.classes.length || currentUser)) classesData = d.classes.map(function(c){ return { id:c.id, name:c.name, code:c.code, teacherCode:c.teacher_code, grade:c.grade, createdAt:c.created_at }; });
+        if(d.class_teachers) classTeachersData = d.class_teachers.map(function(x){ return {classId:x.class_id,teacherCode:x.teacher_code,assignedBy:x.assigned_by,createdAt:x.created_at}; });
+        if(d.class_surveys) classSurveysData = d.class_surveys.map(function(x){ return {id:x.id,creatorId:x.creator_id,title:x.title,description:x.description||'',targetClassIds:x.target_class_ids||[],questions:x.questions||[],status:x.status,allowAnonymous:false,opensAt:x.opens_at,closesAt:x.closes_at,createdAt:x.created_at,updatedAt:x.updated_at}; });
+        if(d.class_survey_responses) classSurveyResponsesData = d.class_survey_responses.map(function(x){ return {id:x.id,surveyId:x.survey_id,respondentId:x.respondent_id,studentId:x.student_id,classId:x.class_id,answers:x.answers||{},submittedAt:x.submitted_at}; });
         if(d.students && (d.students.length || currentUser)) studentsData = d.students.map(function(s){ return {
             id:s.id, name:s.name, classId:s.class_id,
             tx1:s.tx1, tx2:s.tx2, tx3:s.tx3, tx4:s.tx4, gk:s.gk, ck:s.ck, tbm:s.tbm,
@@ -378,7 +324,7 @@ const SupabaseDB = {
         }); }).sort(function(a,b){ return String(b.createdAt||'').localeCompare(String(a.createdAt||'')); });
         if(d.submissions && (d.submissions.length || currentUser)) submissionsData = d.submissions.map(function(s){ return Object.assign({}, s.data || {}, {
             id:s.id, studentId:s.student_id, studentName:s.student_name, assignmentId:s.assignment_id,
-            classId:s.class_id, content:s.content, type:s.type, topic:s.topic, score:s.score,
+            classId:s.class_id, teacherCode:s.teacher_code, content:s.content, type:s.type, topic:s.topic, score:s.score,
             comment:s.comment, gradedBy:s.graded_by, gradedAt:s.graded_at,
             attachments:s.attachments || [],
             status:(s.status==='GRADED' || (s.score!==null && s.score!==undefined)) ? 'GRADED' : 'UNGRADED',
@@ -387,20 +333,10 @@ const SupabaseDB = {
         }); }).sort(function(a,b){ return String(b.createdAt||'').localeCompare(String(a.createdAt||'')); });
         if(d.teachers && (d.teachers.length || currentUser)){
             const reg = {};
-            d.teachers.forEach(function(t){ if(t.teacher_code) reg[t.teacher_code] = { id:t.id, name:t.name, email:t.email, school:t.school || '' }; });
+            d.teachers.forEach(function(t){ if(t.teacher_code) reg[t.teacher_code] = { id:t.id, name:t.name, email:t.email, school:t.school || '', authUserId:t.auth_user_id || null }; });
             saveTeacherRegistry(reg);
         }
-        if(d.student_accounts && (d.student_accounts.length || currentUser)){
-            const acc = d.student_accounts.map(function(a){ return {
-                studentId:a.student_id, classId:a.class_id, teacherCode:a.teacher_code,
-                email:a.email, password:a.password_plain, parentCode:a.parent_code,
-                parentPassword:a.parent_password, taken:!!a.taken
-            }; });
-            saveStudentAccounts(acc);
-            const pc = {};
-            acc.forEach(function(a){ if(a.parentCode) pc[a.parentCode] = { studentId:a.studentId, classId:a.classId, password:a.parentPassword }; });
-            saveParentCodes(pc);
-        }
+        // 6.2.5 deliberately does not pull/render legacy plaintext student credentials.
         const dat = function(rows){ return rows.map(function(x){ return x.data; }).filter(Boolean); };
         if(d.discussions) discussionData = dat(d.discussions).sort(byTs('ts',-1));
         if(d.chat_messages) chatData = dat(d.chat_messages).sort(byTs('ts',1));
@@ -438,6 +374,9 @@ const SupabaseDB = {
         classes(){ this._safe(function(){ if(isTeacherRole()) renderClasses(); }); this._safe(populateClassFilterDropdowns); },
         submissions(){ this._safe(renderSubmissionsTable); this._safe(renderMySubmissionsList); },
         assignments(){ this._safe(function(){ if(isTeacherRole()) renderAssignments(); else renderStudentAssignmentsFiltered(); }); },
+        class_teachers(){ const self=this; this._safe(function(){ if(isTeacherRole()) renderClasses(); }); this._safe(populateClassFilterDropdowns); this._safe(populateClassDropdowns); },
+        class_surveys(){ this._safe(function(){ if(typeof renderHVSuvveys==='function') renderHVSuvveys(); }); },
+        class_survey_responses(){ this._safe(function(){ if(typeof renderHVSuvveys==='function') renderHVSuvveys(); }); },
         discussions(){ const self=this; this._safe(function(){ if(self._visible('tab-discussion') && discTab==='topics') renderDiscussion(); }); },
         chat_messages(){ this._safe(function(){ const sl=document.getElementById('callClassSelect'); if(sl&&sl.value) updateCallRoomId(); }); this._safe(function(){ if(typeof discTab!=='undefined' && discTab==='livechat' && document.getElementById('chatInput')){ const el=document.getElementById('chatInput'); const keep=el.value; renderLiveChat(); const n=document.getElementById('chatInput'); if(n) n.value=keep; } }); },
         khbd(){ this._safe(renderKHBDList); },
@@ -459,7 +398,7 @@ const SupabaseDB = {
         if(!this.client || !this.online) return false;
         const self = this;
         const groups = [
-            ['hv-realtime', ['teachers','students','classes','submissions','assignments','discussions','chat_messages','khbd']],
+            ['hv-realtime', ['teachers','students','classes','class_teachers','submissions','assignments','class_surveys','class_survey_responses','discussions','chat_messages','khbd']],
             ['hv-realtime-extra', ['rewards','schedule','grade_history']],
             ['hv-realtime-community', ['community_posts','feedback']],
             ['hv-realtime-materials', ['materials']]
