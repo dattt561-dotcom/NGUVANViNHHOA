@@ -1,4 +1,4 @@
-/* Physics Hub 6.2.5.18 — assignment Exam Runner, Auth linking and Realtime hardening.
+/* Physics Hub 6.2.5.20 — assignment Exam Runner, Auth linking and Realtime hardening.
    Uses the existing two-column parser, existing quiz UI, current profile/roster RPCs,
    and the existing sanitized student assignment view. No SQL/schema changes. */
 (function (window, document) {
@@ -9,6 +9,17 @@
   if (!Array.isArray(window.classTeachersData)) window.classTeachersData = [];
   var classTeachersData = window.classTeachersData;
   try { if (typeof window.classTeachersData === 'undefined') window.classTeachersData = classTeachersData; } catch (_) {}
+
+  // Core 03 exposes this singleton on window; retain a lexical fallback for
+  // older open tabs where that bridge has not yet been refreshed.
+  function hv47GetSupabaseDB() {
+    var db = window.SupabaseDB || (typeof SupabaseDB !== 'undefined' ? SupabaseDB : null);
+    if (db && !window.SupabaseDB) window.SupabaseDB = db;
+    if (db && !db.client && typeof db.init === 'function') {
+      try { db.init(); } catch (error) { console.warn('[PhysicsHub] Supabase lazy init failed', error); }
+    }
+    return db;
+  }
 
   function hv47NormType(value) {
     return String(value || '').trim().normalize('NFD').replace(/[\u0300-\u036f]/g, '')
@@ -202,7 +213,7 @@
         if (answer) essayLines.push(ref.label + ':\n' + answer);
       });
       var essayText = essayLines.join('\n\n');
-      var db = window.SupabaseDB, originalRow = db && db.row && db.row.submissions, originalRpc = db && db.client && db.client.rpc;
+      var db = hv47GetSupabaseDB(), originalRow = db && db.row && db.row.submissions, originalRpc = db && db.client && db.client.rpc;
       try {
         if (originalRow) db.row.submissions = function (submission) {
           var content = [String(submission.content || '').trim(), essayText].filter(Boolean).join('\n\n');
@@ -243,7 +254,7 @@
     var password = String(document.getElementById('regStudentPassword') && document.getElementById('regStudentPassword').value || '');
     var classCode = String(document.getElementById('regStudentClassCode') && document.getElementById('regStudentClassCode').value || '').trim().toUpperCase().replace(/\s+/g, '');
     if (name.length < 2 || name.length > 80 || !email || !classCode || password.length < 8) { window.showToast && window.showToast('Nhập họ tên, email, mật khẩu tối thiểu 8 ký tự và mã lớp.', 'error'); return; }
-    var db = window.SupabaseDB;
+    var db = hv47GetSupabaseDB();
     if (!db || !db.online || !db.client) { window.showToast && window.showToast('Cần kết nối Supabase để tạo hoặc ghép tài khoản học sinh.', 'error'); return; }
     var duplicateAccount = false;
     try {
@@ -305,7 +316,7 @@
     return String((select && select.value) || window.cmClassId || '').trim();
   }
   async function hv47RefreshRosterStatus(classId) {
-    var db = window.SupabaseDB, host = document.getElementById('cmStudentsView');
+    var db = hv47GetSupabaseDB(), host = document.getElementById('cmStudentsView');
     if (!db || !db.client || !classId || !host) return;
     try {
       var result = await db.client.rpc('hv_teacher_class_roster', { p_class_id: String(classId) });
@@ -359,7 +370,10 @@
     var email = String(document.getElementById('loginEmail') && document.getElementById('loginEmail').value || '').trim().toLowerCase();
     var password = String(document.getElementById('loginPassword') && document.getElementById('loginPassword').value || '');
     var classCode = String(document.getElementById('loginRoleCode') && document.getElementById('loginRoleCode').value || window.__hvPendingLoginCode || window.__hvPortalLoginCode || '').trim().toUpperCase().replace(/\\s+/g, '');
-    var db = window.SupabaseDB;
+    var db = hv47GetSupabaseDB();
+    if (db && (!db.client || !db.online) && typeof db.init === 'function' && (typeof navigator==='undefined' || navigator.onLine !== false)) {
+      try { db.init(); } catch (initError) { console.warn('[PhysicsHub] Supabase init at student login failed', initError); }
+    }
     if (!email || !password || !classCode) {
       window.showToast && window.showToast('Nhập email, mật khẩu và mã lớp để đăng nhập học sinh.', 'error');
       return;
@@ -432,7 +446,7 @@
     }
   }
   function hv47EnsureRealtimeChannel() {
-    var db = window.SupabaseDB;
+    var db = hv47GetSupabaseDB();
     if (!db || !db.client || !db.online || hv47RealtimeStarted || hv47RealtimeChannel) return hv47RealtimeChannel;
     try {
       var channel = db.client.channel('hv-assignment-sync-62519', { config: { broadcast: { self: false } } });
@@ -458,9 +472,10 @@
       return { error: error && error.message || String(error) };
     });
   };
-  if (window.SupabaseDB && typeof window.SupabaseDB.startRealtime === 'function') {
-    var hv47OldStartRealtime = window.SupabaseDB.startRealtime.bind(window.SupabaseDB);
-    window.SupabaseDB.startRealtime = function () {
+  var hv47RealtimeDb = hv47GetSupabaseDB();
+  if (hv47RealtimeDb && typeof hv47RealtimeDb.startRealtime === 'function') {
+    var hv47OldStartRealtime = hv47RealtimeDb.startRealtime.bind(hv47RealtimeDb);
+    hv47RealtimeDb.startRealtime = function () {
       var result = hv47OldStartRealtime.apply(this, arguments);
       hv47EnsureRealtimeChannel();
       return result;
