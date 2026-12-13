@@ -1,4 +1,4 @@
-/* Physics Hub 6.2.5.21 — assignment Exam Runner, Auth linking and Realtime hardening.
+/* Physics Hub 6.2.5.22 — lexical/global state bridge and MathType source preservation.
    Uses the existing two-column parser, existing quiz UI, current profile/roster RPCs,
    and the existing sanitized student assignment view. No SQL/schema changes. */
 (function (window, document) {
@@ -21,10 +21,33 @@
     return db;
   }
 
-  function hv47CurrentAssignmentId() {
-    try { if (typeof currentAssignmentContext !== 'undefined') return currentAssignmentContext; } catch (_) {}
+  // Prefer the application's top-level lexical bindings. Top-level `let`/`const`
+  // are not properties of window, so a window-only lookup can make a valid exam
+  // appear missing and prevent the Azota runner from opening.
+  function hv47GetAssignments() {
+    try {
+      if (typeof assignmentsData !== 'undefined' && Array.isArray(assignmentsData)) return assignmentsData;
+    } catch (_) {}
+    return Array.isArray(window.assignmentsData) ? window.assignmentsData : [];
+  }
+  function hv47GetSubmissions() {
+    try {
+      if (typeof submissionsData !== 'undefined' && Array.isArray(submissionsData)) return submissionsData;
+    } catch (_) {}
+    return Array.isArray(window.submissionsData) ? window.submissionsData : [];
+  }
+  function hv47GetAssignmentContext() {
+    try {
+      if (typeof currentAssignmentContext !== 'undefined' && currentAssignmentContext != null) return currentAssignmentContext;
+    } catch (_) {}
     return window.currentAssignmentContext || null;
   }
+  function hv47SetAssignmentContext(value) {
+    try { if (typeof currentAssignmentContext !== 'undefined') currentAssignmentContext = value; } catch (_) {}
+    window.currentAssignmentContext = value;
+    return value;
+  }
+  function hv47CurrentAssignmentId() { return hv47GetAssignmentContext(); }
 
   function hv47NormType(value) {
     return String(value || '').trim().normalize('NFD').replace(/[\u0300-\u036f]/g, '')
@@ -64,7 +87,15 @@
     [config.sourceImages,a.sourceImages,a.attachments,config.attachments].forEach(function(list){if(Array.isArray(list))items=items.concat(list);});
     var maps=[a.sourceImageRefs,config.sourceImageRefs];
     maps.forEach(function(map){if(map&&typeof map==='object'&&!Array.isArray(map))Object.keys(map).forEach(function(id){var value=map[id];items.push(typeof value==='string'?{id:id,parserImageId:id,path:value,bucket:'assessment-files'}:Object.assign({id:id,parserImageId:id,bucket:'assessment-files'},value||{}));});});
-    var byId=new Map();items.forEach(function(im){if(!im)return;var id=String(im.id||im.parserImageId||im.sourceId||'');if(id&&!/\.wmf(?:$|[?#])/i.test(String(im.name||im.path||''))&&!/wmf/i.test(String(im.type||'')))byId.set(id,Object.assign({},byId.get(id)||{},im,{id:id}));});
+    var byId=new Map();items.forEach(function(im){
+      if(!im)return;
+      var id=String(im.id||im.parserImageId||im.sourceId||''),name=String(im.name||im.path||''),type=String(im.type||im.mime||''),isWmf=/\.wmf(?:$|[?#])/i.test(name)||/wmf/i.test(type);
+      var mathLatex=String(im.mathLatex||'').trim(),dataUrl=String(im.dataUrl||''),url=String(im.url||im.src||''),hasDataUrl=/^data:image\//i.test(dataUrl),hasUrl=/^https?:\/\//i.test(url);
+      // WMF cannot be displayed by browsers, but a MathType equation extracted
+      // from that OLE object is valid content and must never be discarded.
+      if(!id||(isWmf&&!mathLatex&&!hasDataUrl&&!hasUrl))return;
+      byId.set(id,Object.assign({},byId.get(id)||{},im,{id:id}));
+    });
     return Array.from(byId.values());
   }
   function hv47ImageSourceSync(image) {
@@ -77,8 +108,13 @@
     while((match=re.exec(source))){
       var id=String(match[1]),image=images.find(function(item){return String(item.id||item.parserImageId||'')===id;});
       out+=(typeof window.hvExamTextRichHTML==='function'?window.hvExamTextRichHTML(source.slice(last,match.index)):hv47Escape(source.slice(last,match.index)).replace(/\n/g,'<br>'));
-      if(image&&image.mathLatex&&typeof window.hvExamMathSourceHTML==='function')out+=window.hvExamMathSourceHTML(image.mathLatex,false);
-      else {
+      if(image&&String(image.mathLatex||'').trim()){
+        // MathType OLE/WMF tokens are equations, not missing raster images.
+        // Render their LaTeX immediately; hv47RenderRichMedia runs KaTeX on the
+        // inserted DOM before waiting for any private Storage image URLs.
+        if(typeof window.hvExamMathSourceHTML==='function')out+=window.hvExamMathSourceHTML(String(image.mathLatex).trim(),false);
+        else out+=hv47Escape('$'+String(image.mathLatex).trim().replace(/^\$+|\$+$/g,'')+'$');
+      } else {
         var src=hv47ImageSourceSync(image);
         if(src)out+='<img src="'+hv47Escape(src)+'" alt="Hình trong đề" class="max-w-full rounded-lg my-2" loading="lazy">';
         else out+='<span class="hv-student-image-pending" data-hv-image-id="'+hv47Escape(id)+'" aria-label="Hình trong đề">Đang tải hình…</span>';
@@ -250,7 +286,7 @@
   }
   if(typeof window.hvShortAnswerValue!=='function')window.hvShortAnswerValue=hv47ShortValue;
   window.hvRenderQuizQuestion = function (ref, displayIndex) {
-    var assignment=(window.assignmentsData||[]).find(function(x){return String(x.id)===String(window.hvQuizCurrentAssignmentId);});if(!assignment||!ref)return '';
+    var assignment=hv47GetAssignments().find(function(x){return String(x.id)===String(window.hvQuizCurrentAssignmentId);});if(!assignment||!ref)return '';
     var number=Number(ref.sectionNumber)||Number(displayIndex)+1,q=ref.question||{},points=Number(q.points)||1,context=String(q.shared_context||q.sharedContext||q.group_context||'').trim();
     var top='<div class="hv-runner-card-head"><span class="hv-runner-card-number">Câu '+number+(ref.kind==='tfGroup'?' · Đúng/Sai':ref.kind==='short'?' · Trả lời ngắn':ref.kind==='essay'?' · Tự luận':'')+'</span><span class="hv-runner-points">'+points+' điểm</span></div>';
     if(ref.kind==='mcq'){
@@ -277,7 +313,7 @@
   var hv47OldSubmit = window.handleStudentSubmitHomework;
   if (typeof hv47OldSubmit === 'function') {
     window.handleStudentSubmitHomework = async function (event) {
-      var assignment=(window.assignmentsData||[]).find(function(x){return String(x.id)===String(hv47CurrentAssignmentId()||'');});
+      var assignment=hv47GetAssignments().find(function(x){return String(x.id)===String(hv47CurrentAssignmentId()||'');});
       var runnerAnswers={},essayLines=[];
       if(assignment){
         (assignment.mcqs||[]).forEach(function(q,i){var nodes=Array.from(document.querySelectorAll('input[name="mcq-'+i+'"]:checked'));runnerAnswers[i]=q&&q.multipleCorrect?nodes.map(function(n){return Number(n.value);}).filter(Number.isInteger):(nodes.length?Number(nodes[0].value):null);});
@@ -293,7 +329,7 @@
         if(originalRow)db.row.submissions=function(submission){var content=[String(submission.content||'').trim(),essayText].filter(Boolean).join('\n\n');return originalRow.call(this,Object.assign({},submission,{content:content,mcqAnswers:Object.assign({},submission.mcqAnswers||{},runnerAnswers)}));};
         if(originalRpc)db.client.rpc=function(name,args){if(name==='hv_student_submit'&&args&&args.p_payload){args.p_payload.mcqAnswers=Object.assign({},args.p_payload.mcqAnswers||{},runnerAnswers);args.p_payload.content=[String(args.p_payload.content||'').trim(),essayText].filter(Boolean).join('\n\n');}return originalRpc.apply(this,arguments);};
         var result=await hv47OldSubmit.call(this,event);
-        if(assignment&&window.submissionsData){var latest=window.submissionsData.find(function(item){return String(item.assignmentId||'')===String(assignment.id)&&((String(item.studentId||'')===String((window.currentUser||{}).studentId||''))||item.studentName===(window.currentUser||{}).name);});if(latest){latest.mcqAnswers=Object.assign({},latest.mcqAnswers||{},runnerAnswers);if(essayText)latest.content=[String(latest.content||'').trim(),essayText].filter(Boolean).join('\n\n');window.saveLocalData&&window.saveLocalData();}}
+        if(assignment){var learnerSubmissions=hv47GetSubmissions(),latest=learnerSubmissions.find(function(item){return String(item.assignmentId||'')===String(assignment.id)&&((String(item.studentId||'')===String((window.currentUser||{}).studentId||''))||item.studentName===(window.currentUser||{}).name);});if(latest){latest.mcqAnswers=Object.assign({},latest.mcqAnswers||{},runnerAnswers);if(essayText)latest.content=[String(latest.content||'').trim(),essayText].filter(Boolean).join('\n\n');window.saveLocalData&&window.saveLocalData();}}
         return result;
       }finally{
         if(originalRow)db.row.submissions=originalRow;if(originalRpc)db.client.rpc=originalRpc;
@@ -564,16 +600,34 @@
     if(typeof window.showConfirm==='function')window.showConfirm('Thoát phòng làm bài?','Các đáp án chưa nộp sẽ không được gửi. Em có muốn thoát không?',close);else if(window.confirm('Thoát phòng làm bài? Các đáp án chưa nộp sẽ không được gửi.'))close();
   };
   window.hvStartQuizRunner=function(id){
-    try { currentAssignmentContext = id; } catch (_) {} window.currentAssignmentContext = id;
-    var a=(window.assignmentsData||[]).find(function(x){return String(x.id)===String(id);});if(!a)return false;
-    var refs=window.hvQuizQuestionRefs(a)||[];if(!refs.length)return false;
-    if(typeof hv47OldStartSubmit==='function')hv47OldStartSubmit.call(window,id);else{window.currentAssignmentContext=id;window.switchTab&&window.switchTab('submit');}
+    hv47SetAssignmentContext(id);
+    var a=hv47GetAssignments().find(function(x){return String(x.id)===String(id);});
+    if(!a)return false;
+    var isQuiz=typeof window.hvIsQuizAssignment==='function'&&window.hvIsQuizAssignment(a);
+    if(!isQuiz)return false;
+    var root=document.getElementById('hvQuizAttempt');
+    if(!root){console.error('[PhysicsHub] Missing #hvQuizAttempt; refusing legacy essay fallback for a quiz assignment.');return false;}
+    var refs=window.hvQuizQuestionRefs(a)||[];
+    if(!refs.length){console.error('[PhysicsHub] Quiz assignment has no renderable question refs',a.id);return false;}
+    // The legacy initializer may switch to the submit tab, but the runner is
+    // explicitly unhidden again below and remains the only active quiz surface.
+    if(typeof hv47OldStartSubmit==='function')hv47OldStartSubmit.call(window,id);
+    else if(typeof window.switchTab==='function')window.switchTab('submit');
+    hv47SetAssignmentContext(id);
     hv47RunnerAssignment=a;hv47RunnerRefs=refs;window.hvQuizCurrentAssignmentId=a.id;window.hvQuizCurrentQuestionRefs=refs;
     hv47RunnerHideLegacy();document.body.classList.add('hv-runner-open');
-    hv47RenderRunner();hv47StartTimer(a);
+    hv47RenderRunner();root.classList.remove('hidden');root.setAttribute('aria-hidden','false');
+    hv47StartTimer(a);
     return true;
   };
-  if(typeof hv47OldStartSubmit==='function')window.startSubmitFromAssignment=function(id){if(window.hvIsQuizAssignment&&window.hvIsQuizAssignment((window.assignmentsData||[]).find(function(x){return String(x.id)===String(id);}))){if(window.hvStartQuizRunner(id))return;}return hv47OldStartSubmit.apply(this,arguments);};
+  window.startSubmitFromAssignment=function(id){
+    var a=hv47GetAssignments().find(function(x){return String(x.id)===String(id);});
+    if(a&&typeof window.hvIsQuizAssignment==='function'&&window.hvIsQuizAssignment(a)){
+      if(!window.hvStartQuizRunner(id)&&typeof window.showToast==='function')window.showToast('Không mở được phòng làm bài trắc nghiệm. Hãy tải lại trang và thử lại.','error');
+      return;
+    }
+    if(typeof hv47OldStartSubmit==='function')return hv47OldStartSubmit.apply(this,arguments);
+  };
   (function hv47InstallRunnerStyle(){if(!document||!document.getElementById||!document.createElement||!document.head||document.getElementById('hv-student-runner-style'))return;var style=document.createElement('style');style.id='hv-student-runner-style';style.textContent=`
     #hvQuizAttempt{position:fixed!important;inset:0!important;z-index:100060!important;padding:0!important;margin:0!important;background:#f3f6f9!important;display:flex!important;overflow:hidden!important;color:#173448!important}
     #hvQuizAttempt.hidden{display:none!important}.hv-runner-shell{width:100%;height:100dvh;display:flex;flex-direction:column;min-height:0;background:#f3f6f9}
