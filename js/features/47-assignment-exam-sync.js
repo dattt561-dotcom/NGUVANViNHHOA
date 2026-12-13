@@ -546,7 +546,7 @@
     if(root.parentElement!==document.body)document.body.appendChild(root);
     root.classList.remove('hidden');
     root.style.display='flex';
-    root.style.zIndex='2147483000';
+    root.style.zIndex='9500';
     return root;
   }
   function hv47DisableFocusMode(){
@@ -652,7 +652,7 @@
         try{
           hv47RunnerHideLegacy();
           var liveRoot=hv47EnsureRunnerRoot();
-          liveRoot.classList.remove('hidden');liveRoot.style.display='flex';liveRoot.style.zIndex='2147483000';liveRoot.setAttribute('aria-hidden','false');
+          liveRoot.classList.remove('hidden');liveRoot.style.display='flex';liveRoot.style.zIndex='9500';liveRoot.setAttribute('aria-hidden','false');
         }catch(lateError){
           console.error('[PhysicsHub] Late Exam Runner visibility repair failed',lateError);
           hv47RunnerRestoreLegacy();
@@ -665,7 +665,7 @@
       if(document.body&&document.body.classList)document.body.classList.add('hv-runner-open');
       hv47RenderRunner();
       root=hv47EnsureRunnerRoot();
-      root.classList.remove('hidden');root.style.display='flex';root.style.zIndex='2147483000';root.setAttribute('aria-hidden','false');
+      root.classList.remove('hidden');root.style.display='flex';root.style.zIndex='9500';root.setAttribute('aria-hidden','false');
       hv47StartTimer(a);
       return true;
     }catch(err){
@@ -684,7 +684,7 @@
     if(typeof hv47OldStartSubmit==='function')return hv47OldStartSubmit.apply(this,arguments);
   };
   (function hv47InstallRunnerStyle(){if(!document||!document.getElementById||!document.createElement||!document.head||document.getElementById('hv-student-runner-style'))return;var style=document.createElement('style');style.id='hv-student-runner-style';style.textContent=`
-    #hvQuizAttempt{position:fixed!important;inset:0!important;z-index:2147483000!important;padding:0!important;margin:0!important;background:#f3f6f9!important;display:flex!important;overflow:hidden!important;color:#173448!important}
+    #hvQuizAttempt{position:fixed!important;inset:0!important;z-index:9500!important;padding:0!important;margin:0!important;background:#f3f6f9!important;display:flex!important;overflow:hidden!important;color:#173448!important}
     #hvQuizAttempt.hidden{display:none!important}.hv-runner-shell{width:100%;height:100dvh;display:flex;flex-direction:column;min-height:0;background:#f3f6f9}
     .hv-runner-topbar{position:relative;z-index:5;display:flex;align-items:center;gap:10px;padding:9px 13px;background:#fff;border-bottom:1px solid #dce5ea;box-shadow:0 2px 12px rgba(20,49,66,.07);flex:none;min-height:66px}
     .hv-runner-exit{flex:none;display:inline-flex;align-items:center;gap:7px;border:1px solid #d6e0e6;border-radius:10px;padding:9px 11px;background:#fff;color:#405b6a;font-size:12px;font-weight:800}
@@ -697,6 +697,14 @@
     .hv-student-short-grid{padding:12px;border:1px solid #dce8ed;border-radius:11px;background:#f7fafb;max-width:480px}.hv-student-short-cells{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:10px}.hv-student-short-cell{display:grid;gap:5px;text-align:center}.hv-student-short-cell span{font-size:10px;color:#708590;font-weight:900}.hv-student-short-cell input{width:100%;height:52px;text-align:center;border:2px solid #b7ccd5;border-radius:10px;background:#fff;color:#183f50;font-size:22px;font-weight:900}.hv-student-short-cell input:focus{outline:2px solid #8dd3d9;border-color:#07869a}.hv-student-short-help{font-size:10px;color:#718590;margin:8px 0 0}.hv-runner-essay-input{width:100%;min-height:130px;resize:vertical;border:1px solid #d6e2e8;border-radius:11px;background:#fbfdfe;padding:12px;font-size:13px;line-height:1.7;color:#263f4d}.hv-runner-bottom-submit{display:flex;justify-content:space-between;align-items:center;gap:12px;max-width:900px;margin:18px auto 0;padding:13px;border:1px solid #e0e8ed;border-radius:12px;background:#fff;color:#647d89;font-size:11px;font-weight:800}
     .hv-student-image-pending{display:inline-block;padding:7px 10px;margin:5px 0;border-radius:7px;background:#f1f5f7;color:#738591;font-size:11px}.hv-student-image-error{background:#fff3ef;color:#b45309}.hv-runner-question-text .hv-exam-math-source,.hv-runner-context .hv-exam-math-source{display:inline-block;max-width:100%;overflow-x:auto}.hv-runner-question-text img,.hv-runner-option-text img,.hv-runner-context img{height:auto}
     body.hv-runner-open{overflow:hidden!important}body.hv-runner-open #appShell{overflow:hidden!important}
+    /* System confirmations and feedback must always sit above the exam runner. */
+    body.hv-runner-open #confirmModal,
+    body.hv-runner-open .confirm-modal,
+    body.hv-runner-open #toastContainer,
+    body.hv-runner-open .toast-container,
+    body.hv-runner-open #toastContainer .toast,
+    body.hv-runner-open .toast{z-index:2147483600!important}
+    body.hv-runner-open .toast{position:relative!important}
     @media(max-width:760px){.hv-runner-topbar{display:grid;grid-template-columns:auto minmax(0,1fr) auto;gap:6px;padding:7px 8px;min-height:58px}.hv-runner-exit{padding:9px 10px}.hv-runner-exit span{display:none}.hv-runner-top-navigator{grid-column:1/-1;grid-row:2;min-width:0;width:100%;padding:3px 0 2px}.hv-runner-nav-item{width:29px;height:29px}.hv-runner-time{grid-column:2;grid-row:1;min-width:59px;padding:9px 5px;font-size:13px}.hv-runner-submit{grid-column:3;grid-row:1;padding:10px 11px;font-size:11px}.hv-runner-submit span{display:inline}.hv-runner-scroll{padding:12px 10px 30px}.hv-runner-intro{margin:0 2px 12px}.hv-quiz-question-card{padding:13px;gap:10px}.hv-runner-options{grid-template-columns:1fr}.hv-runner-tf-row{grid-template-columns:minmax(0,1fr);gap:8px}.hv-runner-tf-choice label{flex:1;justify-content:center}.hv-student-short-grid{max-width:100%}.hv-student-short-cells{gap:7px}.hv-student-short-cell input{height:48px}.hv-runner-section-title{font-size:12px}.hv-runner-question-text{font-size:13px}}
   `;document.head.appendChild(style);})();
 
