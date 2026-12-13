@@ -1933,6 +1933,9 @@ function deleteAssignment(id){showConfirm('Xóa bài tập?','Bài tập sẽ b�
    Always refresh from that same safe view; never query the teacher-only assignments table. */
 var hvStudentAssignmentRefreshBusy=false,hvStudentAssignmentRefreshError='',hvStudentAssignmentRefreshErrorAt=0;
 var hvStudentAssignmentAccessIssue='',hvStudentAssignmentAccessCache={userId:'',checkedAt:0,issue:''};
+// Student list state is populated only by SELECT from the sanitized Supabase view.
+// Local assignmentsData is never used to render a student list after a cloud read fails.
+var hvStudentAssignmentCloudRows=[],hvStudentAssignmentCloudClassId='',hvStudentAssignmentCloudStatus='idle',hvStudentAssignmentCloudError='';
 async function hvCheckStudentAssignmentAccess(force){
     if(!currentUser||currentUser.role!=='student')return '';
     const authId=String(currentUser.authId||'').trim();
@@ -1971,7 +1974,38 @@ function hvRenderStudentAssignmentAccessNotice(){
     if(window.__hvStudentAssignmentRenderWrapped)return;
     const original=window.renderStudentAssignmentsFiltered;
     if(typeof original!=='function')return;
-    window.renderStudentAssignmentsFiltered=function(){const result=original.apply(this,arguments);hvRenderStudentAssignmentAccessNotice();return result;};
+    window.renderStudentAssignmentsFiltered=function(){
+        if(currentUser&&currentUser.role==='student'){
+            const classId=String(currentClassIdForUser||currentUser.classId||'');
+            const grid=document.getElementById('assignmentsGrid');
+            if(!grid)return;
+            if(hvStudentAssignmentAccessIssue){
+                hvRenderStudentAssignmentAccessNotice();
+                return;
+            }
+            if(hvStudentAssignmentCloudClassId!==classId || hvStudentAssignmentCloudStatus==='idle' || hvStudentAssignmentCloudStatus==='loading'){
+                grid.innerHTML='<div class="col-span-full glass-card rounded-3xl p-10 text-center"><i class="fa-solid fa-circle-notch fa-spin text-cyan-600 text-2xl"></i><h3 class="font-bold mt-3">Đang tải bài tập từ Supabase…</h3><p class="text-xs text-ink-500 mt-1">Danh sách được truy vấn trực tiếp theo lớp của em.</p></div>';
+                return;
+            }
+            if(hvStudentAssignmentCloudStatus==='error'){
+                grid.innerHTML='<div class="col-span-full glass-card rounded-3xl p-8 text-center border border-rose-200"><i class="fa-solid fa-cloud-circle-exclamation text-rose-600 text-2xl"></i><h3 class="font-bold mt-3">Không tải được bài tập trên Cloud</h3><p class="text-xs text-rose-700 mt-2">'+escapeHtml(hvStudentAssignmentCloudError||'Truy vấn Supabase thất bại.')+'</p><button type="button" class="btn-primary mt-4 px-4 py-2 rounded-xl" onclick="hvRefreshStudentAssignmentsFromCloud(true)">Thử tải lại</button></div>';
+                return;
+            }
+            if(hvStudentAssignmentCloudStatus==='refreshing' && !hvStudentAssignmentCloudRows.length){
+                grid.innerHTML='<div class="col-span-full glass-card rounded-3xl p-10 text-center"><i class="fa-solid fa-circle-notch fa-spin text-cyan-600 text-2xl"></i><h3 class="font-bold mt-3">Đang cập nhật bài tập từ Supabase…</h3></div>';
+                return;
+            }
+            // Replace the shared in-memory student slice only after a successful cloud SELECT.
+            assignmentsData=assignmentsData.filter(function(a){return String(a.classId||'')!==classId;}).concat(hvStudentAssignmentCloudRows);
+        }
+        const result=original.apply(this,arguments);
+        if(currentUser&&currentUser.role==='student'&&hvStudentAssignmentCloudStatus==='refreshing'){
+            const grid=document.getElementById('assignmentsGrid');
+            if(grid){const note=document.createElement('p');note.className='col-span-full text-[10px] text-cyan-700 text-right';note.textContent='Đang kiểm tra dữ liệu mới nhất trên Supabase…';grid.prepend(note);}
+        }
+        hvRenderStudentAssignmentAccessNotice();
+        return result;
+    };
     window.__hvStudentAssignmentRenderWrapped=true;
 })();
 async function hvRefreshStudentAssignmentsFromCloud(force){
@@ -1979,33 +2013,60 @@ async function hvRefreshStudentAssignmentsFromCloud(force){
     const panel=document.getElementById('tab-assignments');
     if(!force&&panel&&panel.classList.contains('hidden'))return false;
     if(hvStudentAssignmentRefreshBusy)return false;
-    if(typeof navigator!=='undefined'&&navigator.onLine===false)return false;
+    if(typeof navigator!=='undefined'&&navigator.onLine===false){
+        hvStudentAssignmentCloudClassId=String(currentClassIdForUser||currentUser.classId||'');
+        hvStudentAssignmentCloudStatus='error';
+        hvStudentAssignmentCloudError='Thiết bị đang ngoại tuyến. Danh sách bài tập không được thay bằng dữ liệu local; hãy kết nối Internet và tải lại.';
+        if(typeof renderStudentAssignmentsFiltered==='function')renderStudentAssignmentsFiltered();
+        if(typeof showToast==='function')showToast(hvStudentAssignmentCloudError,'error');
+        return false;
+    }
     hvStudentAssignmentRefreshBusy=true;
     try{
         const accessIssue=await hvCheckStudentAssignmentAccess(!!force);
         if(accessIssue){
             hvStudentAssignmentAccessIssue=accessIssue;
+            hvStudentAssignmentCloudClassId=String(currentClassIdForUser||currentUser.classId||'');
+            hvStudentAssignmentCloudStatus='error';
+            hvStudentAssignmentCloudError=accessIssue;
             hvRenderStudentAssignmentAccessNotice();
             const signature='ACCESS:'+accessIssue;
             if(signature!==hvStudentAssignmentRefreshError||Date.now()-hvStudentAssignmentRefreshErrorAt>60000){hvStudentAssignmentRefreshError=signature;hvStudentAssignmentRefreshErrorAt=Date.now();if(typeof showToast==='function')showToast(accessIssue.slice(0,210),'error');}
             return false;
         }
         hvStudentAssignmentAccessIssue='';
-        const ok=await SupabaseDB.syncTable('assignments');
-        if(!ok){
-            const errors=SupabaseDB.lastSyncResult&&SupabaseDB.lastSyncResult.errors||SupabaseDB.lastPullErrors||[];
-            const message=(SupabaseDB.lastSyncResult&&SupabaseDB.lastSyncResult.message)||errors.map(e=>e.table+': '+(e.message||e.code||'lỗi')).join('; ')||'Không tải được danh sách bài tập.';
-            const signature=String(message);
-            console.warn('[PhysicsHub] Student assignment refresh failed',errors);
-            if(signature!==hvStudentAssignmentRefreshError||Date.now()-hvStudentAssignmentRefreshErrorAt>60000){hvStudentAssignmentRefreshError=signature;hvStudentAssignmentRefreshErrorAt=Date.now();if(typeof showToast==='function')showToast('Không đồng bộ được bài tập từ Supabase: '+signature.slice(0,180),'error');}
-            return false;
-        }
+        const classId=String(currentClassIdForUser||currentUser.classId||'').trim();
+        if(!classId)throw new Error('Hồ sơ học sinh chưa có class_id trên Cloud.');
+        if(typeof SupabaseDB.loadStudentAssignments!=='function')throw new Error('Core chưa có hàm SELECT bài tập trực tiếp từ Supabase.');
+        hvStudentAssignmentCloudClassId=classId;
+        hvStudentAssignmentCloudStatus=hvStudentAssignmentCloudRows.length?'refreshing':'loading';
+        hvStudentAssignmentCloudError='';
+        if(typeof renderStudentAssignmentsFiltered==='function')renderStudentAssignmentsFiltered();
+        const rawRows=await SupabaseDB.loadStudentAssignments(classId);
+        const cloudRows=rawRows.map(function(row){
+            return Object.assign({},row.data||{},{
+                id:row.id,title:row.title,topic:row.topic,type:row.type,assignmentType:row.assignment_type||row.type,
+                classId:row.class_id,teacherCode:row.teacher_code,deadline:row.deadline,
+                attachments:row.attachments||[],createdBy:row.created_by,createdAt:row.created_at,
+                questions:Array.isArray(row.questions)?row.questions:((row.data&&Array.isArray(row.data.questions))?row.data.questions:[]),
+                examConfig:row.exam_config||(row.data&&row.data.examConfig)||{}
+            });
+        });
+        hvStudentAssignmentCloudRows=cloudRows;
+        hvStudentAssignmentCloudClassId=classId;
+        hvStudentAssignmentCloudStatus='loaded';
+        hvStudentAssignmentCloudError='';
         hvStudentAssignmentRefreshError='';
+        assignmentsData=assignmentsData.filter(function(a){return String(a.classId||'')!==classId;}).concat(cloudRows);
         if(typeof renderStudentAssignmentsFiltered==='function')renderStudentAssignmentsFiltered();
         return true;
     }catch(err){
         console.error('[PhysicsHub] Student assignment refresh exception',err);
-        if(Date.now()-hvStudentAssignmentRefreshErrorAt>60000){hvStudentAssignmentRefreshErrorAt=Date.now();if(typeof showToast==='function')showToast('Lỗi tải bài tập: '+String(err&&err.message||err).slice(0,180),'error');}
+        hvStudentAssignmentCloudClassId=String(currentClassIdForUser||currentUser&&currentUser.classId||'');
+        hvStudentAssignmentCloudStatus='error';
+        hvStudentAssignmentCloudError=String(err&&err.message||err);
+        if(typeof renderStudentAssignmentsFiltered==='function')renderStudentAssignmentsFiltered();
+        if(Date.now()-hvStudentAssignmentRefreshErrorAt>60000){hvStudentAssignmentRefreshErrorAt=Date.now();if(typeof showToast==='function')showToast('Lỗi tải bài tập từ Supabase: '+String(err&&err.message||err).slice(0,180),'error');}
         return false;
     }finally{hvStudentAssignmentRefreshBusy=false;}
 }
@@ -2019,6 +2080,9 @@ async function hvRefreshStudentAssignmentsFromCloud(force){
     document.addEventListener('visibilitychange',function(){if(!document.hidden)hvRefreshStudentAssignmentsFromCloud(true);});
     window.addEventListener('focus',function(){hvRefreshStudentAssignmentsFromCloud(true);},{passive:true});
     window.addEventListener('online',function(){hvRefreshStudentAssignmentsFromCloud(true);},{passive:true});
+    if(window.currentUser&&window.currentUser.role==='student'){
+        setTimeout(function(){hvRefreshStudentAssignmentsFromCloud(true);},0);
+    }
 })();
 
 
