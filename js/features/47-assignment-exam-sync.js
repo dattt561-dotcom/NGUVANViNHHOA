@@ -1,4 +1,4 @@
-/* Physics Hub 6.2.5.22 — lexical/global state bridge and MathType source preservation.
+/* Physics Hub 6.2.5.23 — Focus Mode / Exam Runner visibility repair.
    Uses the existing two-column parser, existing quiz UI, current profile/roster RPCs,
    and the existing sanitized student assignment view. No SQL/schema changes. */
 (function (window, document) {
@@ -535,22 +535,50 @@
   // Student Exam Runner 6.2.5.21 — independent presentation layer. The teacher
   // parser/question-splitting code in page 12 remains untouched.
   // ---------------------------------------------------------------------------
-  var hv47RunnerRefs=[],hv47RunnerAssignment=null,hv47RunnerTimer=null,hv47RunnerEndAt=0,hv47RunnerSubmitting=false;
+  var hv47RunnerRefs=[],hv47RunnerAssignment=null,hv47RunnerTimer=null,hv47RunnerEndAt=0,hv47RunnerSubmitting=false,hv47RunnerGeneration=0;
   var hv47OldStartSubmit=window.startSubmitFromAssignment;
+  var hv47FocusBarDisplayBeforeRunner=null;
+  function hv47EnsureRunnerRoot(){
+    var root=document.getElementById('hvQuizAttempt');
+    if(!root){root=document.createElement('section');root.id='hvQuizAttempt';root.classList.add('hidden');root.setAttribute('aria-hidden','true');}
+    // The runner must be a direct body child. Keeping it inside #tab-submit lets
+    // Focus Mode hide the entire exam after the legacy initializer switches tabs.
+    if(root.parentElement!==document.body)document.body.appendChild(root);
+    root.classList.remove('hidden');
+    root.style.display='flex';
+    root.style.zIndex='2147483000';
+    return root;
+  }
+  function hv47DisableFocusMode(){
+    if(document.body&&document.body.classList)document.body.classList.remove('hv-focus','hv-focus-mode');
+    if(document.documentElement&&document.documentElement.classList)document.documentElement.classList.remove('hv-focus','hv-focus-mode');
+    var bar=document.getElementById('hvFocusBar');
+    if(bar){
+      if(hv47FocusBarDisplayBeforeRunner===null)hv47FocusBarDisplayBeforeRunner=bar.style?String(bar.style.display||''):'';
+      bar.classList.add('hidden');bar.style.display='none';bar.setAttribute('aria-hidden','true');
+    }
+  }
   function hv47RunnerHideLegacy(){
-    ['splitView','normalView','hvFocusBar','mcqArea','tfArea','assignmentBriefPanel','currentAssignmentBanner'].forEach(function(id){var el=document.getElementById(id);if(el){el.classList.add('hidden');el.setAttribute('aria-hidden','true');}});
+    ['splitView','normalView','mcqArea','tfArea','assignmentBriefPanel','currentAssignmentBanner'].forEach(function(id){var el=document.getElementById(id);if(el){el.classList.add('hidden');el.setAttribute('aria-hidden','true');}});
+    hv47DisableFocusMode();
     var oldTitle=document.getElementById('submitHeaderTitle');if(oldTitle)oldTitle.classList.add('hidden');
+    hv47EnsureRunnerRoot();
   }
   function hv47RunnerRestoreLegacy(){
-    var root=document.getElementById('hvQuizAttempt');if(root){root.classList.add('hidden');root.innerHTML='';}
-    ['splitView','normalView','hvFocusBar'].forEach(function(id){var el=document.getElementById(id);if(el){el.classList.remove('hidden');el.removeAttribute('aria-hidden');}});
+    hv47RunnerGeneration++;
+    var root=document.getElementById('hvQuizAttempt');if(root){root.classList.add('hidden');root.style.display='none';root.innerHTML='';}
+    ['splitView','normalView'].forEach(function(id){var el=document.getElementById(id);if(el){el.classList.remove('hidden');el.removeAttribute('aria-hidden');}});
+    var focusBar=document.getElementById('hvFocusBar');
+    if(focusBar){focusBar.classList.remove('hidden');focusBar.style.display='';focusBar.removeAttribute('aria-hidden');}
+    hv47FocusBarDisplayBeforeRunner=null;
     var title=document.getElementById('submitHeaderTitle');if(title)title.classList.remove('hidden');
-    document.body.classList.remove('hv-runner-open');
+    if(document.body&&document.body.classList)document.body.classList.remove('hv-runner-open','hv-focus','hv-focus-mode');
+    if(document.documentElement&&document.documentElement.classList)document.documentElement.classList.remove('hv-focus','hv-focus-mode');
     if(hv47RunnerTimer){clearInterval(hv47RunnerTimer);hv47RunnerTimer=null;}
     hv47RunnerEndAt=0;hv47RunnerSubmitting=false;hv47RunnerRefs=[];hv47RunnerAssignment=null;
   }
   function hv47RenderRunner(){
-    var root=document.getElementById('hvQuizAttempt');if(!root||!hv47RunnerAssignment)return;
+    var root=hv47EnsureRunnerRoot();if(!hv47RunnerAssignment)return;
     var a=hv47RunnerAssignment,refs=hv47RunnerRefs;
     var nav=refs.map(function(ref,i){return '<button type="button" class="hv-runner-nav-item" data-hv-nav-index="'+i+'" onclick="hvQuizJumpTo('+i+')" aria-label="Đến '+hv47Escape(ref.label||('Câu '+(i+1)))+'">'+(i+1)+'</button>';}).join('');
     var list='',lastSection='';
@@ -605,20 +633,47 @@
     if(!a)return false;
     var isQuiz=typeof window.hvIsQuizAssignment==='function'&&window.hvIsQuizAssignment(a);
     if(!isQuiz)return false;
-    var root=document.getElementById('hvQuizAttempt');
-    if(!root){console.error('[PhysicsHub] Missing #hvQuizAttempt; refusing legacy essay fallback for a quiz assignment.');return false;}
     var refs=window.hvQuizQuestionRefs(a)||[];
     if(!refs.length){console.error('[PhysicsHub] Quiz assignment has no renderable question refs',a.id);return false;}
-    // The legacy initializer may switch to the submit tab, but the runner is
-    // explicitly unhidden again below and remains the only active quiz surface.
-    if(typeof hv47OldStartSubmit==='function')hv47OldStartSubmit.call(window,id);
-    else if(typeof window.switchTab==='function')window.switchTab('submit');
-    hv47SetAssignmentContext(id);
     hv47RunnerAssignment=a;hv47RunnerRefs=refs;window.hvQuizCurrentAssignmentId=a.id;window.hvQuizCurrentQuestionRefs=refs;
-    hv47RunnerHideLegacy();document.body.classList.add('hv-runner-open');
-    hv47RenderRunner();root.classList.remove('hidden');root.setAttribute('aria-hidden','false');
-    hv47StartTimer(a);
-    return true;
+    var runnerGeneration=++hv47RunnerGeneration;
+    try{
+      // Pre-mount before the legacy initializer, then re-parent afterwards in
+      // case that initializer switches tabs or re-renders #tab-submit.
+      var root=hv47EnsureRunnerRoot();
+      if(typeof hv47OldStartSubmit==='function')hv47OldStartSubmit.call(window,id);
+      else if(typeof window.switchTab==='function')window.switchTab('submit');
+      // Run after legacy zero-delay callbacks as well. If rendering fails or
+      // the learner exits immediately, this callback restores the old UI
+      // instead of allowing Focus Mode to hide the entire submit surface.
+      window.setTimeout(function(){
+        if(runnerGeneration!==hv47RunnerGeneration){if(!hv47RunnerAssignment)hv47RunnerRestoreLegacy();return;}
+        if(!hv47RunnerAssignment||String(hv47RunnerAssignment.id)!==String(id)){hv47RunnerRestoreLegacy();return;}
+        try{
+          hv47RunnerHideLegacy();
+          var liveRoot=hv47EnsureRunnerRoot();
+          liveRoot.classList.remove('hidden');liveRoot.style.display='flex';liveRoot.style.zIndex='2147483000';liveRoot.setAttribute('aria-hidden','false');
+        }catch(lateError){
+          console.error('[PhysicsHub] Late Exam Runner visibility repair failed',lateError);
+          hv47RunnerRestoreLegacy();
+          if(typeof window.showToast==='function')window.showToast('Không thể giữ phòng làm bài hiển thị. Vui lòng mở lại bài kiểm tra.','error');
+        }
+      },0);
+      hv47SetAssignmentContext(id);
+      root=hv47EnsureRunnerRoot();
+      hv47RunnerHideLegacy();
+      if(document.body&&document.body.classList)document.body.classList.add('hv-runner-open');
+      hv47RenderRunner();
+      root=hv47EnsureRunnerRoot();
+      root.classList.remove('hidden');root.style.display='flex';root.style.zIndex='2147483000';root.setAttribute('aria-hidden','false');
+      hv47StartTimer(a);
+      return true;
+    }catch(err){
+      console.error('[PhysicsHub] Could not render Exam Runner',err);
+      hv47RunnerRestoreLegacy();
+      if(typeof window.showToast==='function')window.showToast('Không thể mở phòng làm bài: '+String(err&&err.message||err).slice(0,160),'error');
+      return false;
+    }
   };
   window.startSubmitFromAssignment=function(id){
     var a=hv47GetAssignments().find(function(x){return String(x.id)===String(id);});
@@ -629,7 +684,7 @@
     if(typeof hv47OldStartSubmit==='function')return hv47OldStartSubmit.apply(this,arguments);
   };
   (function hv47InstallRunnerStyle(){if(!document||!document.getElementById||!document.createElement||!document.head||document.getElementById('hv-student-runner-style'))return;var style=document.createElement('style');style.id='hv-student-runner-style';style.textContent=`
-    #hvQuizAttempt{position:fixed!important;inset:0!important;z-index:100060!important;padding:0!important;margin:0!important;background:#f3f6f9!important;display:flex!important;overflow:hidden!important;color:#173448!important}
+    #hvQuizAttempt{position:fixed!important;inset:0!important;z-index:2147483000!important;padding:0!important;margin:0!important;background:#f3f6f9!important;display:flex!important;overflow:hidden!important;color:#173448!important}
     #hvQuizAttempt.hidden{display:none!important}.hv-runner-shell{width:100%;height:100dvh;display:flex;flex-direction:column;min-height:0;background:#f3f6f9}
     .hv-runner-topbar{position:relative;z-index:5;display:flex;align-items:center;gap:10px;padding:9px 13px;background:#fff;border-bottom:1px solid #dce5ea;box-shadow:0 2px 12px rgba(20,49,66,.07);flex:none;min-height:66px}
     .hv-runner-exit{flex:none;display:inline-flex;align-items:center;gap:7px;border:1px solid #d6e0e6;border-radius:10px;padding:9px 11px;background:#fff;color:#405b6a;font-size:12px;font-weight:800}
