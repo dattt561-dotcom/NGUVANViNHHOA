@@ -1,5 +1,5 @@
-/* Physics Hub – Service Worker 6.2.5.22 (giới hạn cache, hạn dùng TTL, Navigation Preload, Background Sync) */
-const VERSION = 'hv-6.2.5.22';
+/* Physics Hub – Service Worker 6.2.5.23 (giới hạn cache, hạn dùng TTL, Navigation Preload, Background Sync) */
+const VERSION = 'hv-6.2.5.23';
 const SHELL_CACHE = 'hv-shell-' + VERSION;
 const ASSET_CACHE = 'hv-assets-' + VERSION;
 const SHELL = [
@@ -52,7 +52,7 @@ const SHELL = [
   './js/features/44-motion-system.js?v=4d7b382f',
   './js/features/45-platform-upgrade.js?v=deffb7a5',
   './js/features/46-exam-workflow.js?v=0d3224eb',
-  './js/features/47-assignment-exam-sync.js?v=f30b68ba',
+  './js/features/47-assignment-exam-sync.js?v=d19446e6',
   './js/core/99-sw-register.js?v=db93564c'
 ];
 const MAX_ASSETS = 80;                    // số tệp tối đa trong cache tài nguyên
