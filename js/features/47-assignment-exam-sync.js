@@ -290,8 +290,10 @@
     var number=Number(ref.sectionNumber)||Number(displayIndex)+1,q=ref.question||{},points=Number(q.points)||1,context=String(q.shared_context||q.sharedContext||q.group_context||'').trim();
     var top='<div class="hv-runner-card-head"><span class="hv-runner-card-number">Câu '+number+(ref.kind==='tfGroup'?' · Đúng/Sai':ref.kind==='short'?' · Trả lời ngắn':ref.kind==='essay'?' · Tự luận':'')+'</span><span class="hv-runner-points">'+points+' điểm</span></div>';
     if(ref.kind==='mcq'){
-      var mcq=(assignment.mcqs||[])[ref.index]||{},name='mcq-'+ref.index,options=(mcq.options||[]).map(hv47OptionContent);
-      return '<article id="hvQuizQuestion-'+displayIndex+'" class="hv-quiz-question-card" data-hv-runner-kind="mcq">'+top+(context?'<div class="hv-runner-context">'+hv47Rich(context,assignment)+'</div>':'')+'<div class="hv-runner-question-text">'+hv47Rich(mcq.text||ref.text||'',assignment)+'</div><div class="hv-runner-options">'+options.map(function(option,i){return '<label class="hv-runner-option"><input type="'+(mcq.multipleCorrect?'checkbox':'radio')+'" name="'+name+'" value="'+i+'" onchange="hvQuizUpdateSheet()"><span class="hv-runner-option-letter">'+String.fromCharCode(65+i)+'.</span><span class="hv-runner-option-text">'+hv47Rich(option,assignment)+'</span><i class="fa-solid fa-check hv-runner-option-check"></i></label>';}).join('')+'</div></article>';
+      var mcq=(assignment.mcqs||[])[ref.index]||{},name='mcq-'+ref.index,options=(mcq.options||[]).map(function(option,originalIndex){return {text:hv47OptionContent(option),originalIndex:originalIndex};});
+      var optionConfig=assignment.examConfig||assignment.exam_config||{};
+      if(optionConfig.shuffle_options||optionConfig.shuffleOptions)options=hv47SeededShuffle(options,(window.hvExamAttemptSeed||String(assignment.id))+':options:'+ref.index);
+      return '<article id="hvQuizQuestion-'+displayIndex+'" class="hv-quiz-question-card" data-hv-runner-kind="mcq">'+top+(context?'<div class="hv-runner-context">'+hv47Rich(context,assignment)+'</div>':'')+'<div class="hv-runner-question-text">'+hv47Rich(mcq.text||ref.text||'',assignment)+'</div><div class="hv-runner-options">'+options.map(function(option,i){return '<label class="hv-runner-option"><input type="'+(mcq.multipleCorrect?'checkbox':'radio')+'" name="'+name+'" value="'+option.originalIndex+'" onchange="hvQuizUpdateSheet()"><span class="hv-runner-option-letter">'+String.fromCharCode(65+i)+'.</span><span class="hv-runner-option-text">'+hv47Rich(option.text,assignment)+'</span><i class="fa-solid fa-check hv-runner-option-check"></i></label>';}).join('')+'</div></article>';
     }
     if(ref.kind==='tfGroup'){
       var indices=Array.isArray(ref.indices)?ref.indices:[],first=indices.length?(assignment.tfs||[])[indices[0]]:null,stem=String(q.text||q.stem||first&&first.parentText||ref.text||'');
@@ -316,7 +318,7 @@
       var assignment=hv47GetAssignments().find(function(x){return String(x.id)===String(hv47CurrentAssignmentId()||'');});
       var runnerAnswers={},essayLines=[];
       if(assignment){
-        (assignment.mcqs||[]).forEach(function(q,i){var nodes=Array.from(document.querySelectorAll('input[name="mcq-'+i+'"]:checked'));runnerAnswers[i]=q&&q.multipleCorrect?nodes.map(function(n){return Number(n.value);}).filter(Number.isInteger):(nodes.length?Number(nodes[0].value):null);});
+        (assignment.mcqs||[]).forEach(function(q,i){var all=Array.from(document.querySelectorAll('input[name="mcq-'+i+'"]')),nodes=all.filter(function(n){return n.checked;});runnerAnswers[i]=q&&q.multipleCorrect?nodes.map(function(n){return Number(n.value);}).filter(Number.isInteger):(nodes.length?Number(nodes[0].value):null);runnerAnswers.__optionOrder=runnerAnswers.__optionOrder||{};runnerAnswers.__optionOrder[i]=all.map(function(n){return Number(n.value);}).filter(Number.isInteger);});
         (assignment.tfs||[]).forEach(function(q,i){var selected=document.querySelector('input[name="tf-'+i+'"]:checked');runnerAnswers['tf_'+i]=selected?(selected.value==='true'):null;});
         (assignment.shortAnswers||[]).forEach(function(q,i){runnerAnswers['short_'+i]=hv47ShortValue(i)||null;});
         ((assignment.__hvRunnerQuestionRefs)||[]).forEach(function(ref){if(ref.kind!=='essay')return;var field=document.querySelector('textarea[name="essay-'+ref.index+'"]');var answer=field?String(field.value||'').trim():'';runnerAnswers['essay_'+ref.index]=answer||null;if(answer)essayLines.push(ref.label+':\n'+answer);});
@@ -346,7 +348,7 @@
           }
           return mapped;
         };
-        if(originalRpc)db.client.rpc=function(name,args){if(name==='hv_student_submit'&&args&&args.p_payload){args.p_payload.mcqAnswers=Object.assign({},args.p_payload.mcqAnswers||{},runnerAnswers);args.p_payload.content=[String(args.p_payload.content||'').trim(),essayText].filter(Boolean).join('\n\n');}return originalRpc.apply(this,arguments);};
+        if(originalRpc)db.client.rpc=function(name,args){if((name==='hv_student_submit'||name==='hv_grade_and_submit')&&args&&args.p_payload){args.p_payload.mcqAnswers=Object.assign({},args.p_payload.mcqAnswers||{},runnerAnswers);args.p_payload.content=[String(args.p_payload.content||'').trim(),essayText].filter(Boolean).join('\n\n');}return originalRpc.apply(this,arguments);};
         var result=await hv47OldSubmit.call(this,event);
         if(assignment){var learnerSubmissions=hv47GetSubmissions(),latest=learnerSubmissions.find(function(item){return String(item.assignmentId||'')===String(assignment.id)&&((String(item.studentId||'')===String((window.currentUser||{}).studentId||''))||item.studentName===(window.currentUser||{}).name);});if(latest){latest.mcqAnswers=Object.assign({},latest.mcqAnswers||{},runnerAnswers);if(essayText)latest.content=[String(latest.content||'').trim(),essayText].filter(Boolean).join('\n\n');window.saveLocalData&&window.saveLocalData();}}
         return result;
@@ -555,6 +557,100 @@
   // parser/question-splitting code in page 12 remains untouched.
   // ---------------------------------------------------------------------------
   var hv47RunnerRefs=[],hv47RunnerAssignment=null,hv47RunnerTimer=null,hv47RunnerEndAt=0,hv47RunnerSubmitting=false,hv47RunnerGeneration=0;
+
+  // Offline-first answer drafts are isolated from the app's existing hv-cache database.
+  // Only learner-entered values and attempt timing are stored; never an answer key.
+  var hv47DraftDbPromise=null,hv47DraftTimer=null,hv47RunnerStartedAt=0,hv47RunnerSeed='',hv47RunnerSubmissionId='';
+  function hv47DraftIdentity(assignmentId){
+    var actor=null;
+    try { if (typeof currentUser !== 'undefined' && currentUser) actor=currentUser; } catch (_) {}
+    if(!actor)actor=window.currentUser||{};
+    var student=String(actor.studentId||actor.student_id||actor.name||'anonymous');
+    return student+'::'+String(assignmentId||'');
+  }
+  function hv47DraftDb(){
+    if(!window.indexedDB)return Promise.reject(new Error('IndexedDB không khả dụng.'));
+    if(hv47DraftDbPromise)return hv47DraftDbPromise;
+    hv47DraftDbPromise=new Promise(function(resolve,reject){
+      var request=indexedDB.open('hv-exam-runner-v1',1);
+      request.onupgradeneeded=function(){var db=request.result;if(!db.objectStoreNames.contains('attempts'))db.createObjectStore('attempts',{keyPath:'key'});};
+      request.onsuccess=function(){resolve(request.result);};request.onerror=function(){reject(request.error||new Error('Không mở được IndexedDB.'));};
+    });
+    return hv47DraftDbPromise;
+  }
+  function hv47DraftTransaction(mode,action){
+    return hv47DraftDb().then(function(db){return new Promise(function(resolve,reject){
+      var tx=db.transaction('attempts',mode),store=tx.objectStore('attempts'),request=action(store);
+      var result;
+      if(request){request.onsuccess=function(){result=request.result;};request.onerror=function(){reject(request.error);};}
+      tx.oncomplete=function(){resolve(result);};tx.onerror=function(){reject(tx.error||new Error('Giao dịch lưu nháp thất bại.'));};tx.onabort=function(){reject(tx.error||new Error('Giao dịch IndexedDB bị hủy.'));};
+    });});
+  }
+  function hv47ReadRunnerAnswers(){
+    var assignment=hv47RunnerAssignment;if(!assignment)return {};
+    var answers={};
+    (assignment.mcqs||[]).forEach(function(q,i){var all=Array.from(document.querySelectorAll('input[name="mcq-'+i+'"]')),nodes=all.filter(function(n){return n.checked;});answers[i]=q&&q.multipleCorrect?nodes.map(function(n){return Number(n.value);}).filter(Number.isInteger):(nodes.length?Number(nodes[0].value):null);answers.__optionOrder=answers.__optionOrder||{};answers.__optionOrder[i]=all.map(function(n){return Number(n.value);}).filter(Number.isInteger);});
+    (assignment.tfs||[]).forEach(function(q,i){var node=document.querySelector('input[name="tf-'+i+'"]:checked');answers['tf_'+i]=node?(node.value==='true'):null;});
+    (assignment.shortAnswers||[]).forEach(function(q,i){answers['short_'+i]=hv47ShortValue(i)||null;});
+    ((assignment.__hvRunnerQuestionRefs)||[]).forEach(function(ref){if(ref.kind!=='essay')return;var field=document.querySelector('textarea[name="essay-'+ref.index+'"]');answers['essay_'+ref.index]=field?String(field.value||''):'';});
+    return answers;
+  }
+  function hv47EnsureSubmissionId(){if(!hv47RunnerSubmissionId)hv47RunnerSubmissionId='SUB_'+Date.now()+'_'+Math.random().toString(36).slice(2,8);return hv47RunnerSubmissionId;}
+  function hv47SaveRunnerDraft(){
+    if(!hv47RunnerAssignment||hv47RunnerSubmitting)return Promise.resolve(false);
+    var id=String(hv47RunnerAssignment.id),record={key:hv47DraftIdentity(id),assignmentId:id,submissionId:hv47EnsureSubmissionId(),answers:hv47ReadRunnerAnswers(),startedAt:hv47RunnerStartedAt||Date.now(),endAt:hv47RunnerEndAt||0,seed:hv47RunnerSeed||'',updatedAt:Date.now()};
+    return hv47DraftTransaction('readwrite',function(store){return store.put(record);}).then(function(){return true;}).catch(function(error){console.warn('[PhysicsHub] Không lưu được bản nháp IndexedDB',error);return false;});
+  }
+  function hv47ScheduleDraftSave(){if(hv47DraftTimer)clearTimeout(hv47DraftTimer);hv47DraftTimer=setTimeout(function(){hv47DraftTimer=null;hv47SaveRunnerDraft();},350);}
+  function hv47ApplyRunnerDraft(record){
+    var answers=record&&record.answers||{};
+    if(record&&record.submissionId)hv47RunnerSubmissionId=String(record.submissionId);
+    Object.keys(answers).forEach(function(key){
+      if(/^\d+$/.test(key)){
+        var value=answers[key],inputs=Array.from(document.querySelectorAll('input[name="mcq-'+key+'"]'));
+        inputs.forEach(function(input){input.checked=Array.isArray(value)?value.map(Number).includes(Number(input.value)):value!=null&&Number(value)===Number(input.value);});
+      }else if(key.indexOf('tf_')===0){var index=key.slice(3),value=answers[key];document.querySelectorAll('input[name="tf-'+index+'"]');var node=Array.from(document.querySelectorAll('input[name="tf-'+index+'"]')).find(function(input){return (input.value==='true')===value;});if(node)node.checked=true;
+      }else if(key.indexOf('short_')===0){var index=key.slice(6),value=String(answers[key]||'').replace(/\./g,',').slice(0,4),root=document.querySelector('.hv-short-grid[data-hv-short-scope="student"][data-hv-short-index="'+index+'"]');if(root){var cells=Array.from(root.querySelectorAll('[data-hv-short-cell]'));cells.forEach(function(input,i){input.value=value[i]||'';});var quick=root.querySelector('[data-hv-short-value]');if(quick)quick.value=value;try{root.dataset.hvShortCells=JSON.stringify(cells.map(function(input){return input.value||' ';}));}catch(_){}}
+      }else if(key.indexOf('essay_')===0){var index=key.slice(6),field=document.querySelector('textarea[name="essay-'+index+'"]');if(field)field.value=String(answers[key]||'');}
+    });
+    if(record.startedAt)hv47RunnerStartedAt=Number(record.startedAt)||hv47RunnerStartedAt;
+    if(record.endAt!==undefined)hv47RunnerEndAt=Number(record.endAt)||0;
+    if(record.seed)hv47RunnerSeed=String(record.seed);
+    hv47WriteTimerState(hv47RunnerAssignment.id,{startedAt:hv47RunnerStartedAt,endAt:hv47RunnerEndAt,seed:hv47RunnerSeed,submissionId:hv47EnsureSubmissionId()});
+    if(hv47RunnerTimer){clearInterval(hv47RunnerTimer);hv47RunnerTimer=null;}
+    hv47RenderTimer();if(hv47RunnerEndAt)hv47RunnerTimer=setInterval(hv47RenderTimer,1000);
+    window.hvQuizUpdateSheet&&window.hvQuizUpdateSheet();
+    if(record.updatedAt&&Date.now()-Number(record.updatedAt)>0)window.showToast&&window.showToast('Đã khôi phục bản nháp làm bài trên thiết bị này.','info');
+  }
+  function hv47RestoreRunnerDraft(){
+    if(!hv47RunnerAssignment)return Promise.resolve(null);
+    var id=String(hv47RunnerAssignment.id),key=hv47DraftIdentity(id);
+    return hv47DraftTransaction('readonly',function(store){return store.get(key);}).then(function(record){
+      if(record&&String(record.assignmentId)===id){hv47ApplyRunnerDraft(record);return record;}
+      return null;
+    }).catch(function(error){console.warn('[PhysicsHub] Không khôi phục được bản nháp IndexedDB',error);return null;});
+  }
+  function hv47DeleteRunnerDraft(assignmentId){var id=String(assignmentId||'');if(!id)return Promise.resolve(false);return hv47DraftTransaction('readwrite',function(store){return store.delete(hv47DraftIdentity(id));}).then(function(){return true;}).catch(function(){return false;});}
+  function hv47TimerStorageKey(assignmentId){return 'hv_exam_runner_timer:'+hv47DraftIdentity(assignmentId);}
+  function hv47ReadTimerState(assignmentId){try{return JSON.parse(localStorage.getItem(hv47TimerStorageKey(assignmentId))||'null');}catch(_){return null;}}
+  function hv47WriteTimerState(assignmentId,state){try{localStorage.setItem(hv47TimerStorageKey(assignmentId),JSON.stringify(state));}catch(_){}}
+  function hv47ClearTimerState(assignmentId){try{localStorage.removeItem(hv47TimerStorageKey(assignmentId));}catch(_){}}
+  function hv47SeededRandom(seed){var h=2166136261;for(var i=0;i<String(seed).length;i++){h^=String(seed).charCodeAt(i);h=Math.imul(h,16777619);}return function(){h+=0x6D2B79F5;var t=h;t=Math.imul(t^(t>>>15),t|1);t^=t+Math.imul(t^(t>>>7),t|61);return ((t^(t>>>14))>>>0)/4294967296;};}
+  function hv47SeededShuffle(items,seed){var out=items.slice(),random=hv47SeededRandom(seed);for(var i=out.length-1;i>0;i--){var j=Math.floor(random()*(i+1)),tmp=out[i];out[i]=out[j];out[j]=tmp;}return out;}
+  function hv47ShuffleRefs(refs,assignment,seed){
+    var config=assignment.examConfig||assignment.exam_config||{};if(!(config.shuffle_questions||config.shuffleQuestions))return refs;
+    var sections=[],bySection=new Map();refs.forEach(function(ref){var section=ref.section||(ref.kind==='tfGroup'?'tfGroup':ref.kind);if(!bySection.has(section)){bySection.set(section,[]);sections.push(section);}bySection.get(section).push(ref);});
+    return sections.reduce(function(all,section){return all.concat(hv47SeededShuffle(bySection.get(section),seed+':'+section));},[]);
+  }
+  if(!window.__hv47DraftEventsInstalled){
+    window.__hv47DraftEventsInstalled=true;
+    if(document.addEventListener){
+      document.addEventListener('input',function(e){if(e.target&&e.target.closest&&e.target.closest('#hvQuizAttempt'))hv47ScheduleDraftSave();},true);
+      document.addEventListener('change',function(e){if(e.target&&e.target.closest&&e.target.closest('#hvQuizAttempt'))hv47ScheduleDraftSave();},true);
+      document.addEventListener('visibilitychange',function(){if(document.visibilityState==='hidden')hv47SaveRunnerDraft();});
+    }
+    if(window.addEventListener)window.addEventListener('pagehide',function(){hv47SaveRunnerDraft();});
+  }
   var hv47OldStartSubmit=window.startSubmitFromAssignment;
   var hv47FocusBarDisplayBeforeRunner=null;
   function hv47EnsureRunnerRoot(){
@@ -594,7 +690,7 @@
     if(document.body&&document.body.classList)document.body.classList.remove('hv-runner-open','hv-focus','hv-focus-mode');
     if(document.documentElement&&document.documentElement.classList)document.documentElement.classList.remove('hv-focus','hv-focus-mode');
     if(hv47RunnerTimer){clearInterval(hv47RunnerTimer);hv47RunnerTimer=null;}
-    hv47RunnerEndAt=0;hv47RunnerSubmitting=false;hv47RunnerRefs=[];hv47RunnerAssignment=null;
+    hv47RunnerEndAt=0;hv47RunnerSubmitting=false;hv47RunnerRefs=[];hv47RunnerAssignment=null;hv47RunnerSubmissionId='';try{delete window.__hvExamSubmissionId;}catch(_){}
   }
   function hv47RenderRunner(){
     var root=hv47EnsureRunnerRoot();if(!hv47RunnerAssignment)return;
@@ -612,7 +708,7 @@
     root.innerHTML='<div class="hv-runner-shell"><header class="hv-runner-topbar"><button type="button" class="hv-runner-exit" onclick="hvExitQuizRunner()" aria-label="Quay lại danh sách bài"><i class="fa-solid fa-arrow-left"></i><span>Thoát</span></button><nav id="hvQuizTopNavigator" class="hv-runner-top-navigator" aria-label="Chuyển nhanh câu hỏi">'+nav+'</nav><div class="hv-runner-time" id="hvQuizTimer">--:--</div><button type="button" class="hv-runner-submit" onclick="hvConfirmQuizSubmit()"><i class="fa-solid fa-paper-plane"></i><span>Nộp bài</span></button></header><main class="hv-runner-scroll"><div class="hv-runner-intro"><span>PHYSICS HUB · PHÒNG LÀM BÀI</span><h2>'+hv47Escape(a.title||a.topic||'Bài kiểm tra')+'</h2><p>'+hv47Escape(a.topic||'')+' · '+refs.length+' câu hỏi</p><small id="hvQuizAnsweredCount">0/'+refs.length+' câu đã trả lời</small><small id="hvQuizRemainingText">Còn '+refs.length+' câu chưa trả lời</small>'+(globalContext?'<div class="hv-runner-global-context">'+hv47Rich(globalContext,a)+'</div>':'')+'</div><div id="hvQuizQuestionList" class="hv-runner-question-list">'+list+'</div></main></div>';
     root.classList.remove('hidden');root.setAttribute('aria-hidden','false');
     var questionRoot=root.querySelector('#hvQuizQuestionList');
-    hv47RenderRichMedia(questionRoot,a).then(function(){window.hvQuizUpdateSheet&&window.hvQuizUpdateSheet();});
+    hv47RenderRichMedia(questionRoot,a).then(function(){return hv47RestoreRunnerDraft();}).then(function(){window.hvQuizUpdateSheet&&window.hvQuizUpdateSheet();});
     window.hvQuizUpdateSheet();
   }
   window.hvQuizJumpTo=function(index){var next=Number(index),target=document.getElementById('hvQuizQuestion-'+next);document.querySelectorAll('[data-hv-nav-index]').forEach(function(button){button.classList.toggle('is-current',Number(button.dataset.hvNavIndex)===next);});if(target)target.scrollIntoView({behavior:'smooth',block:'start'});};
@@ -624,26 +720,59 @@
     return {answered:answered,total:refs.length,remaining:refs.length-answered};
   };
   function hv47RenderTimer(){var node=document.getElementById('hvQuizTimer');if(!node)return;if(!hv47RunnerEndAt){node.classList.add('hidden');node.textContent='';return;}var seconds=Math.max(0,Math.ceil((hv47RunnerEndAt-Date.now())/1000)),mm=String(Math.floor(seconds/60)).padStart(2,'0'),ss=String(seconds%60).padStart(2,'0');node.classList.remove('hidden');node.textContent=mm+':'+ss;node.classList.toggle('is-warning',seconds<=300);if(seconds<=0){if(hv47RunnerTimer){clearInterval(hv47RunnerTimer);hv47RunnerTimer=null;}window.hvConfirmQuizSubmit(true);}}
-  function hv47StartTimer(a){if(hv47RunnerTimer){clearInterval(hv47RunnerTimer);hv47RunnerTimer=null;}var config=a.examConfig||a.exam_config||{},minutes=Math.max(0,Number(a.timeLimit||config.timeLimit||config.time_limit)||0);hv47RunnerEndAt=minutes>0?Date.now()+minutes*60000:0;hv47RenderTimer();if(hv47RunnerEndAt)hv47RunnerTimer=setInterval(hv47RenderTimer,1000);}
+  function hv47StartTimer(a){
+    if(hv47RunnerTimer){clearInterval(hv47RunnerTimer);hv47RunnerTimer=null;}
+    var config=a.examConfig||a.exam_config||{},minutes=Math.max(0,Number(a.timeLimit||config.timeLimit||config.time_limit)||0),state=hv47ReadTimerState(a.id);
+    if(state&&state.startedAt&&state.seed){hv47RunnerStartedAt=Number(state.startedAt)||Date.now();hv47RunnerEndAt=Number(state.endAt)||0;hv47RunnerSeed=String(state.seed||'');if(state.submissionId)hv47RunnerSubmissionId=String(state.submissionId);}
+    else{hv47RunnerStartedAt=Date.now();hv47RunnerEndAt=minutes>0?Date.now()+minutes*60000:0;hv47RunnerSeed=hv47RunnerSeed||(window.crypto&&crypto.randomUUID?crypto.randomUUID():String(Date.now())+'-'+Math.random().toString(36).slice(2));hv47EnsureSubmissionId();}
+    hv47EnsureSubmissionId();hv47WriteTimerState(a.id,{startedAt:hv47RunnerStartedAt,endAt:hv47RunnerEndAt,seed:hv47RunnerSeed,submissionId:hv47RunnerSubmissionId});
+    window.hvExamAttemptSeed=hv47RunnerSeed;
+    if(minutes===0)hv47RunnerEndAt=0;
+    hv47RenderTimer();if(hv47RunnerEndAt)hv47RunnerTimer=setInterval(hv47RenderTimer,1000);
+  }
   window.hvConfirmQuizSubmit=function(auto){
     if(hv47RunnerSubmitting)return;
     var state=window.hvQuizUpdateSheet(),message=auto?'Đã hết thời gian. Hệ thống sẽ nộp bài ngay.':'Em đã trả lời '+state.answered+'/'+state.total+' câu. Còn '+state.remaining+' câu chưa trả lời. Em có chắc chắn muốn nộp bài?';
-    var submit=function(){hv47SubmitRunner();};
-    if(auto){submit();return;}
+    var submit=function(){return hv47SubmitRunner();};
+    if(auto)return submit();
     if(typeof window.showConfirm==='function')window.showConfirm('Xác nhận nộp bài',message,submit);
     else if(typeof window.confirm!=='function'||window.confirm(message))submit();
   };
   async function hv47SubmitRunner(){
-    if(hv47RunnerSubmitting)return;hv47RunnerSubmitting=true;
+    if(hv47RunnerSubmitting)return false;hv47RunnerSubmitting=true;
     try{
       if(typeof window.handleStudentSubmitHomework!=='function')throw new Error('Không tìm thấy hàm lưu bài nộp.');
-      await window.handleStudentSubmitHomework({preventDefault:function(){}});
-      if(!hv47CurrentAssignmentId()){hv47RunnerRestoreLegacy();if(typeof window.switchTab==='function')window.switchTab('assignments');}
-      else hv47RunnerSubmitting=false;
-    }catch(error){hv47RunnerSubmitting=false;window.showToast&&window.showToast('Nộp bài chưa thành công: '+String(error&&error.message||error).slice(0,180),'error');}
+      window.__hvExamSubmissionId=hv47EnsureSubmissionId();
+      var savedResult=await window.handleStudentSubmitHomework({preventDefault:function(){}});
+      if(!savedResult||savedResult.ok!==true){hv47RunnerSubmitting=false;await hv47SaveRunnerDraft();return false;}
+      var savedSubmission=savedResult.submission||null;
+      var savedSubmissionId=String(savedSubmission&&savedSubmission.id||'');
+      var submittedAssignmentId=String(savedResult.assignmentId||hv47CurrentAssignmentId()||'');
+      // Server/local save returned an explicit receipt: now the recoverable draft can be removed.
+      await hv47DeleteRunnerDraft(submittedAssignmentId);
+      hv47ClearTimerState(submittedAssignmentId);
+      // Save confirmation is explicit. Never infer success from a cleared assignment context.
+      hv47RunnerRestoreLegacy();
+      if(typeof window.hvClearStudentAssignmentContext==='function')window.hvClearStudentAssignmentContext();
+      else hv47SetAssignmentContext(null);
+      try{delete window.__hvExamSubmissionId;}catch(_){}
+      if(typeof window.switchTab==='function')window.switchTab('submit');
+      window.setTimeout(function(){
+        var list=document.getElementById('mySubmissionsList');
+        if(!list)return;
+        var cards=list.querySelectorAll('[data-submission-id]'),target=null;
+        for(var i=0;i<cards.length;i++){if(String(cards[i].getAttribute('data-submission-id')||'')===savedSubmissionId){target=cards[i];break;}}
+        var focusTarget=target||list;
+        if(typeof focusTarget.scrollIntoView==='function')focusTarget.scrollIntoView({behavior:'smooth',block:'center'});
+        if(savedSubmission&&savedSubmission.examGradeServer&&savedSubmissionId&&typeof window.hvStudentLoadExamResult==='function'){
+          window.hvStudentLoadExamResult(savedSubmissionId);
+        }
+      },0);
+      return true;
+    }catch(error){hv47RunnerSubmitting=false;try{await hv47SaveRunnerDraft();}catch(_){}window.showToast&&window.showToast('Nộp bài chưa thành công: '+String(error&&error.message||error).slice(0,180),'error');return false;}
   }
   window.hvExitQuizRunner=function(){
-    var close=function(){try{if(typeof window.cancelAssignmentContext==='function')window.cancelAssignmentContext();}catch(_){}hv47RunnerRestoreLegacy();if(typeof window.switchTab==='function')window.switchTab('assignments');};
+    var close=function(){try{if(typeof window.discardAssignmentContext==='function')window.discardAssignmentContext();else{if(typeof window.cancelAssignmentContext==='function')window.cancelAssignmentContext();hv47SetAssignmentContext(null);}}catch(_){}hv47RunnerRestoreLegacy();if(typeof window.switchTab==='function')window.switchTab('assignments');};
     if(typeof window.showConfirm==='function')window.showConfirm('Thoát phòng làm bài?','Các đáp án chưa nộp sẽ không được gửi. Em có muốn thoát không?',close);else if(window.confirm('Thoát phòng làm bài? Các đáp án chưa nộp sẽ không được gửi.'))close();
   };
   window.hvStartQuizRunner=function(id){
@@ -654,6 +783,10 @@
     if(!isQuiz)return false;
     var refs=window.hvQuizQuestionRefs(a)||[];
     if(!refs.length){console.error('[PhysicsHub] Quiz assignment has no renderable question refs',a.id);return false;}
+    var timerState=hv47ReadTimerState(a.id),attemptSeed=String(timerState&&timerState.seed||'');
+    if(!attemptSeed){attemptSeed=(window.crypto&&crypto.randomUUID?crypto.randomUUID():String(Date.now())+'-'+Math.random().toString(36).slice(2));}
+    hv47RunnerSeed=attemptSeed;window.hvExamAttemptSeed=attemptSeed;
+    refs=hv47ShuffleRefs(refs,a,attemptSeed);
     hv47RunnerAssignment=a;hv47RunnerRefs=refs;window.hvQuizCurrentAssignmentId=a.id;window.hvQuizCurrentQuestionRefs=refs;
     var runnerGeneration=++hv47RunnerGeneration;
     try{
@@ -697,6 +830,10 @@
   window.startSubmitFromAssignment=function(id){
     var a=hv47GetAssignments().find(function(x){return String(x.id)===String(id);});
     if(a&&typeof window.hvIsQuizAssignment==='function'&&window.hvIsQuizAssignment(a)){
+      var cfg=a.examConfig||a.exam_config||{},now=Date.now();
+      var start=Date.parse(cfg.start_time||cfg.startTime||''),end=Date.parse(cfg.end_time||cfg.endTime||a.deadline||'');
+      if(Number.isFinite(start)&&start>now){if(window.showToast)window.showToast('Bài thi chưa đến giờ mở.','info');return false;}
+      if(Number.isFinite(end)&&end<now&&!(cfg.allowLate===true||cfg.allow_late===true||a.allowLate===true)){if(window.showToast)window.showToast('Bài thi đã đóng, không còn nhận lượt làm mới.','error');return false;}
       if(!window.hvStartQuizRunner(id)&&typeof window.showToast==='function')window.showToast('Không mở được phòng làm bài trắc nghiệm. Hãy tải lại trang và thử lại.','error');
       return;
     }

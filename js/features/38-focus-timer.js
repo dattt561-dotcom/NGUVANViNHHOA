@@ -14,7 +14,7 @@ const hvBlobUrls=new Set();
 function hvObjUrl(blob){const u=URL.createObjectURL(blob);hvBlobUrls.add(u);setTimeout(function(){URL.revokeObjectURL(u);hvBlobUrls.delete(u);},60000);return u;}
 
 /* ----- Thư viện nặng nạp theo nhu cầu (xlsx, mermaid, html2pdf) ----- */
-const HV_LIBS={doc:['docToText','https://cdn.jsdelivr.net/gh/Alpaq92/JSDoc@main/src/docToText.js'],xlsx:['XLSX','https://cdn.jsdelivr.net/npm/xlsx@0.18.5/dist/xlsx.full.min.js'],mermaid:['mermaid','https://cdn.jsdelivr.net/npm/mermaid@10/dist/mermaid.min.js'],html2pdf:['html2pdf','https://cdnjs.cloudflare.com/ajax/libs/html2pdf.js/0.10.1/html2pdf.bundle.min.js'],pdfjs:['pdfjsLib','https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.min.js'],tesseract:['Tesseract','https://cdn.jsdelivr.net/npm/tesseract.js@5/dist/tesseract.min.js']};
+const HV_LIBS={xlsx:['XLSX','https://cdn.jsdelivr.net/npm/xlsx@0.18.5/dist/xlsx.full.min.js'],mermaid:['mermaid','https://cdn.jsdelivr.net/npm/mermaid@10/dist/mermaid.min.js'],html2pdf:['html2pdf','https://cdnjs.cloudflare.com/ajax/libs/html2pdf.js/0.10.1/html2pdf.bundle.min.js'],pdfjs:['pdfjsLib','https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.min.js'],tesseract:['Tesseract','https://cdn.jsdelivr.net/npm/tesseract.js@5/dist/tesseract.min.js']};
 const HV_LOADING={};
 function hvEnsure(name){
     const L=HV_LIBS[name];if(!L)return Promise.resolve();if(window[L[0]])return Promise.resolve();if(HV_LOADING[name])return HV_LOADING[name];
@@ -58,7 +58,6 @@ let hvStartOrig=null;
     const _st=startSubmitFromAssignment;hvStartOrig=_st;
     startSubmitFromAssignment=function(id){
         const a=assignmentsData.find(function(x){return x.id===id;});const self=this,args=arguments;
-        if(a&&typeof hvIsQuizAssignment==='function'&&hvIsQuizAssignment(a)){return _st.apply(self,args);}
         if(a&&a.timeLimit>0&&typeof isStudentRole==='function'&&isStudentRole()){
             const at=hvAttemptGet(id);
             if(at){if(hvRemainMs(at)<=0){hvTimeUp(id);return;}hvTimerStart(id);return _st.apply(self,args);}

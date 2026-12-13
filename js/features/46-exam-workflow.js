@@ -1,325 +1,487 @@
-/* Physics Hub 6.2.5.15 — THPT four-cell short-answer support. No parser or assignment wizard replacement. */
-var hvShortAnswerList = Array.isArray(window.hvShortAnswerList) ? window.hvShortAnswerList : [];
-window.hvShortAnswerList = hvShortAnswerList;
-(function () {
+/* Physics Hub 6.2.5.27 — secure exam configuration, teacher regrade and CTT tools.
+ * Additive module. It does not replace or modify the teacher's parser / question splitter.
+ */
+(function (window, document) {
   'use strict';
-  if (typeof window === 'undefined' || typeof document === 'undefined') return;
+  if (!window || !document) return;
 
+  function byId(id) { return document.getElementById(id); }
+  function appDb() { return window.SupabaseDB || (typeof SupabaseDB !== 'undefined' ? SupabaseDB : null); }
+  function assignments() {
+    try { if (typeof assignmentsData !== 'undefined' && Array.isArray(assignmentsData)) return assignmentsData; } catch (_) {}
+    return Array.isArray(window.assignmentsData) ? window.assignmentsData : [];
+  }
+  function escape(value) {
+    if (typeof window.escapeHtml === 'function') return window.escapeHtml(String(value == null ? '' : value));
+    return String(value == null ? '' : value).replace(/[&<>"']/g, function (c) { return ({ '&':'&amp;', '<':'&lt;', '>':'&gt;', '"':'&quot;', "'":'&#39;' })[c]; });
+  }
+  function localInputToIso(value) {
+    if (!value) return null;
+    var date = new Date(value);
+    return Number.isNaN(date.getTime()) ? null : date.toISOString();
+  }
+  function isoToLocalInput(value) {
+    if (!value) return '';
+    var date = new Date(value);
+    if (Number.isNaN(date.getTime())) return '';
+    var pad = function (n) { return String(n).padStart(2, '0'); };
+    return date.getFullYear() + '-' + pad(date.getMonth() + 1) + '-' + pad(date.getDate()) + 'T' + pad(date.getHours()) + ':' + pad(date.getMinutes());
+  }
 
-  function hvShortNormalize(value) {
-    var s = String(value == null ? '' : value).replace(/[\s\u00a0]/g, '').replace(/\./g, ',');
-    s = s.replace(/[^0-9,\-]/g, '');
-    s = s.replace(/(?!^)-/g, '');
-    var comma = s.indexOf(',');
-    if (comma >= 0) s = s.slice(0, comma + 1) + s.slice(comma + 1).replace(/,/g, '');
-    return s.slice(-4);
-  }
-  function hvShortCells(value) {
-    var normalized = hvShortNormalize(value);
-    // THPT 2025 answer grid is always left-aligned; unused cells remain at the right.
-    var aligned = normalized.padEnd(4, ' ');
-    return aligned.slice(0, 4).split('');
-  }
-  window.hvShortGridCellLayout = hvShortCells;
-  window.hvShortGridNormalize = hvShortNormalize;
-  function hvShortCompose(cells) {
-    return hvShortNormalize((cells || []).join('').trim());
-  }
-  function hvShortAllowed(col) {
-    if (col === 0) return ['-'].concat('0123456789'.split(''));
-    if (col === 1 || col === 2) return [','].concat('0123456789'.split(''));
-    return '0123456789'.split('');
-  }
-  function hvShortGridHTML(scope, index, value, compact) {
-    var cells = hvShortCells(value), isStudent = scope === 'student';
-    var quickClass = isStudent ? 'hv-student-short-answer' : 'hv-teacher-short-answer';
-    var title = isStudent ? 'Nhập nhanh đáp án' : 'Đáp án đúng';
-    var html = '<div class="hv-short-grid" data-hv-short-scope="' + scope + '" data-hv-short-index="' + index + '" data-hv-short-cells="' + escapeHtml(JSON.stringify(cells)) + '">';
-    html += '<div class="hv-short-grid-entry"><label>' + title + '</label><input class="' + quickClass + '" data-hv-short-value="1" data-index="' + index + '" type="text" maxlength="4" inputmode="decimal" autocomplete="off" value="' + escapeHtml(hvShortNormalize(value)) + '" placeholder="Ví dụ 9,63" oninput="hvShortGridTextInput(\'' + scope + '\',' + index + ',this.value)"></div>';
-    html += '<div class="hv-short-grid-cells">' + cells.map(function (ch, col) {
-      return '<label class="hv-short-grid-cell"><span>Ô ' + (col + 1) + '</span><input type="text" maxlength="1" inputmode="text" aria-label="Ký tự ' + (col + 1) + '" data-hv-short-cell="1" data-col="' + col + '" value="' + escapeHtml(ch === ' ' ? '' : ch) + '" placeholder="" oninput="hvShortGridCellInput(\'' + scope + '\',' + index + ',' + col + ',this.value)"></label>';
-    }).join('') + '</div>';
-    html += '<div class="hv-short-grid-bubbles">' + [0, 1, 2, 3].map(function (col) {
-      return '<div class="hv-short-bubble-column"><div class="hv-short-bubble-heading">Cột ' + (col + 1) + '</div>' + hvShortAllowed(col).map(function (ch) {
-        var selected = cells[col] === ch;
-        return '<button type="button" class="hv-short-bubble ' + (selected ? 'is-selected' : '') + '" data-hv-short-bubble="1" data-col="' + col + '" data-char="' + escapeHtml(ch) + '" aria-pressed="' + (selected ? 'true' : 'false') + '" aria-label="Chọn ' + escapeHtml(ch === ',' ? 'dấu phẩy' : ch === '-' ? 'dấu trừ' : ch) + ' ở cột ' + (col + 1) + '" onclick="hvShortGridSelect(\'' + scope + '\',' + index + ',' + col + ',\'' + ch + '\')">' + escapeHtml(ch) + '</button>';
-      }).join('') + '</div>';
-    }).join('') + '</div>';
-    html += '<p class="hv-short-grid-help">Phiếu tô 4 cột · Dấu chấm được chuẩn hóa thành dấu phẩy.</p></div>';
-    return html;
-  }
-  function hvShortGridRoot(scope, index) {
-    return document.querySelector('.hv-short-grid[data-hv-short-scope="' + scope + '"][data-hv-short-index="' + index + '"]');
-  }
-  function hvShortSetValue(scope, index, value, explicitCells) {
-    var normalized = hvShortNormalize(value), root = hvShortGridRoot(scope, index), cells = Array.isArray(explicitCells) ? explicitCells.slice(0, 4) : hvShortCells(normalized);
-    while (cells.length < 4) cells.push(' ');
-    cells = cells.map(function (ch, col) { ch = String(ch || ' ').replace(/\./g, ',').slice(-1); return ch && hvShortAllowed(col).indexOf(ch) >= 0 ? ch : ' '; });
-    if (scope === 'teacher') {
-      if (hvShortAnswerList[index]) {
-        hvShortAnswerList[index].correctAnswer = normalized;
-        var parsedQuestions = window.hvLastParsedExam?.questions || [];
-        var parsedQuestion = parsedQuestions.find(function (q, qi) { return (hvShortAnswerList[index].parserCardKey && q.id === hvShortAnswerList[index].parserCardKey) || (Number.isInteger(hvShortAnswerList[index].parserSeq) && (Number.isInteger(q._parserSeq) ? q._parserSeq : qi) === hvShortAnswerList[index].parserSeq); });
-        if (parsedQuestion) { parsedQuestion.correct_answer = normalized.replace(/,/g, '.'); parsedQuestion.answer = parsedQuestion.correct_answer; }
-      }
-    }
-    if (!root) return normalized;
-    var quick = root.querySelector('[data-hv-short-value]');
-    if (quick && quick.value !== normalized) quick.value = normalized;
-    root.dataset.hvShortCells = JSON.stringify(cells);
-    root.querySelectorAll('[data-hv-short-cell]').forEach(function (input) {
-      var col = Number(input.dataset.col), next = cells[col] === ' ' ? '' : cells[col];
-      if (input.value !== next) input.value = next;
-    });
-    root.querySelectorAll('[data-hv-short-bubble]').forEach(function (button) {
-      var selected = cells[Number(button.dataset.col)] === button.dataset.char;
-      button.classList.toggle('is-selected', selected); button.setAttribute('aria-pressed', selected ? 'true' : 'false');
-    });
-    if (scope === 'student' && typeof window.hvQuizUpdateSheet === 'function') window.hvQuizUpdateSheet();
+  // Shared four-cell short-answer helpers used by the Exam Runner and legacy input surface.
+  window.hvShortGridNormalize = function (value) {
+    return String(value == null ? '' : value).trim().replace(/\./g, ',').replace(/[^0-9,\-]/g, '').replace(/(?!^)-/g, '').slice(0, 4);
+  };
+  window.hvShortGridCellLayout = function (value) {
+    return window.hvShortGridNormalize(value).padEnd(4, ' ').slice(0, 4).split('');
+  };
+  window.hvShortGridCellInput = function (scope, index, column, value) {
+    var root = document.querySelector('.hv-short-grid[data-hv-short-scope="' + String(scope || 'student') + '"][data-hv-short-index="' + Number(index) + '"]');
+    if (!root) return false;
+    var cells = Array.from(root.querySelectorAll('[data-hv-short-cell]'));
+    var layout = window.hvShortGridCellLayout(cells.map(function (cell) { return cell.value || ''; }).join(''));
+    layout[Number(column)] = String(value || '').slice(-1);
+    var normalized = window.hvShortGridNormalize(layout.join(''));
+    var next = window.hvShortGridCellLayout(normalized);
+    cells.forEach(function (cell, i) { cell.value = next[i] === ' ' ? '' : next[i]; });
+    var hidden = root.querySelector('[data-hv-short-value]'); if (hidden) hidden.value = normalized;
+    try { root.dataset.hvShortCells = JSON.stringify(next); } catch (_) {}
+    if (typeof window.hvQuizUpdateSheet === 'function') window.hvQuizUpdateSheet();
     return normalized;
-  }
-  window.hvShortGridTextInput = function (scope, index, value) { hvShortSetValue(scope, index, value); };
-  window.hvShortGridCellInput = function (scope, index, col, value) {
-    var root = hvShortGridRoot(scope, index), cells;
-    try { cells = JSON.parse(root?.dataset.hvShortCells || 'null'); } catch (_) {}
-    if (!Array.isArray(cells) || cells.length !== 4) cells = hvShortCells(scope === 'teacher' ? hvShortAnswerList[index]?.correctAnswer : root?.querySelector('[data-hv-short-value]')?.value);
-    var raw = String(value == null ? '' : value).trim().replace(/\./g, ',').slice(-1);
-    if (raw && hvShortAllowed(Number(col)).indexOf(raw) < 0) raw = '';
-    cells[Number(col)] = raw || ' ';
-    var value = hvShortCompose(cells); hvShortSetValue(scope, index, value, cells);
-  };
-  window.hvShortGridSelect = function (scope, index, col, character) {
-    var root = hvShortGridRoot(scope, index), quick = root && root.querySelector('[data-hv-short-value]');
-    var cells; try { cells = JSON.parse(root?.dataset.hvShortCells || 'null'); } catch (_) {}
-    if (!Array.isArray(cells) || cells.length !== 4) cells = hvShortCells(scope === 'teacher' ? hvShortAnswerList[index]?.correctAnswer : quick?.value);
-    var ch = String(character || '').replace(/\./g, ',');
-    if (hvShortAllowed(Number(col)).indexOf(ch) < 0) return;
-    cells[Number(col)] = ch; hvShortSetValue(scope, index, hvShortCompose(cells), cells);
-  };
-  window.hvShortAnswerValue = function (index) {
-    var root = hvShortGridRoot('student', index), quick = root && root.querySelector('[data-hv-short-value]');
-    return hvShortNormalize(quick ? quick.value : '');
   };
 
-  window.addShortAnswer = function () {
-    hvShortAnswerList.push({ text: '', correctAnswer: '', points: 1 });
-    window.renderShortAnswerBuilder();
-  };
-  window.renderShortAnswerBuilder = function () {
-    var box = document.getElementById('shortAnswerList'); if (!box) return;
-    box.innerHTML = hvShortAnswerList.map(function (q, i) {
-      return '<article class="hv-short-teacher-card"><div class="hv-short-teacher-head"><b>CÂU TRẢ LỜI NGẮN ' + (i + 1) + '</b><button type="button" onclick="hvShortAnswerList.splice(' + i + ',1);renderShortAnswerBuilder()" aria-label="Xóa câu trả lời ngắn">×</button></div>' +
-        (q.sharedContext ? '<div class="hv-short-context">' + hvExamRichHTML(q.sharedContext, hvAssignmentSourceImages) + '</div>' : '') +
-        '<textarea rows="2" class="input-editorial w-full px-3 py-2 rounded-lg text-xs" placeholder="Nội dung câu hỏi…" oninput="hvShortAnswerList[' + i + '].text=this.value">' + escapeHtml(hvExamDisplayText(q.text || '')) + '</textarea>' +
-        '<label class="hv-short-points">Điểm <input type="number" min="0.25" max="10" step="0.25" value="' + (Number(q.points) || 1) + '" oninput="hvShortAnswerList[' + i + '].points=Number(this.value)"></label>' +
-        hvShortGridHTML('teacher', i, q.correctAnswer || '') + (q.parserNeedsReview ? '<p class="hv-short-review">Chưa có khóa đáp án chắc chắn — giáo viên cần kiểm tra.</p>' : '') + '</article>';
-    }).join('');
-    if (typeof hvRenderExamMath === 'function') hvRenderExamMath(box);
-  };
-
-  // Extend the existing student quiz model; old MCQ/TF controls remain unchanged.
-  var hvOldIsQuizAssignment = window.hvIsQuizAssignment;
-  window.hvIsQuizAssignment = function (a) {
-    if (!a) return false;
-    return !!((Array.isArray(a.mcqs) && a.mcqs.some(q => q && String(q.text || '').trim())) ||
-      (Array.isArray(a.tfs) && a.tfs.some(q => q && String(q.text || '').trim())) ||
-      (Array.isArray(a.shortAnswers) && a.shortAnswers.some(q => q && String(q.text || '').trim())));
-  };
-  var hvOldQuizQuestionRefs = window.hvQuizQuestionRefs;
-  var hvQuizOrderCache = new Map();
-  window.hvQuizQuestionRefs = function (a) {
-    if (!a) return [];
-    var base = (typeof hvOldQuizQuestionRefs === 'function' ? hvOldQuizQuestionRefs(a) : []);
-    (a.shortAnswers || []).forEach(function (q, i) { if (q && String(q.text || '').trim()) base.push({ kind: 'short', index: i, label: 'Trả lời ngắn ' + (i + 1), text: q.text || '' }); });
-    if (!a.shuffleQuestions) return base;
-    var student = (window.currentUser && (currentUser.studentId || currentUser.name)) || 'student';
-    var key = String(a.id) + '|' + String(student);
-    if (!hvQuizOrderCache.has(key)) {
-      var order = null;
-      try { order = JSON.parse(sessionStorage.getItem('hv_quiz_order_' + key) || 'null'); } catch (_) {}
-      if (!Array.isArray(order) || order.length !== base.length) {
-        order = base.map((_, i) => i);
-        for (var n = order.length - 1; n > 0; n--) { var j = Math.floor(Math.random() * (n + 1)); [order[n], order[j]] = [order[j], order[n]]; }
-        try { sessionStorage.setItem('hv_quiz_order_' + key, JSON.stringify(order)); } catch (_) {}
-      }
-      hvQuizOrderCache.set(key, order);
-    }
-    return hvQuizOrderCache.get(key).map(i => base[i]).filter(Boolean);
-  };
-  var hvOldQuizInputName = window.hvQuizInputName;
-  window.hvQuizInputName = function (kind, index) { return kind === 'short' ? 'short-' + index : (hvOldQuizInputName ? hvOldQuizInputName(kind, index) : kind + '-' + index); };
-  window.hvQuizIsAnswered = function (ref) {
-    if (ref && ref.kind === 'short') return !!window.hvShortAnswerValue(ref.index);
-    return !!document.querySelector('input[name="' + window.hvQuizInputName(ref.kind, ref.index) + '"]:checked');
+  window.hvExamWorkflowReadForm = function () {
+    var num = function (id, fallback, min, max) {
+      var el = byId(id), n = el ? Number(el.value) : fallback;
+      return Number.isFinite(n) ? Math.min(max, Math.max(min, n)) : fallback;
+    };
+    var val = function (id, fallback) { var el = byId(id); return el && el.value != null ? String(el.value) : fallback; };
+    var checked = function (id, fallback) { var el = byId(id); return el ? !!el.checked : fallback; };
+    return {
+      start_time: localInputToIso(val('assignmentStartTime', '')),
+      end_time: localInputToIso(val('assignmentEndTime', '')),
+      max_attempts: Math.round(num('assignmentMaxAttempts', 1, 0, 20)),
+      attempt_score_mode: val('assignmentAttemptScoreMode', 'highest'),
+      show_score_mode: val('assignmentShowScoreMode', 'after_attempt'),
+      show_answer_mode: val('assignmentShowAnswerMode', 'never'),
+      answer_threshold: num('assignmentAnswerThreshold', 5, 0, 10),
+      mcq_scoring_mode: val('assignmentMcqScoringMode', 'all_or_nothing'),
+      hide_wrong_answer_key: checked('assignmentHideWrongAnswerKey', true),
+      shuffle_questions: checked('assignmentShuffleQuestions', false),
+      shuffle_options: checked('assignmentShuffleOptions', false),
+      tf_progressive: [0, 0.10, 0.25, 0.50, 1.00]
+    };
   };
 
-  var hvOldRenderQuizQuestion = window.hvRenderQuizQuestion;
-  var hvAnswerOrderCache = new Map();
-  function hvOptionOrder(a, index, length) {
-    if (!a.shuffleAnswers) return Array.from({ length: length }, (_, i) => i);
-    var key = String(a.id) + '|answers|' + index, order = hvAnswerOrderCache.get(key);
-    if (!order) {
-      try { order = JSON.parse(sessionStorage.getItem('hv_quiz_answers_' + key) || 'null'); } catch (_) {}
-      if (!Array.isArray(order) || order.length !== length) {
-        order = Array.from({ length: length }, (_, i) => i);
-        for (var n = order.length - 1; n > 0; n--) { var j = Math.floor(Math.random() * (n + 1)); [order[n], order[j]] = [order[j], order[n]]; }
-        try { sessionStorage.setItem('hv_quiz_answers_' + key, JSON.stringify(order)); } catch (_) {}
-      }
-      hvAnswerOrderCache.set(key, order);
-    }
-    return order;
-  }
-  window.hvRenderQuizQuestion = function (ref, displayIndex) {
-    var a = (window.assignmentsData || []).find(x => x.id === window.hvQuizCurrentAssignmentId); if (!a) return '';
-    if (ref.kind === 'short') {
-      var q = (a.shortAnswers || [])[ref.index]; if (!q) return '';
-      var context = String(q.sharedContext || q.shared_context || '').trim();
-      return '<article id="hvQuizQuestion-' + displayIndex + '" class="hv-quiz-question-card hv-quiz-short-card"><div class="hv-quiz-question-top"><span class="hv-quiz-question-number">Câu ' + (displayIndex + 1) + ' · Trả lời ngắn</span><span class="hv-quiz-points">' + (Number(q.points) || 1) + ' điểm</span></div>' +
-        (context ? '<div class="hv-short-context">' + hvQuizRichHTML(context, a) + '</div>' : '') + '<div class="hv-quiz-question-text">' + hvQuizRichHTML(q.text || '', a) + '</div>' +
-        hvShortGridHTML('student', ref.index, '', true) + '</article>';
-    }
-    if (ref.kind === 'mcq' && a.shuffleAnswers) {
-      var mcq = (a.mcqs || [])[ref.index]; if (!mcq) return '';
-      var name = window.hvQuizInputName('mcq', ref.index), opts = (mcq.options || []).map((x, i) => ({ text: String(x || ''), index: i })).filter(x => x.text.trim());
-      var order = hvOptionOrder(a, ref.index, opts.length); opts = order.map(i => opts[i]).filter(Boolean);
-      return '<article id="hvQuizQuestion-' + displayIndex + '" class="hv-quiz-question-card"><div class="hv-quiz-question-top"><span class="hv-quiz-question-number">Câu ' + (displayIndex + 1) + '</span><span class="hv-quiz-points">' + (Number(mcq.points) || 1) + ' điểm</span></div><div class="hv-quiz-question-text">' + hvQuizRichHTML(mcq.text || '', a) + '</div><div class="hv-quiz-options">' + opts.map(o => '<label class="hv-quiz-option"><input type="' + (mcq.multipleCorrect ? 'checkbox' : 'radio') + '" name="' + name + '" value="' + o.index + '" onchange="hvQuizUpdateSheet()"><span class="hv-quiz-option-letter">' + String.fromCharCode(65 + o.index) + '</span><span class="hv-quiz-option-content">' + hvQuizRichHTML(o.text, a) + '</span><i class="fa-solid fa-check hv-quiz-option-check"></i></label>').join('') + '</div></article>';
-    }
-    return hvOldRenderQuizQuestion ? hvOldRenderQuizQuestion(ref, displayIndex) : '';
+  window.hvExamWorkflowApplyForm = function (config) {
+    config = config && typeof config === 'object' ? config : {};
+    var setValue = function (id, value) { var el = byId(id); if (el && value != null) el.value = String(value); };
+    var setCheck = function (id, value) { var el = byId(id); if (el) el.checked = !!value; };
+    setValue('assignmentStartTime', isoToLocalInput(config.start_time || config.startTime));
+    setValue('assignmentEndTime', isoToLocalInput(config.end_time || config.endTime));
+    setValue('assignmentMaxAttempts', config.max_attempts != null ? config.max_attempts : (config.maxAttempts != null ? config.maxAttempts : 0));
+    setValue('assignmentAttemptScoreMode', config.attempt_score_mode || config.attemptScoreMode || 'highest');
+    setValue('assignmentShowScoreMode', config.show_score_mode || config.showScoreMode || 'never');
+    setValue('assignmentShowAnswerMode', config.show_answer_mode || config.showAnswerMode || 'never');
+    setValue('assignmentAnswerThreshold', config.answer_threshold != null ? config.answer_threshold : (config.answerThreshold != null ? config.answerThreshold : 5));
+    setValue('assignmentMcqScoringMode', config.mcq_scoring_mode || config.mcqScoringMode || 'all_or_nothing');
+    setCheck('assignmentHideWrongAnswerKey', config.hide_wrong_answer_key != null ? config.hide_wrong_answer_key : (config.hideWrongAnswerKey != null ? config.hideWrongAnswerKey : true));
+    setCheck('assignmentShuffleQuestions', config.shuffle_questions != null ? config.shuffle_questions : config.shuffleQuestions);
+    setCheck('assignmentShuffleOptions', config.shuffle_options != null ? config.shuffle_options : config.shuffleOptions);
   };
 
-  // Add short-answer values to the existing submission payload without changing SQL/RPC contracts.
-  var hvOldStudentSubmit = window.handleStudentSubmitHomework;
-  window.handleStudentSubmitHomework = async function (event) {
-    var a = (window.assignmentsData || []).find(x => x.id === window.currentAssignmentContext);
-    var values = {};
-    (a && a.shortAnswers || []).forEach(function (q, i) { values['short_' + i] = window.hvShortAnswerValue(i) || null; });
-    if (!hvOldStudentSubmit) return;
-    var db = window.SupabaseDB, oldRow = db && db.row && db.row.submissions, oldRpc = db && db.client && db.client.rpc;
-    try {
-      if (oldRow) db.row.submissions = function (sub) {
-        var next = Object.assign({}, sub, { mcqAnswers: Object.assign({}, sub.mcqAnswers || {}, values) });
-        return oldRow.call(this, next);
-      };
-      if (oldRpc) db.client.rpc = function (name, args) {
-        if (name === 'hv_student_submit' && args && args.p_payload) args.p_payload.mcqAnswers = Object.assign({}, args.p_payload.mcqAnswers || {}, values);
-        return oldRpc.apply(this, arguments);
-      };
-      var result = await hvOldStudentSubmit.call(this, event);
-      var submissions = window.submissionsData || [];
-      var latest = submissions.find(function (sub) { return String(sub.assignmentId || '') === String(a?.id || '') && (String(sub.studentId || '') === String(window.currentUser?.studentId || '') || sub.studentName === window.currentUser?.name); });
-      if (latest) { latest.mcqAnswers = Object.assign({}, latest.mcqAnswers || {}, values); window.saveLocalData?.(); }
+  // Compose the additional configuration into the existing builder's examConfig.
+  // The parser itself and the AST import adapter are intentionally untouched.
+  var oldOpenAdd = window.openAddAssignmentModal;
+  if (typeof oldOpenAdd === 'function') {
+    window.openAddAssignmentModal = function () {
+      var result = oldOpenAdd.apply(this, arguments);
+      window.hvExamWorkflowApplyForm({ max_attempts: 1, show_score_mode: 'after_attempt', show_answer_mode: 'never', hide_wrong_answer_key: true, mcq_scoring_mode: 'all_or_nothing', attempt_score_mode: 'highest' });
       return result;
-    } finally {
-      if (oldRow) db.row.submissions = oldRow;
-      if (oldRpc) db.client.rpc = oldRpc;
+    };
+  }
+  var oldOpenEdit = window.openEditAssignmentModal;
+  if (typeof oldOpenEdit === 'function') {
+    window.openEditAssignmentModal = function (id) {
+      var result = oldOpenEdit.apply(this, arguments);
+      var item = assignments().find(function (a) { return String(a.id) === String(id); });
+      window.hvExamWorkflowApplyForm(item && (item.examConfig || item.exam_config) || {});
+      return result;
+    };
+  }
+
+  function selectedAssignmentId() {
+    var el = byId('hvExamToolsAssignment');
+    return el ? String(el.value || '') : '';
+  }
+  function requireTeacher() {
+    var allowed = false;
+    try { allowed = typeof window.isTeacherRole === 'function' && window.isTeacherRole(); } catch (_) {}
+    try { allowed = allowed || (typeof window.isSuperAdmin === 'function' && window.isSuperAdmin()); } catch (_) {}
+    if (!allowed) { window.showToast && window.showToast('Chức năng này chỉ dành cho giáo viên.', 'error'); return false; }
+    var db = appDb();
+    if (!db || !db.client || !db.online) { window.showToast && window.showToast('Cần kết nối Supabase để tải kết quả thi.', 'error'); return false; }
+    return true;
+  }
+  function getExamOptions() {
+    return assignments().filter(function (a) {
+      return a && (Array.isArray(a.questions) && a.questions.length || Array.isArray(a.mcqs) && a.mcqs.length || Array.isArray(a.tfs) && a.tfs.length || Array.isArray(a.shortAnswers) && a.shortAnswers.length);
+    });
+  }
+  window.hvExamWorkflowPopulateTools = function () {
+    var select = byId('hvExamToolsAssignment');
+    if (!select) return;
+    var previous = select.value;
+    var rows = getExamOptions();
+    select.innerHTML = '<option value="">Chọn bài thi để thống kê</option>' + rows.map(function (a) {
+      return '<option value="' + escape(a.id) + '">' + escape(a.title || a.topic || a.id) + '</option>';
+    }).join('');
+    if (rows.some(function (a) { return String(a.id) === previous; })) select.value = previous;
+  };
+
+  function setPrivateRuntimeField(target, key, value) {
+    // These values are fetched on demand from the teacher-only RPC. Keep them
+    // non-enumerable so saveLocalData()/JSON exports cannot copy private grades.
+    try {
+      Object.defineProperty(target, key, { value: value, writable: true, configurable: true, enumerable: false });
+    } catch (_) { target[key] = value; }
+  }
+
+  window.hvTeacherGetAssignmentGrades = async function (assignmentId) {
+    if (!requireTeacher()) throw new Error('Không có quyền hoặc chưa kết nối Supabase.');
+    var id = String(assignmentId || selectedAssignmentId());
+    if (!id) throw new Error('Hãy chọn bài thi trước.');
+    var db = appDb();
+    var response = await db.client.rpc('hv_teacher_get_assignment_grades', { p_assignment_id: id });
+    if (response.error) throw response.error;
+    var result = response.data || {};
+    var rows = Array.isArray(result.rows) ? result.rows : [];
+    var localSubs = window.submissionsData || (typeof submissionsData !== 'undefined' ? submissionsData : []);
+    rows.forEach(function (row) {
+      var local = localSubs.find(function (sub) { return String(sub.id) === String(row.submission_id); });
+      if (!local) return;
+      local.status = row.status || local.status;
+      setPrivateRuntimeField(local, 'examGradeServer', row.server_graded === true);
+      setPrivateRuntimeField(local, 'teacherScore', row.score == null ? null : Number(row.score));
+      setPrivateRuntimeField(local, 'examMaxScore', row.max_score == null ? null : Number(row.max_score));
+      setPrivateRuntimeField(local, 'examEarnedScore', row.earned_score == null ? null : Number(row.earned_score));
+      setPrivateRuntimeField(local, 'essayScore', row.essay_score == null ? null : Number(row.essay_score));
+      setPrivateRuntimeField(local, 'teacherComment', row.teacher_comment || local.teacherComment || '');
+      setPrivateRuntimeField(local, 'questionResults', Array.isArray(row.question_results) ? row.question_results : []);
+      setPrivateRuntimeField(local, 'examGradeLoaded', true);
+    });
+    return rows;
+  };
+
+  window.hvTeacherRegradeAssignment = async function (assignmentId) {
+    if (!requireTeacher()) return false;
+    var id = String(assignmentId || selectedAssignmentId());
+    if (!id) { window.showToast && window.showToast('Hãy chọn bài thi cần chấm lại.', 'info'); return false; }
+    if (typeof window.showConfirm === 'function') {
+      return new Promise(function (resolve) {
+        window.showConfirm('Chấm lại toàn bộ lớp?', 'Hệ thống sẽ tính lại điểm tự động từ đáp án gốc hiện tại cho tất cả bài đã nộp. Điểm được giữ riêng trên máy chủ, không tự công bố cho học sinh.', async function () {
+          try { resolve(await runRegrade(id)); } catch (error) { window.showToast && window.showToast('Chấm lại thất bại: ' + String(error.message || error).slice(0, 180), 'error'); resolve(false); }
+        });
+      });
+    }
+    return runRegrade(id);
+  };
+  async function runRegrade(id) {
+    var db = appDb();
+    var response = await db.client.rpc('hv_teacher_regrade_assignment', { p_assignment_id: id });
+    if (response.error) throw response.error;
+    var count = Number(response.data && response.data.regraded_count) || 0;
+    await window.hvTeacherRefreshAssignmentGrades(id, true);
+    window.showToast && window.showToast('Đã chấm lại ' + count + ' bài trên máy chủ.', 'success');
+    return true;
+  }
+  window.hvTeacherRefreshAssignmentGrades = async function (assignmentId, quiet) {
+    try {
+      var rows = await window.hvTeacherGetAssignmentGrades(assignmentId || selectedAssignmentId());
+      if (typeof window.renderSubmissionsTable === 'function') window.renderSubmissionsTable();
+      if (!quiet) window.showToast && window.showToast('Đã tải điểm máy chủ cho ' + rows.length + ' bài nộp.', 'success');
+      return rows;
+    } catch (error) {
+      window.showToast && window.showToast('Không tải được điểm máy chủ: ' + String(error.message || error).slice(0, 180), 'error');
+      return false;
     }
   };
+  window.hvTeacherRefreshSelectedAssignmentGrades = function () { return window.hvTeacherRefreshAssignmentGrades(selectedAssignmentId()); };
+  window.hvTeacherRegradeSelectedAssignment = function () { return window.hvTeacherRegradeAssignment(selectedAssignmentId()); };
 
-  // Include short-answer items in automatic teacher score suggestions and review rows.
-  window.hvQuizComputeTeacherScore = function (sub, assignment) {
-    if (!sub || !assignment || !sub.mcqAnswers) return null;
-    var total = 0, earned = 0, items = 0, answered = 0;
-    (assignment.mcqs || []).forEach(function (q, i) {
-      var p = Math.max(0, Number(q.points) || 1), exp = hvNormalizeChoice(q.correct), act = hvNormalizeChoice(sub.mcqAnswers[i]);
-      total += p; items++; if (act.length) answered++;
-      if (exp.length && exp.length === act.length && exp.every((v, j) => v === act[j])) earned += p;
+  window.hvComputeExamCTT = function (rows) {
+    rows = Array.isArray(rows) ? rows : [];
+    var valid = rows.filter(function (row) { return row && row.status === 'GRADED' && row.score != null && Number.isFinite(Number(row.score)) && Array.isArray(row.question_results); });
+    var ordered = valid.slice().sort(function (a, b) { return Number(b.score || 0) - Number(a.score || 0); });
+    var band = Math.max(1, Math.ceil(ordered.length * 0.27));
+    var high = ordered.slice(0, band), low = ordered.slice(Math.max(0, ordered.length - band));
+    var items = new Map();
+    valid.forEach(function (row) {
+      (row.question_results || []).forEach(function (q) {
+        var add = function (key, correct) {
+          if (!items.has(key)) items.set(key, { key: key, n: 0, correct: 0, highN: 0, highCorrect: 0, lowN: 0, lowCorrect: 0 });
+          var item = items.get(key); item.n++; if (correct) item.correct++;
+        };
+        if (q.type === 'tf_group' && Array.isArray(q.statements)) {
+          q.statements.forEach(function (st) { add('TF-' + st.index, st.correct === true); });
+        } else add(String(q.type || 'Q').toUpperCase() + '-' + q.index, q.correct === true);
+      });
     });
-    (assignment.tfs || []).forEach(function (q, i) {
-      var p = Math.max(0, Number(q.points) || 1), val = sub.mcqAnswers['tf_' + i];
-      total += p; items++; if (val === true || val === false) answered++;
-      if (typeof q.correct === 'boolean' && val === q.correct) earned += p;
+    function countBand(group, isHigh) {
+      group.forEach(function (row) {
+        (row.question_results || []).forEach(function (q) {
+          var entries = q.type === 'tf_group' && Array.isArray(q.statements)
+            ? q.statements.map(function (st) { return { key: 'TF-' + st.index, correct: st.correct === true }; })
+            : [{ key: String(q.type || 'Q').toUpperCase() + '-' + q.index, correct: q.correct === true }];
+          entries.forEach(function (entry) {
+            var item = items.get(entry.key); if (!item) return;
+            if (isHigh) { item.highN++; if (entry.correct) item.highCorrect++; }
+            else { item.lowN++; if (entry.correct) item.lowCorrect++; }
+          });
+        });
+      });
+    }
+    countBand(high, true); countBand(low, false);
+    return Array.from(items.values()).sort(function (a, b) { return a.key.localeCompare(b.key, 'vi'); }).map(function (item) {
+      var p = item.n ? item.correct / item.n : 0;
+      var discrimination = (item.highN ? item.highCorrect / item.highN : 0) - (item.lowN ? item.lowCorrect / item.lowN : 0);
+      return { question: item.key, attempts: item.n, p_value: Number(p.toFixed(3)), discrimination: Number(discrimination.toFixed(3)), correct_count: item.correct };
     });
-    (assignment.shortAnswers || []).forEach(function (q, i) {
-      var p = Math.max(0, Number(q.points) || 1), act = hvShortNormalize(sub.mcqAnswers['short_' + i] ?? sub.shortAnswers?.[i] ?? ''), exp = hvShortNormalize(window.hvExamExpectedShortAnswer ? window.hvExamExpectedShortAnswer(assignment, i) : (q.correctAnswer || q.answer || ''));
-      total += p; items++; if (act) answered++;
-      if (exp && act && exp === act) earned += p;
-    });
-    if (!items || !total) return null;
-    return { score: Math.round(earned / total * 1000) / 100, earned: earned, total: total, items: items, answered: answered };
-  };
-  function hvNormalizeChoice(v) { return Array.isArray(v) ? v.map(Number).filter(Number.isInteger).sort((a,b)=>a-b) : v == null ? [] : [Number(v)]; }
-  var hvOldTeacherQuizReview = window.hvRenderTeacherQuizReview;
-  window.hvRenderTeacherQuizReview = function (sub, assignment) {
-    if (hvOldTeacherQuizReview) hvOldTeacherQuizReview(sub, assignment);
-    var box = document.getElementById('modalQuizScoreReview'); if (!box || !assignment || !Array.isArray(assignment.shortAnswers) || !assignment.shortAnswers.length) return;
-    var rows = assignment.shortAnswers.map(function (q, i) {
-      var answer = hvShortNormalize(sub?.mcqAnswers?.['short_' + i] ?? sub?.shortAnswers?.[i] ?? ''), expected = hvShortNormalize(window.hvExamExpectedShortAnswer ? window.hvExamExpectedShortAnswer(assignment, i) : (q.correctAnswer || q.answer || '')), ok = !!answer && !!expected && answer === expected;
-      return '<div class="flex justify-between gap-2 border-t border-cyan-100 pt-1.5"><span>Trả lời ngắn ' + (i + 1) + ': ' + escapeHtml(answer || 'Chưa trả lời') + ' · Đáp án ' + escapeHtml(expected || 'Chưa có') + '</span><b class="' + (ok ? 'text-emerald-700' : 'text-rose-700') + '">' + (ok ? 'Đúng' : 'Sai / bỏ trống') + '</b></div>';
-    }).join('');
-    box.innerHTML += rows;
   };
 
-  // Respect the teacher's showScore setting on the student submission list.
-  var hvOldRenderMySubmissionsList = window.renderMySubmissionsList;
-  if (hvOldRenderMySubmissionsList) window.renderMySubmissionsList = function () {
-    var result = hvOldRenderMySubmissionsList.apply(this, arguments);
-    var box = document.getElementById('mySubmissionsList'), subs = (window.submissionsData || []).filter(function (sub) { return sub.studentId ? String(sub.studentId) === String(window.currentUser?.studentId || '') : sub.studentName === window.currentUser?.name && String(sub.classId) === String(window.currentClassIdForUser || ''); });
-    if (box) Array.from(box.children).forEach(function (card, i) {
-      var sub = subs[i], assignment = sub && (window.assignmentsData || []).find(function (a) { return String(a.id) === String(sub.assignmentId); });
-      if (!assignment || assignment.showScore !== false) return;
-      var badge = card.querySelector('.bg-emerald-100'); if (badge) badge.textContent = 'Đã chấm';
-      card.querySelector('.text-emerald-700.italic')?.remove();
-    });
+  window.hvExportExamCTT = async function (assignmentId) {
+    try {
+      var rows = await window.hvTeacherGetAssignmentGrades(assignmentId || selectedAssignmentId());
+      if (!rows.length) { window.showToast && window.showToast('Chưa có bài nộp đã chấm tự động để phân tích.', 'info'); return false; }
+      var stats = window.hvComputeExamCTT(rows);
+      if (!stats.length) { window.showToast && window.showToast('Bài thi chưa có dữ liệu phân tích câu hỏi.', 'info'); return false; }
+      var csvRows = [['Câu hỏi', 'Số lượt', 'Độ khó p-value', 'Độ phân biệt', 'Số trả lời đúng']].concat(stats.map(function (s) { return [s.question, s.attempts, s.p_value, s.discrimination, s.correct_count]; }));
+      var csv = '\uFEFF' + csvRows.map(function (row) { return row.map(function (value) { return '"' + String(value == null ? '' : value).replace(/"/g, '""') + '"'; }).join(','); }).join('\r\n');
+      var blob = new Blob([csv], { type: 'text/csv;charset=utf-8' });
+      var url = URL.createObjectURL(blob), link = document.createElement('a');
+      link.href = url; link.download = 'PHYSICS_HUB_CTT_' + String(assignmentId || selectedAssignmentId()).replace(/[^a-z0-9_-]/gi, '_') + '.csv';
+      document.body.appendChild(link); link.click(); link.remove(); URL.revokeObjectURL(url);
+      window.showToast && window.showToast('Đã xuất thống kê CTT cho ' + stats.length + ' câu.', 'success');
+      return stats;
+    } catch (error) {
+      window.showToast && window.showToast('Không xuất được CTT: ' + String(error.message || error).slice(0, 180), 'error');
+      return false;
+    }
+  };
+  window.hvExportExamCTTSelectedAssignment = function () { return window.hvExportExamCTT(selectedAssignmentId()); };
+
+  // Private server grades must never pass through the legacy grade editor.
+  // The old editor writes public.submissions.score and can therefore reveal
+  // a score before the assignment's release policy allows it.
+  var oldOpenGradeSubmissionModal = window.openGradeSubmissionModal;
+  var oldSaveGradeSubmission = window.saveGradeSubmission;
+  var oldOpenReadingView = window.openReadingView;
+
+  function currentSubmissionList() {
+    try { if (typeof submissionsData !== 'undefined' && Array.isArray(submissionsData)) return submissionsData; } catch (_) {}
+    return Array.isArray(window.submissionsData) ? window.submissionsData : [];
+  }
+  function findSubmission(id) {
+    return currentSubmissionList().find(function (row) { return String(row.id) === String(id); }) || null;
+  }
+  function findAssignment(id) {
+    return assignments().find(function (row) { return String(row.id) === String(id); }) || null;
+  }
+  function isExamSubmission(sub) {
+    if (!sub || !sub.assignmentId) return false;
+    var assignment = findAssignment(sub.assignmentId);
+    if (!assignment) return false;
+    if (typeof window.hvIsQuizAssignment === 'function') {
+      try { if (window.hvIsQuizAssignment(assignment)) return true; } catch (_) {}
+    }
+    var kind = String(assignment.assignmentType || assignment.assignment_type || assignment.type || '').toLowerCase();
+    var data = assignment.data && typeof assignment.data === 'object' ? assignment.data : {};
+    var questions = assignment.questions || data.questions;
+    return (Array.isArray(questions) && questions.length > 0) ||
+      (Array.isArray(assignment.mcqs) && assignment.mcqs.length > 0) ||
+      (Array.isArray(assignment.tfs) && assignment.tfs.length > 0) ||
+      (Array.isArray(assignment.shortAnswers) && assignment.shortAnswers.length > 0) ||
+      (Array.isArray(data.mcqs) && data.mcqs.length > 0) ||
+      (Array.isArray(data.tfs) && data.tfs.length > 0) ||
+      (Array.isArray(data.shortAnswers) && data.shortAnswers.length > 0) ||
+      ['quiz','exam','test','assessment','trac_nghiem','thi'].indexOf(kind) >= 0 ||
+      !!(assignment.examConfig || assignment.exam_config);
+  }
+  function missingExamRpc(error) {
+    var code = String(error && error.code || '');
+    var message = String(error && (error.message || error.details) || error || '').toLowerCase();
+    return code === 'PGRST202' || code === '42883' ||
+      (message.indexOf('could not find the function') >= 0) ||
+      (message.indexOf('function') >= 0 && (message.indexOf('does not exist') >= 0 || message.indexOf('schema cache') >= 0));
+  }
+  function scoreControls() {
+    var input = byId('modalGradeScore');
+    var save = null;
+    try { save = document.querySelector('#gradeSubmissionModal button[onclick="saveGradeSubmission()"]'); } catch (_) {}
+    return { input: input, save: save };
+  }
+  function setGradeModalMessage(message, isError) {
+    var box = byId('aiEvaluationResult');
+    if (!box) return;
+    box.textContent = message;
+    box.style.color = isError ? '#b91c1c' : '#0f766e';
+  }
+  function presentGradeModal(id) {
+    if (typeof oldOpenGradeSubmissionModal !== 'function') return false;
+    var sub = findSubmission(id);
+    if (!sub) return false;
+    var result = oldOpenGradeSubmissionModal.call(window, id);
+    var controls = scoreControls();
+    var input = controls.input;
+    var label = input && input.parentElement ? input.parentElement.querySelector('label') : null;
+    var isEssay = sub.status === 'PENDING_ESSAY' || sub.essayScore != null;
+    if (sub.examGradeServer === true && !isEssay) {
+      if (input) { input.value = ''; input.disabled = true; }
+      if (controls.save) controls.save.disabled = true;
+      if (label) label.textContent = 'Điểm tự động từ máy chủ (chỉ đọc)';
+      setGradeModalMessage('Đây là bài thi đã được máy chủ chấm. Không thể ghi đè bằng màn hình chấm bài tự luận cũ. Hãy dùng nút “Chấm lại toàn bộ lớp” sau khi sửa đáp án/thang điểm.', false);
+      return result;
+    }
+    if (isEssay && isExamSubmission(sub)) {
+      if (input) {
+        input.disabled = false;
+        input.value = sub.essayScore == null ? '' : String(sub.essayScore);
+        input.placeholder = 'Điểm tự luận 0–10';
+      }
+      if (controls.save) controls.save.disabled = false;
+      if (label) label.textContent = 'Điểm thành phần tự luận (0–10; máy chủ tự cộng điểm khách quan)';
+      setGradeModalMessage(sub.essayScore == null
+        ? 'Máy chủ đã chấm phần khách quan. Nhập điểm riêng cho phần tự luận; tổng điểm sẽ được tính lại an toàn trên Supabase.'
+        : 'Đang sửa điểm thành phần tự luận đã chấm. Máy chủ sẽ thay thế điểm cũ, không cộng trùng lần chấm trước.', false);
+    } else {
+      if (input) input.disabled = false;
+      if (controls.save) controls.save.disabled = false;
+      if (label) label.textContent = 'Điểm (0–10)';
+    }
     return result;
-  };
+  }
 
-  // Teacher builder integration and assignment model hydration.
-  var hvOldAssignTypeChange = window.onAssignTypeChange;
-  window.onAssignTypeChange = function () {
-    if (hvOldAssignTypeChange) hvOldAssignTypeChange();
-    var type = document.getElementById('assignmentType')?.value || '';
-    document.getElementById('shortAnswerBuilder')?.classList.toggle('hidden', !(type === 'Trả lời ngắn' || type === 'Hỗn hợp'));
-    if (type === 'Trả lời ngắn' || type === 'Hỗn hợp') window.renderShortAnswerBuilder();
-  };
+  if (typeof oldOpenGradeSubmissionModal === 'function') {
+    window.openGradeSubmissionModal = async function (id) {
+      var sub = findSubmission(id);
+      if (!sub || !isExamSubmission(sub)) return oldOpenGradeSubmissionModal.apply(this, arguments);
+      if (sub.examGradeLoaded === true) return presentGradeModal(id);
+      try {
+        await window.hvTeacherGetAssignmentGrades(sub.assignmentId);
+      } catch (error) {
+        if (missingExamRpc(error)) {
+          // Safe legacy compatibility only while the server-grading migration is absent.
+          sub.examGradeLoaded = false;
+          return oldOpenGradeSubmissionModal.apply(this, arguments);
+        }
+        window.showToast && window.showToast('Không tải được trạng thái chấm thi từ Supabase: ' + String(error.message || error).slice(0, 180), 'error');
+        return false;
+      }
+      return presentGradeModal(id);
+    };
+  }
 
-  // Keep the original 6.2.5.13 assignment modal/edit flow. The parser workspace
-  // itself is opened as a separate full-page tab by the adapter in page 12.
-  var hvOldOpenAdd = window.openAddAssignmentModal;
-  var hvOldOpenEdit = window.openEditAssignmentModal;
-  if (hvOldOpenAdd) window.openAddAssignmentModal = function () {
-    hvShortAnswerList = []; window.hvShortAnswerList = hvShortAnswerList;
-    window.hvAssignmentInlineImages = [];
-    var result = hvOldOpenAdd.apply(this, arguments);
-    window.onAssignTypeChange?.(); window.renderShortAnswerBuilder?.();
-    return result;
-  };
-  if (hvOldOpenEdit) window.openEditAssignmentModal = function (id) {
-    var result = hvOldOpenEdit.apply(this, arguments);
-    var assignment = (window.assignmentsData || []).find(x => String(x.id) === String(id));
-    var hydrated = assignment && typeof window.hvExamHydrateShortAnswerKeys === 'function' ? window.hvExamHydrateShortAnswerKeys(assignment) : (assignment?.shortAnswers || []);
-    var packed = window.hvExamUnpackShortAnswerKeys ? window.hvExamUnpackShortAnswerKeys(assignment?.answerKey) : null;
-    if (packed && document.getElementById('assignmentAnswerKey')) document.getElementById('assignmentAnswerKey').value = packed.text;
-    hvShortAnswerList = (hydrated || []).map(q => Object.assign({}, q)); window.hvShortAnswerList = hvShortAnswerList;
-    window.onAssignTypeChange?.(); window.renderShortAnswerBuilder?.();
-    return result;
-  };
+  if (typeof oldSaveGradeSubmission === 'function') {
+    window.saveGradeSubmission = async function () {
+      var activeId = null;
+      try { if (typeof activeSubmissionId !== 'undefined') activeId = activeSubmissionId; } catch (_) {}
+      var sub = findSubmission(activeId);
+      if (!sub) return oldSaveGradeSubmission.apply(this, arguments);
+      var protectedEssay = isExamSubmission(sub) &&
+        (sub.examGradeServer === true || sub.status === 'PENDING_ESSAY' || sub.essayScore != null);
+      if (!protectedEssay) return oldSaveGradeSubmission.apply(this, arguments);
+      if (sub.examGradeServer === true && sub.status !== 'PENDING_ESSAY' && sub.essayScore == null) {
+        window.showToast && window.showToast('Bài này đã được chấm tự động. Không được ghi điểm qua biểu mẫu cũ; hãy dùng “Chấm lại toàn bộ lớp”.', 'error');
+        return false;
+      }
+      if (!requireTeacher()) return false;
+      var scoreInput = byId('modalGradeScore'), commentInput = byId('modalGradeComment');
+      var score = Number(scoreInput && scoreInput.value);
+      if (!Number.isFinite(score) || score < 0 || score > 10) {
+        window.showToast && window.showToast('Điểm thành phần tự luận phải từ 0 đến 10.', 'error');
+        return false;
+      }
+      try {
+        var db = appDb();
+        var response = await db.client.rpc('hv_teacher_grade_exam_essay', {
+          p_submission_id: String(sub.id), p_score: score,
+          p_comment: String(commentInput && commentInput.value || '').trim()
+        });
+        if (response.error) throw response.error;
+        var gradeResult = response.data || {};
+        sub.status = 'GRADED';
+        setPrivateRuntimeField(sub, 'examGradeServer', true);
+        setPrivateRuntimeField(sub, 'teacherScore', gradeResult.score == null ? null : Number(gradeResult.score));
+        setPrivateRuntimeField(sub, 'essayScore', gradeResult.essay_score == null ? score : Number(gradeResult.essay_score));
+        if (gradeResult.max_score != null) setPrivateRuntimeField(sub, 'examMaxScore', Number(gradeResult.max_score));
+        setPrivateRuntimeField(sub, 'teacherComment', String(commentInput && commentInput.value || '').trim());
+        // Do not copy a private teacher comment into the enumerable/public submission row.
+        // The protected reading view reads teacherComment directly from this runtime-only field.
+        sub.score = null;
+        sub.gradedAt = new Date().toISOString();
+        // Keep private exam grades in memory only; re-fetch from the teacher RPC
+        // after reload instead of copying the private grade payload into local storage.
+        window.closeGradeSubmissionModal && window.closeGradeSubmissionModal();
+        window.renderSubmissionsTable && window.renderSubmissionsTable();
+        window.showToast && window.showToast('Đã lưu/sửa điểm tự luận trên máy chủ; điểm công khai vẫn tuân theo chính sách công bố.', 'success');
+        return true;
+      } catch (error) {
+        window.showToast && window.showToast('Chấm/sửa điểm tự luận thất bại: ' + String(error.message || error).slice(0, 180), 'error');
+        return false;
+      }
+    };
+  }
 
-  // Add the four-cell grid to short-answer cards in the restored two-column parser.
-  var hvOldOpenImport = window.hvOpenExamImportWorkspace;
-  if (hvOldOpenImport) window.hvOpenExamImportWorkspace = function (parsed) {
-    var result = hvOldOpenImport.apply(this, arguments);
-    var root = document.getElementById('hvExamImportWorkspace');
-    var cards = root?.querySelectorAll('#hvImportQuestionList .hv-import-card') || [];
-    (parsed?.questions || []).forEach(function (q, qi) {
-      if (!['SHORT_ANSWER','FILL','fill'].includes(String(q.type || q.legacyType || '').toUpperCase())) return;
-      var seq = Number.isInteger(q._parserSeq) ? q._parserSeq : qi;
-      var index = hvShortAnswerList.findIndex(function (item) { return item.parserSeq === seq || (item.parserCardKey && item.parserCardKey === q.id); });
-      var card = cards[qi]; if (index < 0 || !card || card.querySelector('.hv-short-grid[data-hv-short-scope="teacher"]')) return;
-      var grid = document.createElement('div'); grid.innerHTML = hvShortGridHTML('teacher', index, hvShortAnswerList[index].correctAnswer || q.correct_answer || q.answer || '');
-      card.appendChild(grid.firstElementChild);
-      if (!hvShortAnswerList[index].correctAnswer) { var note = document.createElement('p'); note.className = 'hv-short-review'; note.textContent = 'Chưa có đáp án chắc chắn — giáo viên hãy điền hoặc tô 4 ô.'; card.appendChild(note); }
-    });
-    return result;
-  };
+  if (typeof oldOpenReadingView === 'function') {
+    function renderPrivateReading(sub, args, ctx) {
+      var result = oldOpenReadingView.apply(ctx, args);
+      if (!sub || sub.examGradeServer !== true) return result;
+      var badge = byId('readingViewStatus');
+      var content = byId('readingViewContent');
+      if (badge) {
+        badge.className = 'badge-pill';
+        badge.textContent = sub.status === 'PENDING_ESSAY'
+          ? 'Đã chấm phần khách quan – chờ chấm tự luận'
+          : (sub.teacherScore == null ? 'Đã chấm trên máy chủ' : 'Điểm tổng hợp nội bộ: ' + Number(sub.teacherScore).toFixed(2) + '/10');
+      }
+      if (content) {
+        var note = document.createElement('div');
+        note.className = 'glass-card rounded-3xl p-4 mt-3 border-l-4 border-cyan-500';
+        if (sub.status === 'PENDING_ESSAY') {
+          var earned = sub.examEarnedScore == null ? null : Number(sub.examEarnedScore);
+          var max = sub.examMaxScore == null ? null : Number(sub.examMaxScore);
+          note.textContent = 'Điểm khách quan tạm thời: ' + (earned == null || max == null ? 'đã lưu trên máy chủ' : earned.toFixed(2) + '/' + max.toFixed(2)) + '. Đang chờ giáo viên chấm phần tự luận.';
+        } else {
+          note.textContent = 'Điểm tổng hợp riêng trên máy chủ: ' + (sub.teacherScore == null ? 'chưa có' : Number(sub.teacherScore).toFixed(2) + '/10') +
+            (sub.essayScore == null ? '' : ' • Điểm thành phần tự luận: ' + Number(sub.essayScore).toFixed(2) + '/10') +
+            (sub.teacherComment ? ' • Nhận xét: ' + sub.teacherComment : '');
+        }
+        content.appendChild(note);
+      }
+      return result;
+    }
+    window.openReadingView = async function (id) {
+      var sub = findSubmission(id);
+      if (sub && isExamSubmission(sub) && sub.examGradeLoaded !== true) {
+        try { await window.hvTeacherGetAssignmentGrades(sub.assignmentId); }
+        catch (error) {
+          if (!missingExamRpc(error)) {
+            window.showToast && window.showToast('Không tải được điểm thi riêng từ Supabase: ' + String(error.message || error).slice(0, 180), 'error');
+            return false;
+          }
+        }
+      }
+      return renderPrivateReading(sub, arguments, this);
+    };
+  }
 
-  // This feature file adds only bubble-grid styling. It contains no wizard layout,
-  // no vertical/mobile pane replacement, and no additional answer-entry workflow.
-  var style = document.createElement('style'); style.id = 'hv-exam-workflow-style'; style.textContent = `
-    .hv-short-grid{margin-top:10px;padding:11px;border:1px solid #d6e5ea;border-radius:12px;background:#f7fbfc;color:#173b4b}
-    .hv-short-grid-entry{display:flex;align-items:center;gap:10px;margin-bottom:10px}.hv-short-grid-entry label{font-size:10px;font-weight:900;white-space:nowrap}.hv-short-grid-entry input{min-width:0;max-width:180px;border:1px solid #cbdde4;border-radius:8px;padding:8px 10px;background:white;font-weight:900;letter-spacing:.08em}
-    .hv-short-grid-cells{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:7px;margin-bottom:11px}.hv-short-grid-cell{display:grid;gap:4px;text-align:center}.hv-short-grid-cell>span{font-size:9px;font-weight:800;color:#607986}.hv-short-grid-cell input{width:100%;height:43px;border:2px solid #9db8c5;border-radius:9px;background:#fff;text-align:center;font-size:19px;font-weight:900;color:#123d50}
-    .hv-short-grid-bubbles{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:8px}.hv-short-bubble-column{display:flex;flex-wrap:wrap;justify-content:center;align-content:start;gap:5px;padding:7px 4px;border:1px solid #e1edf1;border-radius:9px;background:#fff}.hv-short-bubble-heading{width:100%;font-size:9px;text-align:center;font-weight:900;color:#627d89;margin-bottom:2px}.hv-short-bubble{width:27px;height:27px;min-width:27px;border:1px solid #9bb1bc;border-radius:50%;background:#fff;color:#3e5967;font-size:10px;font-weight:800;line-height:1;display:inline-flex;align-items:center;justify-content:center;padding:0}.hv-short-bubble.is-selected{background:#08986b;border:2px solid #067b59;color:#fff;box-shadow:0 0 0 2px #d5f4e7}.hv-short-grid-help{font-size:9px;color:#6a818b;margin:8px 0 0}.hv-short-teacher-card{margin:10px 0;padding:12px;border:1px solid #cddfe5;border-radius:12px;background:#fff}.hv-short-teacher-head{display:flex;justify-content:space-between;align-items:center;font-size:11px;color:#174b5c}.hv-short-teacher-head button{font-size:18px;color:#be3343;padding:0 8px}.hv-short-points{display:inline-flex;align-items:center;gap:6px;font-size:10px;color:#617a86;margin-top:6px}.hv-short-points input{width:70px;border:1px solid #cbdde4;border-radius:7px;padding:5px}.hv-short-context{padding:8px 10px;margin:6px 0;border-left:3px solid #83b2c0;background:#f1f7fa;border-radius:8px;font-size:10px;line-height:1.6}.hv-short-review{font-size:10px;color:#9b6810;font-weight:800;margin-top:5px}
-    @media(max-width:800px){.hv-short-grid-bubbles{gap:4px}.hv-short-bubble{width:23px;height:23px;min-width:23px;font-size:9px}.hv-short-grid{padding:8px}}
-  `;
-  document.head.appendChild(style);
-})();
+  var oldRenderSubmissions = window.renderSubmissionsTable;
+  if (typeof oldRenderSubmissions === 'function') {
+    window.renderSubmissionsTable = function () {
+      var result = oldRenderSubmissions.apply(this, arguments);
+      try { window.hvExamWorkflowPopulateTools(); } catch (_) {}
+      return result;
+    };
+  }
+  try { window.hvExamWorkflowPopulateTools(); } catch (_) {}
+})(window, document);

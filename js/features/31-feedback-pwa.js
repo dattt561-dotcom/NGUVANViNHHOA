@@ -39,7 +39,7 @@ async function submitFeedback(){
     const btn=document.getElementById('fbSubmit');btn.disabled=true;
     try{
         const visitId=hvPublicVisitId();
-        const sessionToken=(currentUser&&(currentUser.role==='student'||currentUser.role==='parent'))?(currentUser.sessionToken||safeGetItem('hv_session_token')):null;
+        const sessionToken=(currentUser&&currentUser.role==='parent')?(currentUser.sessionToken||safeGetItem('hv_session_token')):null;
         const result=await SupabaseDB.client.rpc('hv_submit_public_feedback',{
             p_visit_id:visitId,p_session_token:sessionToken,p_feedback:data
         });
@@ -186,11 +186,11 @@ document.addEventListener('visibilitychange',function(){if(document.visibilitySt
     try{
         const icon='data:image/svg+xml,'+encodeURIComponent('<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512"><defs><linearGradient id="g" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#0891b2"/><stop offset=".5" stop-color="#059669"/><stop offset="1" stop-color="#2563eb"/></linearGradient></defs><rect width="512" height="512" rx="112" fill="url(#g)"/><text x="256" y="350" font-size="300" text-anchor="middle">🔬</text></svg>');
         const base=location.href.split('#')[0].split('?')[0];
-        const m={name:'Physics Hub — THCS & THPT Vĩnh Hòa',short_name:'Physics Hub',description:'Hệ thống kết nối, điều phối và theo dõi quá trình học tập môn Vật lí — Trường THCS & THPT Vĩnh Hòa',start_url:base,scope:base.replace(/[^\/]*$/,''),display:'standalone',background_color:'#f4fbff',theme_color:'#0891b2',lang:'vi',icons:[{src:icon,sizes:'512x512',type:'image/svg+xml',purpose:'any'}]};
+        const m={name:'KHTN HUB — THCS & THPT Vĩnh Hòa',short_name:'KHTN HUB',description:'Nền tảng dạy học Khoa học Tự nhiên liên môn: Vật lí, Hóa học và Sinh học — Trường THCS & THPT Vĩnh Hòa',start_url:base,scope:base.replace(/[^\/]*$/,''),display:'standalone',background_color:'#f4fbff',theme_color:'#0891b2',lang:'vi',icons:[{src:icon,sizes:'512x512',type:'image/svg+xml',purpose:'any'}]};
         const l=document.createElement('link');l.rel='manifest';l.href=URL.createObjectURL(new Blob([JSON.stringify(m)],{type:'application/manifest+json'}));document.head.appendChild(l);
     }catch(_){}
     window.addEventListener('beforeinstallprompt',function(e){e.preventDefault();hvDeferredInstall=e;const b=document.getElementById('cmInstall');if(b)b.style.display='inline-flex';});
-    window.addEventListener('appinstalled',function(){hvDeferredInstall=null;const b=document.getElementById('cmInstall');if(b)b.style.display='none';try{showToast('Đã cài ứng dụng Physics Hub 🎉','success');}catch(_){}});
+    window.addEventListener('appinstalled',function(){hvDeferredInstall=null;const b=document.getElementById('cmInstall');if(b)b.style.display='none';try{showToast('Đã cài ứng dụng KHTN HUB 🎉','success');}catch(_){}});
     const bar=document.createElement('div');bar.id='hvOffline';bar.setAttribute('role','status');bar.textContent='📶 Mất kết nối — các thao tác lưu sẽ chưa thực hiện được';document.body.appendChild(bar);
     const upd=function(){bar.classList.toggle('show',navigator.onLine===false);};
     window.addEventListener('offline',upd);
