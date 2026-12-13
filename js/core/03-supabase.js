@@ -311,7 +311,14 @@ const SupabaseDB = {
             if(!sourceImages.length&&Object.keys(sourceImageRefs).length){
                 sourceImages=Object.keys(sourceImageRefs).map(function(id){const value=sourceImageRefs[id];return typeof value==='string'?{id:String(id),parserImageId:String(id),path:value,bucket:'assessment-files'}:Object.assign({id:String(id),parserImageId:String(id),bucket:'assessment-files'},value||{});});
             }
-            const safeSourceImages=sourceImages.filter(function(im){return im&&String(im.id||im.parserImageId||'')&&String(im.path||im.url||im.src||im.dataUrl||'')&&!/\.wmf(?:$|[?#])/i.test(String(im.name||im.path||''))&&!/wmf/i.test(String(im.type||''));}).map(function(im){return {id:String(im.id||im.parserImageId),parserImageId:String(im.parserImageId||im.id),bucket:String(im.bucket||'assessment-files'),path:im.path?String(im.path):undefined,url:im.url?String(im.url):undefined,src:im.src?String(im.src):undefined,name:String(im.name||''),type:String(im.type||''),size:Number(im.size)||0,mathLatex:im.mathLatex?String(im.mathLatex):undefined};});
+            const safeSourceImages=sourceImages.filter(function(im){
+                if(!im||!String(im.id||im.parserImageId||''))return false;
+                const name=String(im.name||im.path||''),type=String(im.type||im.mime||''),isWmf=/\.wmf(?:$|[?#])/i.test(name)||/wmf/i.test(type);
+                const mathLatex=String(im.mathLatex||'').trim(),dataUrl=String(im.dataUrl||''),url=String(im.url||im.src||'');
+                const hasDataUrl=/^data:image\//i.test(dataUrl),hasUrl=/^https?:\/\//i.test(url),hasPath=!!String(im.path||'');
+                if(isWmf&&!mathLatex&&!hasDataUrl&&!hasUrl)return false;
+                return !!(mathLatex||hasDataUrl||hasUrl||hasPath);
+            }).map(function(im){return {id:String(im.id||im.parserImageId),parserImageId:String(im.parserImageId||im.id),bucket:String(im.bucket||'assessment-files'),path:im.path?String(im.path):undefined,url:im.url?String(im.url):undefined,src:im.src?String(im.src):undefined,name:String(im.name||''),type:String(im.type||im.mime||''),size:Number(im.size)||0,mathLatex:im.mathLatex?String(im.mathLatex):undefined};});
             const examConfig=Object.assign({timeLimit:Number(a.timeLimit)||0,allowLate:!!a.allowLate},baseConfig,{sourceImages:safeSourceImages,sourceImageRefs:sourceImageRefs});
             return {
                 id:a.id, title:a.title, topic:a.topic, type:a.type, assignment_type:a.assignmentType || a.assignment_type || a.type || 'essay',
@@ -464,6 +471,7 @@ const SupabaseDB = {
             teacherCode:a.teacher_code, answerKey:a.answer_key, rubricGuide:a.rubric_guide,
             deadline:a.deadline, attachments:a.attachments || [], createdBy:a.created_by, createdAt:a.created_at
         }); }).sort(function(a,b){ return String(b.createdAt||'').localeCompare(String(a.createdAt||'')); });
+        if(typeof window!=='undefined'&&Array.isArray(assignmentsData)) window.assignmentsData=assignmentsData;
         if(d.submissions && (d.submissions.length || currentUser)) submissionsData = d.submissions.map(function(s){ return Object.assign({}, s.data || {}, {
             id:s.id, studentId:s.student_id, studentName:s.student_name, assignmentId:s.assignment_id,
             classId:s.class_id, content:s.content, type:s.type, topic:s.topic, score:s.score,
@@ -473,6 +481,7 @@ const SupabaseDB = {
             createdAt:s.created_at,
             time:(s.data && s.data.time) || (s.created_at ? new Date(s.created_at).toLocaleString('vi-VN') : '')
         }); }).sort(function(a,b){ return String(b.createdAt||'').localeCompare(String(a.createdAt||'')); });
+        if(typeof window!=='undefined'&&Array.isArray(submissionsData)) window.submissionsData=submissionsData;
         if(d.teachers && (d.teachers.length || currentUser)){
             const reg = {};
             d.teachers.forEach(function(t){ if(t.teacher_code) reg[t.teacher_code] = { id:t.id, name:t.name, email:t.email, school:t.school || '' }; });
@@ -633,7 +642,13 @@ const SupabaseDB = {
  * not create window.SupabaseDB. Feature 47 and a few inline integrations use the
  * window property. Publish the SAME singleton instance, never a second client.
  */
-if(typeof window!=='undefined') window.SupabaseDB = SupabaseDB;
+if(typeof window!=='undefined') {
+    window.SupabaseDB = SupabaseDB;
+    // Top-level lexical arrays are not window properties. Publish references to
+    // the same live arrays for integrations that still read through window.
+    try { if(typeof assignmentsData!=='undefined'&&Array.isArray(assignmentsData))window.assignmentsData=assignmentsData; } catch(_) {}
+    try { if(typeof submissionsData!=='undefined'&&Array.isArray(submissionsData))window.submissionsData=submissionsData; } catch(_) {}
+}
 
 function showCloudStatus(msg,type='success'){ const color=type==='success'?'linear-gradient(135deg,#10b981,#059669)':'linear-gradient(135deg,#06b6d4,#0891b2)'; const el=document.createElement('div'); el.className='fixed bottom-4 left-4 text-white text-xs font-bold px-4 py-2 rounded-xl shadow-lg z-[100001] flex items-center gap-2'; el.style.background=color; el.innerHTML=`<i class="fa-solid ${type==='success'?'fa-cloud-arrow-up':'fa-cloud-circle-exclamation'}"></i> ${escapeHtml(msg)}`; document.body.appendChild(el); try { gsap.fromTo(el,{x:-300,opacity:0},{x:0,opacity:1,duration:.4}); setTimeout(()=>gsap.to(el,{x:-300,opacity:0,duration:.3,onComplete:()=>el.remove()}),3000); } catch(e) { setTimeout(()=>el.remove(),3000); } }
 function updateCloudStatusBadge(){
