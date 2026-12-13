@@ -457,9 +457,12 @@ function hvRenderExamMath(root){
 }
 function hvExamRichHTML(value,images){
     const source=hvExamCleanRichText(value),list=Array.isArray(images)?images:[];let out='',last=0,re=/\[img:\$([^$]+)\$\]/gi,m;
-    while((m=re.exec(source))){out+=hvExamTextRichHTML(source.slice(last,m.index));const image=list.find(x=>String(x.id)===m[1]);
+    while((m=re.exec(source))){out+=hvExamTextRichHTML(source.slice(last,m.index));const image=list.find(x=>String(x.id||x.parserImageId||x.sourceId||'')===m[1]);
         if(image?.mathLatex)out+=hvExamMathSourceHTML(image.mathLatex,false);
-        else if(image?.dataUrl&&/^data:image\/(?:png|jpe?g|gif|webp|bmp|tiff?|svg\+xml);base64,/i.test(image.dataUrl))out+='<img src="'+image.dataUrl+'" alt="Hình/công thức trong đề" loading="lazy" style="display:block;max-width:100%;max-height:480px;object-fit:contain;margin:8px auto;border-radius:8px">';
+        else {
+            const src=image?.dataUrl&&/^data:image\/(?:png|jpe?g|gif|webp|bmp|tiff?|svg\+xml);base64,/i.test(image.dataUrl)?image.dataUrl:(/^https?:\/\//i.test(String(image?.url||image?.src||''))?String(image.url||image.src):'');
+            if(src)out+='<img src="'+escapeHtml(src)+'" alt="Hình/công thức trong đề" class="max-w-full rounded-lg my-2" loading="lazy" style="display:block;max-width:100%;max-height:480px;object-fit:contain;margin:8px auto;border-radius:8px">';
+        }
         last=re.lastIndex;
     }
     out+=hvExamTextRichHTML(source.slice(last));return out;
@@ -1846,6 +1849,7 @@ function hvSanitizeAssignmentCloudPayload(value){
     const clean=walk(value)||{};
     if(Array.isArray(clean.attachments))clean.attachments=clean.attachments.filter(a=>a&&!a.isParserInlineImage&&!a.parserImageId&&!/\.wmf(?:$|[?#])/i.test(String(a.name||a.path||''))&&!/wmf/i.test(String(a.type||'')));
     if(clean.sourceImageRefs&&typeof clean.sourceImageRefs==='object'){Object.keys(clean.sourceImageRefs).forEach(k=>{if(/\.wmf(?:$|[?#])/i.test(String(clean.sourceImageRefs[k]||'')))delete clean.sourceImageRefs[k];});}
+    if(Array.isArray(clean.sourceImages))clean.sourceImages=clean.sourceImages.filter(im=>im&&!/\.wmf(?:$|[?#])/i.test(String(im.name||im.path||''))&&!/wmf/i.test(String(im.type||''))).map(im=>({id:String(im.id||im.parserImageId||''),parserImageId:String(im.parserImageId||im.id||''),bucket:String(im.bucket||'assessment-files'),path:String(im.path||''),url:/^https?:\/\//i.test(String(im.url||''))?String(im.url):undefined,name:String(im.name||''),type:String(im.type||''),size:Number(im.size)||0})).filter(im=>im.id&&(im.path||im.url));
     return clean;
 }
 
@@ -1891,13 +1895,23 @@ async function handleSaveAssignment(e){
     // deliberately never appended to attachments / the student attachment gallery.
     const refsInQuestions=new Set();
     const scanInlineRefs=v=>{const re=/\[img:\$([^$]+)\$\]/gi;let m;while((m=re.exec(String(v||'')))!==null)refsInQuestions.add(String(m[1]));};
-    [...(mcqList||[]).flatMap(q=>[q.text,...(q.options||[]).map(o=>o.content)]),...(tfList||[]).flatMap(q=>[q.text,q.parentText,q.sharedContext]),...(window.hvShortAnswerList||[]).flatMap(q=>[q.text,q.sharedContext])].forEach(scanInlineRefs);
+    const mcqImageText=(mcqList||[]).flatMap(q=>[q.text,q.sharedContext,q.shared_context,...(q.options||[]).map(o=>typeof o==='string'?o:(o&&((o.content||o.text||o.value)||'')))]);
+    const tfImageText=(tfList||[]).flatMap(q=>[q.text,q.parentText,q.sharedContext,q.shared_context]);
+    const shortImageText=(window.hvShortAnswerList||[]).flatMap(q=>[q.text,q.sharedContext,q.shared_context]);
+    [...mcqImageText,...tfImageText,...shortImageText,readingPassage,description].forEach(scanInlineRefs);
     const inlineItems=(hvAssignmentInlineImages||[]).filter(im=>refsInQuestions.has(String(im.id))&&!/\.wmf$/i.test(String(im.name||''))&&!/wmf/i.test(String(im.mime||''))).map(im=>({name:im.name||('Hình '+im.id),type:im.mime||'image/png',size:im.size||0,dataUrl:im.dataUrl,parserImageId:im.id,isParserInlineImage:true}));
     const savedInline=await hvPersistAssignmentAttachments(inlineItems,classId,assignmentId).catch(err=>{showToast('Không lưu được ảnh nội tuyến của đề: '+err.message,'error');return null;});
     if(savedInline===null)return;
-    const sourceImageRefs=Object.assign({},existing&&existing.sourceImageRefs||{},Object.fromEntries(savedInline.filter(a=>a.parserImageId&&a.path).map(a=>[String(a.parserImageId),String(a.path)])));
+    const existingConfig=existing&&(existing.examConfig||existing.exam_config)||{};
+    const existingSourceImages=[...(Array.isArray(existing&&existing.sourceImages)?existing.sourceImages:[]),...(Array.isArray(existingConfig.sourceImages)?existingConfig.sourceImages:[])];
+    const sourceImageRefs=Object.assign({},existingConfig.sourceImageRefs||{},existing&&existing.sourceImageRefs||{});
+    existingSourceImages.forEach(im=>{const imageId=String(im&& (im.id||im.parserImageId||im.sourceId)||'');if(imageId&&(im.path||im.url||im.src))sourceImageRefs[imageId]=im.path?String(im.path):{bucket:String(im.bucket||'assessment-files'),url:String(im.url||im.src||'')};});
+    savedInline.filter(a=>a.parserImageId&&(a.path||a.url)).forEach(a=>{sourceImageRefs[String(a.parserImageId)]=a.path?String(a.path):{bucket:String(a.bucket||'assessment-files'),url:String(a.url||'')};});
+    const sourceImagesById=new Map();
+    existingSourceImages.concat(savedInline.filter(a=>a.parserImageId&&(a.path||a.url)).map(a=>({id:String(a.parserImageId),parserImageId:String(a.parserImageId),bucket:String(a.bucket||'assessment-files'),path:a.path?String(a.path):undefined,url:a.url?String(a.url):undefined,name:String(a.name||''),type:String(a.type||''),size:Number(a.size)||0}))).forEach(im=>{const imageId=String(im&& (im.id||im.parserImageId||im.sourceId)||'');if(imageId&&!/\.wmf(?:$|[?#])/i.test(String(im.name||im.path||''))&&!/wmf/i.test(String(im.type||'')))sourceImagesById.set(imageId,Object.assign({},sourceImagesById.get(imageId)||{},im,{id:imageId,parserImageId:String(im.parserImageId||imageId),bucket:String(im.bucket||'assessment-files')}));});
+    const sourceImages=Array.from(sourceImagesById.values());
     const shortList=(window.hvShortAnswerList||[]).filter(q=>q.text).map(q=>{const {correctAnswer,answer,...publicQuestion}=q;return {...publicQuestion,points:Math.max(.25,Math.min(10,Number(q.points)||1))};});
-    const obj={title,type,classId,topic,description,questions:hvExamBuildAssignmentQuestions(),answerKey:hvExamPackShortAnswerKeys(answerKey,window.hvShortAnswerList||[]),rubricGuide,readingPassage,deadline:hvToInstant(date,time),dlv:2,timeLimit:Math.max(0,Math.min(300,parseInt((document.getElementById('assignmentTimeLimit')||{}).value)||0)),allowLate,mcqs:typeInfo.mcq?mcqList.filter(q=>q.text).map(q=>({...q,points:Math.max(.25,Math.min(10,Number(q.points)||1))})):[],tfs:typeInfo.tf?tfList.filter(q=>q.text).map(q=>({...q,points:Math.max(.25,Math.min(10,Number(q.points)||1))})):[],shortAnswers:typeInfo.short?shortList:[],attachments:newAttachments,sourceImageRefs};
+    const obj={title,type,classId,topic,description,questions:hvExamBuildAssignmentQuestions(),answerKey:hvExamPackShortAnswerKeys(answerKey,window.hvShortAnswerList||[]),rubricGuide,readingPassage,deadline:hvToInstant(date,time),dlv:2,timeLimit:Math.max(0,Math.min(300,parseInt((document.getElementById('assignmentTimeLimit')||{}).value)||0)),allowLate,mcqs:typeInfo.mcq?mcqList.filter(q=>q.text).map(q=>({...q,points:Math.max(.25,Math.min(10,Number(q.points)||1))})):[],tfs:typeInfo.tf?tfList.filter(q=>q.text).map(q=>({...q,points:Math.max(.25,Math.min(10,Number(q.points)||1))})):[],shortAnswers:typeInfo.short?shortList:[],attachments:newAttachments,sourceImageRefs,sourceImages,examConfig:{timeLimit:Math.max(0,Math.min(300,parseInt((document.getElementById('assignmentTimeLimit')||{}).value)||0)),allowLate:!!allowLate,sourceImages:sourceImages,sourceImageRefs:sourceImageRefs}};
     let full;
     if(id==='-1'){obj.id=assignmentId;obj.createdAt=new Date(hvNow()).toISOString();obj.createdBy=currentUser.name;obj.teacherCode=String(currentUser.teacherCode||'').trim();if(!obj.teacherCode){showToast('Không xác định được mã giáo viên tạo bài.','error');return;}full=obj;}
     else full={...existing,...obj,teacherCode:existing.teacherCode,createdBy:existing.createdBy};
@@ -2049,7 +2063,9 @@ async function hvRefreshStudentAssignmentsFromCloud(force){
                 classId:row.class_id,teacherCode:row.teacher_code,deadline:row.deadline,
                 attachments:row.attachments||[],createdBy:row.created_by,createdAt:row.created_at,
                 questions:Array.isArray(row.questions)?row.questions:((row.data&&Array.isArray(row.data.questions))?row.data.questions:[]),
-                examConfig:row.exam_config||(row.data&&row.data.examConfig)||{}
+                examConfig:row.exam_config||(row.data&&row.data.examConfig)||{},
+                sourceImages:(row.exam_config&&Array.isArray(row.exam_config.sourceImages)?row.exam_config.sourceImages:(row.data&&Array.isArray(row.data.sourceImages)?row.data.sourceImages:[])),
+                sourceImageRefs:(row.exam_config&&row.exam_config.sourceImageRefs)||(row.data&&row.data.sourceImageRefs)||{}
             });
         });
         hvStudentAssignmentCloudRows=cloudRows;
