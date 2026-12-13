@@ -229,3 +229,19 @@ html[data-theme="dark"] .tab-pills { background:rgba(22,28,42,.7); border-color:
 @media (max-width: 768px) { table { font-size:11px; } .glass-card { border-radius:20px; } .fab-btn { width:44px; height:44px; } .hocba-page { width:100%; padding:12px; } .chat-panel { width:calc(100vw - 24px); right:12px; bottom:84px; height:calc(100vh - 120px); } .chat-widget { right:12px; bottom:12px; } .skip-intro-btn { top:16px; right:16px; font-size:11px; padding:6px 12px; } }
 @media print { aside, header, nav, .fab-stack, .chat-widget, .no-print { display:none !important; } main { margin:0 !important; padding:0 !important; } }
 
+
+
+/* Student attempt history: compact, readable and touch-friendly. */
+.hv-submission-history-card{background:var(--surface, #fff);border:1px solid var(--line, #dbe5ea);border-radius:14px;padding:12px;display:grid;gap:8px}
+.hv-history-toggle{display:inline-flex;align-items:center;justify-content:center;gap:7px;width:100%;padding:9px 11px;border:1px solid #b9dce1;border-radius:10px;background:#eff9fa;color:#126b7a;font-size:11px;font-weight:850;cursor:pointer}
+.hv-attempt-list{display:grid;gap:8px;margin-top:3px}
+.hv-attempt-list[hidden]{display:none!important}
+.hv-attempt-row{display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap;border:1px solid #e1e9ed;border-radius:11px;padding:10px;background:var(--surface-muted, #f8fbfc)}
+.hv-attempt-meta{display:flex;align-items:center;gap:8px;flex-wrap:wrap;color:var(--muted, #607887);font-size:10px}
+.hv-attempt-meta>b{color:var(--ink, #173448);font-size:11px}
+.hv-attempt-score{color:#08765f;font-size:11px}
+.hv-attempt-hidden-score{color:#7c8d96;font-size:10px;font-weight:700}
+.hv-attempt-status{display:inline-flex;align-items:center;border-radius:999px;padding:5px 8px;background:#eef4f6;color:#526c7b;font-size:10px;font-weight:800}
+.hv-attempt-open{display:inline-flex;align-items:center;gap:6px;padding:7px 10px;border-radius:9px;background:#0e7187;color:#fff;font-size:10px;font-weight:850}
+.fab-stack{display:none!important;visibility:hidden!important;pointer-events:none!important}
+@media(max-width:520px){.hv-attempt-row{align-items:flex-start}.hv-attempt-open{width:100%;justify-content:center}}
