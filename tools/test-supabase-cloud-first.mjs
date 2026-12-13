@@ -7,6 +7,7 @@ import { fileURLToPath } from 'node:url';
 const here = path.dirname(fileURLToPath(import.meta.url));
 const core = fs.readFileSync(path.join(here, '../js/core/03-supabase.js'), 'utf8');
 const migration = fs.readFileSync(path.join(here, '../supabase/migrations/202612130001_cloud_assignments_and_student_claim.sql'), 'utf8');
+const aclMigration = fs.readFileSync(path.join(here, '../supabase/migrations/202612130002_assignments_acl_hardening.sql'), 'utf8');
 const page = fs.readFileSync(path.join(here, '../js/pages/12-teacher-assignments.js'), 'utf8');
 const authPage = fs.readFileSync(path.join(here, '../js/core/04-ai-auth.js'), 'utf8');
 
@@ -29,7 +30,7 @@ const sandbox = {
   saveChatToStorage() {},
 };
 const start = core.indexOf('const SupabaseDB = ');
-const end = core.indexOf('\n};\n\nfunction showCloudStatus', start);
+const end = core.indexOf('\n};\n\n/*', start);
 assert.ok(start >= 0 && end > start, 'SupabaseDB object must be discoverable for isolated unit testing');
 const literal = core.slice(start + 'const SupabaseDB = '.length, end + 2);
 const db = vm.runInNewContext('(' + literal + ')', sandbox);
@@ -123,7 +124,15 @@ assert.equal(mapped.exam_config.timeLimit, 45);
 
 // Static safety assertions for the SQL and student UI states.
 assert.match(migration, /CREATE POLICY assignments_teacher_update_62519[\s\S]*?USING[\s\S]*?WITH CHECK/i);
+assert.match(core, /window\.SupabaseDB\s*=\s*SupabaseDB/);
+assert.match(core, /window\.supabase[\s\S]*?createClient/);
 assert.match(migration, /security_invoker\s*=\s*true/i);
+assert.match(migration, /GRANT SELECT ON public\.hv_student_assignments_625 TO authenticated/i);
+assert.match(aclMigration, /REVOKE ALL PRIVILEGES ON TABLE public\.assignments FROM PUBLIC, anon, authenticated/i);
+assert.match(aclMigration, /GRANT SELECT, INSERT, UPDATE, DELETE ON TABLE public\.assignments TO authenticated/i);
+assert.match(aclMigration, /REVOKE ALL PRIVILEGES ON TABLE public\.hv_student_assignments_625 FROM PUBLIC, anon, authenticated/i);
+assert.match(aclMigration, /GRANT SELECT ON TABLE public\.hv_student_assignments_625 TO authenticated/i);
+assert.match(aclMigration, /ALTER VIEW public\.hv_student_assignments_625 SET \(security_invoker = true\)/i);
 assert.match(migration, /CREATE OR REPLACE FUNCTION public\.claim_student_account/i);
 assert.match(migration, /REVOKE ALL ON FUNCTION public\.claim_student_account\(text, text, text\) FROM PUBLIC, anon/i);
 assert.match(migration, /s\.user_id IS NOT NULL[\s\S]*?profiles AS p/i);

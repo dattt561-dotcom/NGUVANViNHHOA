@@ -91,7 +91,6 @@ const SupabaseDB = {
 };
 const window = {
   classTeachersData: undefined,
-  SupabaseDB,
   assignmentsData: [],
   currentUser: null,
   currentClassIdForUser: null,
@@ -116,7 +115,7 @@ const window = {
 };
 window.document = document;
 const context = {
-  window, document, console, Map, Set, Promise, Array, Object, String, Number, RegExp, JSON, Math, Date,
+  window, document, console, SupabaseDB, Map, Set, Promise, Array, Object, String, Number, RegExp, JSON, Math, Date,
   setTimeout: (fn) => { fn(); return 1; },
   setInterval: () => 1,
 };
@@ -124,6 +123,7 @@ vm.runInNewContext(source, context, { filename: '47-assignment-exam-sync.js' });
 
 // 1. Defensive classTeachersData binding prevents a ReferenceError in class assignment tab.
 assert.ok(Array.isArray(window.classTeachersData));
+assert.equal(window.SupabaseDB, SupabaseDB, 'feature 47 must recover and expose the lexical core SupabaseDB singleton when the window alias is missing');
 
 // 2. Canonical `questions` (MCQ + one 4-statement TF card + short answer + essay) always means Exam Runner.
 const assignment = {
