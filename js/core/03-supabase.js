@@ -29,9 +29,12 @@ const SupabaseDB = {
     },
     init(){
         if(!this.isConfigured()){ this.online=false; this.connectionState='unconfigured'; return false; }
-        if(typeof supabase==='undefined'){ this.online=false; this.connectionState='unavailable'; return false; }
+        const supabaseApi = (typeof window!=='undefined' && window.supabase && typeof window.supabase.createClient==='function')
+            ? window.supabase
+            : (typeof supabase!=='undefined' && supabase && typeof supabase.createClient==='function' ? supabase : null);
+        if(!supabaseApi){ this.online=false; this.connectionState='unavailable'; return false; }
         try{
-            this.client = supabase.createClient(this.getUrl(), this.getKey(), {
+            this.client = supabaseApi.createClient(this.getUrl(), this.getKey(), {
                 auth:{ persistSession:true, autoRefreshToken:true, detectSessionInUrl:true }
             });
             this.online = true;
@@ -617,6 +620,13 @@ const SupabaseDB = {
         }catch(e){ return {ok:false,error:e.message}; }
     }
 };
+
+/*
+ * SupabaseDB is declared as a top-level const for legacy modules, but const does
+ * not create window.SupabaseDB. Feature 47 and a few inline integrations use the
+ * window property. Publish the SAME singleton instance, never a second client.
+ */
+if(typeof window!=='undefined') window.SupabaseDB = SupabaseDB;
 
 function showCloudStatus(msg,type='success'){ const color=type==='success'?'linear-gradient(135deg,#10b981,#059669)':'linear-gradient(135deg,#06b6d4,#0891b2)'; const el=document.createElement('div'); el.className='fixed bottom-4 left-4 text-white text-xs font-bold px-4 py-2 rounded-xl shadow-lg z-[100001] flex items-center gap-2'; el.style.background=color; el.innerHTML=`<i class="fa-solid ${type==='success'?'fa-cloud-arrow-up':'fa-cloud-circle-exclamation'}"></i> ${escapeHtml(msg)}`; document.body.appendChild(el); try { gsap.fromTo(el,{x:-300,opacity:0},{x:0,opacity:1,duration:.4}); setTimeout(()=>gsap.to(el,{x:-300,opacity:0,duration:.3,onComplete:()=>el.remove()}),3000); } catch(e) { setTimeout(()=>el.remove(),3000); } }
 function updateCloudStatusBadge(){
