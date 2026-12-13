@@ -7,6 +7,9 @@ import { fileURLToPath } from 'node:url';
 const here = path.dirname(fileURLToPath(import.meta.url));
 const source = fs.readFileSync(path.join(here, '../js/features/47-assignment-exam-sync.js'), 'utf8');
 const submitPage = fs.readFileSync(path.join(here, '../js/pages/11-student-submit.js'), 'utf8');
+const cancelFunction = submitPage.match(/function cancelAssignmentContext\(\)\{([\s\S]*?)\n?\}/)?.[1] || '';
+assert.doesNotMatch(cancelFunction, /currentAssignmentContext\s*=\s*null|window\.currentAssignmentContext\s*=\s*null/, 'cancelAssignmentContext must preserve assignment identity until the save outcome is known.');
+assert.match(submitPage, /return \{ok:true,submission:newSub,assignmentId:newSub\.assignmentId\|\|null\}/, 'successful student submission must return an explicit save receipt.');
 const toastLog = [];
 const form = {
   loginEmail: { value: 'an@example.edu' },
@@ -32,6 +35,9 @@ const classListFor = (initial = []) => {
   return { add: (...items) => items.forEach(x => values.add(x)), remove: (...items) => items.forEach(x => values.delete(x)), toggle: (item, force) => { if (force === undefined ? !values.has(item) : force) values.add(item); else values.delete(item); return values.has(item); }, contains: item => values.has(item) };
 };
 const runnerQuestionRoot = { querySelectorAll() { return []; } };
+let resultListScrolled = false;
+const resultSubmissionCard = { getAttribute(name) { return name === 'data-submission-id' ? 'SUB_RUNNER_SUCCESS' : null; }, scrollIntoView() { resultListScrolled = true; } };
+const mySubmissionsList = { querySelectorAll(selector) { return selector === '[data-submission-id]' ? [resultSubmissionCard] : []; }, scrollIntoView() { resultListScrolled = true; } };
 const tabSubmit = { id: 'tab-submit', children: [] };
 const runnerRoot = {
   id: 'hvQuizAttempt', parentElement: tabSubmit,
@@ -47,7 +53,7 @@ const document = {
   documentElement: { classList: classListFor(['hv-focus-mode']) },
   head: { appendChild() {} },
   createElement(tag) { return { tagName: String(tag || 'div').toUpperCase(), id: '', textContent: '', className: '', style: {}, attributes: {}, setAttribute(name, value) { this.attributes[name] = value; }, classList: classListFor() }; },
-  getElementById(id) { return id === 'hvQuizAttempt' ? runnerRoot : id === 'hvFocusBar' ? focusBar : id === 'cmStudentsView' ? host : (form[id] || null); },
+  getElementById(id) { return id === 'hvQuizAttempt' ? runnerRoot : id === 'hvFocusBar' ? focusBar : id === 'mySubmissionsList' ? mySubmissionsList : id === 'cmStudentsView' ? host : (form[id] || null); },
   querySelectorAll() { return []; },
   querySelector(selector) {
     const m = selector.match(/name="tf-(\d+)"/);
@@ -140,6 +146,7 @@ const window = {
   hvRenderExamMath() { mathRenderCount++; return Promise.resolve(true); },
   hvQuizUpdateSheet() {},
   hvRefreshStudentAssignmentsFromCloud(force) { nextRealtimeCallback = !!force; },
+  switchTab(tabId) { window.lastSwitchedTab = tabId; },
   handleStudentSubmitHomework: async () => SupabaseDB.row.submissions({ id: 'SUB_TEST', studentId: null, classId: null, studentName: 'Nguyễn Thị An', content: '', mcqAnswers: {} }),
   renderCmStudents() { return true; },
   showToast(message, kind) { toastLog.push({ message, kind }); }, confirm: () => true,
@@ -160,6 +167,7 @@ const context = {
   currentAssignmentContext: null,
 };
 vm.runInNewContext(source, context, { filename: '47-assignment-exam-sync.js' });
+const assignmentAwareStudentSubmit = window.handleStudentSubmitHomework;
 
 // 1. Defensive classTeachersData binding prevents a ReferenceError in class assignment tab.
 assert.ok(Array.isArray(window.classTeachersData));
@@ -225,6 +233,29 @@ while (deferredWindowTimers.length) deferredWindowTimers.shift()();
 assert.equal(document.body.classList.contains('hv-focus'), false, 'late Focus Mode callback must not re-hide the restored UI after a render error.');
 assert.equal(focusBar.style.display, '');
 window.hvRenderQuizQuestion = originalRenderQuestion;
+
+// 2B. A successful cloud-save receipt closes the Exam Runner and opens the student's submitted-work/results list.
+window.handleStudentSubmitHomework = async () => ({ ok: true, submission: { id: 'SUB_RUNNER_SUCCESS', assignmentId: 'ASG_MIXED' } });
+assert.equal(window.hvStartQuizRunner('ASG_MIXED'), true);
+while (deferredWindowTimers.length) deferredWindowTimers.shift()();
+assert.equal(runnerRoot.classList.contains('hidden'), false);
+assert.equal(await window.hvConfirmQuizSubmit(true), true, 'runner must treat the explicit save receipt as success');
+assert.equal(runnerRoot.classList.contains('hidden'), true, 'a successful save must immediately close #hvQuizAttempt');
+assert.equal(runnerRoot.style.display, 'none');
+assert.equal(window.lastSwitchedTab, 'submit', 'after save the app must navigate to the student submitted-work/results screen');
+assert.equal(context.currentAssignmentContext, null);
+assert.equal(window.currentAssignmentContext, null);
+while (deferredWindowTimers.length) deferredWindowTimers.shift()();
+assert.equal(resultListScrolled, true, 'the latest saved submission must be brought into view');
+
+// A failed or rejected save must leave the Exam Runner open so the learner can retry.
+window.handleStudentSubmitHomework = async () => false;
+assert.equal(window.hvStartQuizRunner('ASG_MIXED'), true);
+while (deferredWindowTimers.length) deferredWindowTimers.shift()();
+assert.equal(await window.hvConfirmQuizSubmit(true), false);
+assert.equal(runnerRoot.classList.contains('hidden'), false, 'a failed save must not close the Exam Runner');
+window.hvExitQuizRunner();
+window.handleStudentSubmitHomework = assignmentAwareStudentSubmit;
 selected.delete('tf-2');
 assert.equal(window.hvQuizIsAnswered(refs[1]), false);
 selected.add('tf-2');
@@ -330,4 +361,4 @@ fakeChannel.callbacks['assignment-published']({ payload: { classId: 'C_12B', id:
 await new Promise((resolve) => setImmediate(resolve));
 assert.equal(nextRealtimeCallback, true);
 
-console.log('PASS assignment/exam-sync suites: student_id/class_id submission RLS fallback; lexical + window Auth state; 18 MCQ + 4 grouped TF cards × 4 statements + 6 short cards; image token mapping; KaTeX source spans; four-cell short grid; answer-key stripping; register/login claim verification; roster; Realtime.');
+console.log('PASS assignment/exam-sync suites: runner closes and opens saved-results list only after explicit successful save; failed save keeps runner open; student_id/class_id submission RLS fallback; lexical + window Auth state; 18 MCQ + 4 grouped TF cards × 4 statements + 6 short cards; image token mapping; KaTeX source spans; four-cell short grid; answer-key stripping; register/login claim verification; roster; Realtime.');
