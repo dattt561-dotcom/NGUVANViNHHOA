@@ -1,4 +1,7 @@
 /* ========== TEACHER ASSIGNMENTS ========== */
+// Defensive declaration for assignment/realtime handlers that also run in isolated tabs.
+var classTeachersData = (typeof window !== 'undefined' && Array.isArray(window.classTeachersData)) ? window.classTeachersData : [];
+if (typeof window !== 'undefined') window.classTeachersData = classTeachersData;
 var hvAssignmentSourceRaw='';
 var hvAssignmentInlineImages=[];
 var hvAssignmentSourceAST={type:'exam-document',format:'mixed',blocks:[],metadata:{}};
@@ -1790,6 +1793,45 @@ function hvResolveAssignmentClassId(value){
     }
     return matches.length===1?String(matches[0].id):'';
 }
+function hvExamStripStudentAnswerKeys(value){
+    if(Array.isArray(value))return value.map(hvExamStripStudentAnswerKeys);
+    if(!value||typeof value!=='object')return value;
+    const blocked=/^(?:correct|correct_answers|correct_answer|is_correct|isCorrect|answer|answer_key|answerKey|grading|solution|teacherFeedback|explanation|raw|rawText|rawXml|documentXml|sourceBlocks|sourceText|sourceAST|binary|dataUrl|base64|oleData|mtef)$/i;
+    const out={};Object.keys(value).forEach(k=>{if(blocked.test(k))return;const v=hvExamStripStudentAnswerKeys(value[k]);if(v!==undefined)out[k]=v;});return out;
+}
+function hvExamBuildAssignmentQuestions(){
+    const parsed=window.hvLastParsedExam&&Array.isArray(window.hvLastParsedExam.questions)?window.hvLastParsedExam.questions:[];
+    // A non-empty raw source marks a fresh parser import; an old AST may remain in memory
+    // while editing a different assignment, so never let that stale tree replace builder data.
+    const hasSource=!!String(hvAssignmentSourceRaw||'').trim();
+    let questions=[];
+    if(parsed.length&&hasSource){
+        try{questions=JSON.parse(JSON.stringify(parsed));}catch(_){questions=[];}
+        questions.forEach((q,qi)=>{
+            if(!q||typeof q!=='object')return;
+            const seq=Number.isInteger(q._parserSeq)?q._parserSeq:qi;
+            const key=String(q.id||'');
+            const match=list=>list.find(x=>(Number.isInteger(x.parserSeq)&&x.parserSeq===seq)||(key&&String(x.parserCardKey||'')===key));
+            const type=String(q.type||q.legacyType||'').toUpperCase();
+            if(type==='SINGLE_CHOICE'||type==='MULTIPLE_CHOICE'||type==='MCQ'){
+                const b=match(mcqList);if(b){q.text=String(b.text||q.text||'');q.points=Number(b.points)||1;q.options=(b.options||[]).map((content,j)=>({label:String.fromCharCode(65+j),content:String(content||'')}));}
+            }else if(type==='TRUE_FALSE'||type==='TF'){
+                const items=(tfList||[]).filter(x=>(Number.isInteger(x.parserSeq)&&x.parserSeq===seq)||(key&&String(x.parserCardKey||'')===key)).sort((a,b)=>(a.parserStatementIndex||0)-(b.parserStatementIndex||0));
+                if(items.length)q.subitems=items.map((x,i)=>({label:String(x.statementLabel||String.fromCharCode(97+i)),content:String(x.text||''),is_correct:x.correct===true?true:x.correct===false?false:null}));
+            }else if(type==='SHORT_ANSWER'||type==='FILL'){
+                const b=match(window.hvShortAnswerList||[]);if(b){q.text=String(b.text||q.text||'');q.points=Number(b.points)||1;q.correct_answer=String(b.correctAnswer||b.answer||'');q.shared_context=b.sharedContext||q.shared_context||q.group_context||'';}
+            }
+        });
+    }
+    if(!questions.length){
+        (mcqList||[]).filter(q=>q&&q.text).forEach((q,i)=>questions.push({id:q.parserCardKey||('manual-mcq-'+i),_parserSeq:Number.isInteger(q.parserSeq)?q.parserSeq:i,type:q.multipleCorrect?'MULTIPLE_CHOICE':'SINGLE_CHOICE',text:String(q.text),options:(q.options||[]).map((content,j)=>({label:String.fromCharCode(65+j),content:String(content||'')})),points:Number(q.points)||1}));
+        const groups=new Map();(tfList||[]).filter(q=>q&&q.text).forEach((q,i)=>{const key=Number.isInteger(q.parserSeq)?'seq:'+q.parserSeq:(q.parentText?'parent:'+q.parentText:'single:'+i);if(!groups.has(key))groups.set(key,[]);groups.get(key).push(q);});
+        groups.forEach((items,key)=>questions.push({id:'manual-'+key,_parserSeq:Number.isInteger(items[0].parserSeq)?items[0].parserSeq:questions.length,type:'TRUE_FALSE',text:String(items[0].parentText||items[0].text||''),subitems:items.map((q,i)=>({label:String(q.statementLabel||String.fromCharCode(97+i)),content:String(q.text||''),is_correct:q.correct===true?true:q.correct===false?false:null})),points:Number(items[0].points)||1}));
+        (window.hvShortAnswerList||[]).filter(q=>q&&q.text).forEach((q,i)=>questions.push({id:q.parserCardKey||('manual-short-'+i),_parserSeq:Number.isInteger(q.parserSeq)?q.parserSeq:questions.length,type:'SHORT_ANSWER',text:String(q.text),shared_context:String(q.sharedContext||''),correct_answer:String(q.correctAnswer||q.answer||''),points:Number(q.points)||1}));
+    }
+    return hvExamStripStudentAnswerKeys(questions);
+}
+
 function hvSanitizeAssignmentCloudPayload(value){
     const blocked=/^(?:dataUrl|data_url|rawFile|raw_file|fileBytes|file_bytes|binary|binaryData|oleData|oleBuffer|sourceRaw|sourceText|sourceBlocks|sourceTables|sourceAST|rawDocument|rawText|originalText|originalSource|originalDocument|documentXml|rawXml|base64|imageBase64|imageData|fileContent|blob)$/i;
     const walk=(v)=>{
@@ -1855,7 +1897,7 @@ async function handleSaveAssignment(e){
     if(savedInline===null)return;
     const sourceImageRefs=Object.assign({},existing&&existing.sourceImageRefs||{},Object.fromEntries(savedInline.filter(a=>a.parserImageId&&a.path).map(a=>[String(a.parserImageId),String(a.path)])));
     const shortList=(window.hvShortAnswerList||[]).filter(q=>q.text).map(q=>{const {correctAnswer,answer,...publicQuestion}=q;return {...publicQuestion,points:Math.max(.25,Math.min(10,Number(q.points)||1))};});
-    const obj={title,type,classId,topic,description,answerKey:hvExamPackShortAnswerKeys(answerKey,window.hvShortAnswerList||[]),rubricGuide,readingPassage,deadline:hvToInstant(date,time),dlv:2,timeLimit:Math.max(0,Math.min(300,parseInt((document.getElementById('assignmentTimeLimit')||{}).value)||0)),allowLate,mcqs:typeInfo.mcq?mcqList.filter(q=>q.text).map(q=>({...q,points:Math.max(.25,Math.min(10,Number(q.points)||1))})):[],tfs:typeInfo.tf?tfList.filter(q=>q.text).map(q=>({...q,points:Math.max(.25,Math.min(10,Number(q.points)||1))})):[],shortAnswers:typeInfo.short?shortList:[],attachments:newAttachments,sourceImageRefs};
+    const obj={title,type,classId,topic,description,questions:hvExamBuildAssignmentQuestions(),answerKey:hvExamPackShortAnswerKeys(answerKey,window.hvShortAnswerList||[]),rubricGuide,readingPassage,deadline:hvToInstant(date,time),dlv:2,timeLimit:Math.max(0,Math.min(300,parseInt((document.getElementById('assignmentTimeLimit')||{}).value)||0)),allowLate,mcqs:typeInfo.mcq?mcqList.filter(q=>q.text).map(q=>({...q,points:Math.max(.25,Math.min(10,Number(q.points)||1))})):[],tfs:typeInfo.tf?tfList.filter(q=>q.text).map(q=>({...q,points:Math.max(.25,Math.min(10,Number(q.points)||1))})):[],shortAnswers:typeInfo.short?shortList:[],attachments:newAttachments,sourceImageRefs};
     let full;
     if(id==='-1'){obj.id=assignmentId;obj.createdAt=new Date(hvNow()).toISOString();obj.createdBy=currentUser.name;obj.teacherCode=String(currentUser.teacherCode||'').trim();if(!obj.teacherCode){showToast('Không xác định được mã giáo viên tạo bài.','error');return;}full=obj;}
     else full={...existing,...obj,teacherCode:existing.teacherCode,createdBy:existing.createdBy};
@@ -1867,7 +1909,7 @@ async function handleSaveAssignment(e){
     if(!SupabaseDB.ready())return;
     try{
         await SupabaseDB.upsert('assignments',cloudRow);
-        console.info('[PhysicsHub] Assignment upserted to Supabase',{id:assignmentId,classId,type,bytes:payloadBytes,mcqCount:cloudFull.mcqs.length,tfCount:cloudFull.tfs.length,shortCount:cloudFull.shortAnswers.length,attachmentCount:cloudFull.attachments.length});
+        console.info('[PhysicsHub] Assignment upserted to Supabase',{id:assignmentId,classId,type,bytes:payloadBytes,mcqCount:cloudFull.mcqs.length,tfCount:cloudFull.tfs.length,shortCount:cloudFull.shortAnswers.length,questionCount:(cloudFull.questions||[]).length,attachmentCount:cloudFull.attachments.length});
     }catch(err){
         console.error('[PhysicsHub] Assignment publish failed',{id:assignmentId,classId,type,bytes:payloadBytes},err);
         showToast('Giao bài thất bại — Supabase không ghi được: '+String(err&&err.message||err).slice(0,220),'error');
@@ -1877,6 +1919,7 @@ async function handleSaveAssignment(e){
     if(id==='-1')assignmentsData.unshift(cloudFull);else{const i=assignmentsData.findIndex(x=>x.id===id);if(i!==-1)assignmentsData[i]=cloudFull;}
     pendingAssignmentAttachments=cloudFull.attachments.slice();try{saveLocalData();}catch(cacheError){console.warn('[PhysicsHub] Assignment saved remotely but local cache update failed',cacheError);}
     try{broadcastRT('assignment_new',{id:assignmentId,classId});}catch(rtError){console.warn('[PhysicsHub] Assignment broadcast fallback',rtError);}
+    try{Promise.resolve(window.hvSendAssignmentRealtime&&window.hvSendAssignmentRealtime('assignment-published',{id:assignmentId,classId,type,createdAt:cloudFull.createdAt})).catch(rtError=>console.warn('[PhysicsHub] Assignment Realtime broadcast failed; student view polling remains active',rtError));}catch(rtError){console.warn('[PhysicsHub] Assignment Realtime broadcast failed',rtError);}
     closeAssignmentModal();
     if(isTeacherRole())renderAssignments();else renderStudentAssignmentsFiltered();
     showToast('Đã giao bài lên Supabase thành công cho lớp '+(getClassById(classId)?.name||classId)+'!','success');
