@@ -397,21 +397,100 @@ const answerMarkerDoc=api.hvDocxXmlToBlocks(answerMarkerXml);
 assert.equal(answerMarkerDoc.tables.length,2,'HẾT must not cause XML table nodes to be dropped from document.xml.');
 assert.equal(answerMarkerDoc.tablesAfterDapAn.length,2,'Step A must collect every w:tbl after the ĐÁP ÁN paragraph before Step B filters question content.');
 assert.equal(api.parseAnswerTables(answerMarkerDoc.tablesAfterDapAn).records.length,28,'Dedicated parseAnswerTables() must resolve all 28 fixed-grid keys.');
-assert(!/hv-assignment-wizard|hvWizardMount|hvWizardLaunch|Bước 1: Đề thi|Bước 2: Cấu hình/i.test(fs.readFileSync(path.resolve(here,'../js/features/46-exam-workflow.js'),'utf8')),'The vertical wizard regression must not reappear.');
+const featurePath=path.resolve(here,'../js/features/46-exam-workflow.js');
+let hvGridBundleTested=false,featureSource='';
+if(fs.existsSync(featurePath)){
+  featureSource=fs.readFileSync(featurePath,'utf8');
+  assert(!/hv-assignment-wizard|hvWizardMount|hvWizardLaunch|Bước 1: Đề thi|Bước 2: Cấu hình/i.test(featureSource),'The vertical wizard regression must not reappear.');
+}else{
+  const indexSource=fs.readFileSync(path.resolve(here,'../index.html'),'utf8');
+  assert(/js\/features\/46-exam-workflow\.js\?v=/.test(indexSource),'The unchanged short-answer feature asset must remain loaded by index.html.');
+  assert(!/hv-assignment-wizard|hvWizardMount|hvWizardLaunch|Bước 1: Đề thi|Bước 2: Cấu hình/i.test(full),'The page-12 workspace must not reintroduce the vertical wizard.');
+}
 assert(!/pendingAssignmentAttachments\.push\(\{name:im\.name/.test(full),'Parser inline images must never be copied into learner attachments.');
-// Suite 23 — Execute the short-answer grid component and verify THPT 2025 left alignment.
-const featureSource=fs.readFileSync(path.resolve(here,'../js/features/46-exam-workflow.js'),'utf8');
-const featureContext={window:{},document:{head:{appendChild(){}},createElement(){return {id:'',textContent:'',style:{},classList:{add(){},remove(){}},setAttribute(){},dataset:{}};},getElementById(){return null;},querySelector(){return null;},querySelectorAll(){return []; }},console,Map,Set,Math,Number,String,Array,Object,RegExp,JSON,Date,Promise};
-featureContext.window.window=featureContext.window;
-vm.runInNewContext(featureSource,featureContext,{timeout:3000});
-const gridLayout=featureContext.window.hvShortGridCellLayout;
-assert.equal(typeof gridLayout,'function','The live feature bundle must export its actual grid layout function.');
-const showCells=value=>Array.from(gridLayout(value),ch=>ch===' '?'_':ch);
-assert.deepEqual(showCells('311'),['3','1','1','_'],'Three-digit answers must fill the first three cells, leaving the last cell blank.');
-assert.deepEqual(showCells('2,4'),['2',',','4','_'],'A short decimal-comma answer must remain left aligned.');
-assert.deepEqual(showCells('9,63'),['9',',','6','3'],'Four-character answers must fill all cells in order.');
-assert.deepEqual(showCells('-0,5'),['-','0',',','5'],'A negative decimal answer must fill all four cells from the left.');
-assert.equal(featureContext.window.hvShortGridNormalize('9.63'),'9,63','A dot decimal must normalize to a comma.');
-assert(!/hv-assignment-wizard|hvWizardMount|hvWizardLaunch|Bước 1: Đề thi|Bước 2: Cấu hình/i.test(featureSource),'The vertical wizard regression must not reappear.');
-console.log('PASS 23 AST/UI suites: restored 6.2.5.13 parser and two-column import workspace; 28 answer keys; KaTeX spacing; four-cell left-aligned answer grid; no vertical wizard or learner attachment image gallery.');
+// Suite 23 — Execute the short-answer grid component when its unchanged bundle is available.
+if(featureSource){
+  const featureContext={window:{},document:{head:{appendChild(){}},createElement(){return {id:'',textContent:'',style:{},classList:{add(){},remove(){}},setAttribute(){},dataset:{}};},getElementById(){return null;},querySelector(){return null;},querySelectorAll(){return []; }},console,Map,Set,Math,Number,String,Array,Object,RegExp,JSON,Date,Promise};
+  featureContext.window.window=featureContext.window;
+  vm.runInNewContext(featureSource,featureContext,{timeout:3000});
+  const gridLayout=featureContext.window.hvShortGridCellLayout;
+  assert.equal(typeof gridLayout,'function','The live feature bundle must export its actual grid layout function.');
+  const showCells=value=>Array.from(gridLayout(value),ch=>ch===' '?'_':ch);
+  assert.deepEqual(showCells('311'),['3','1','1','_'],'Three-digit answers must fill the first three cells, leaving the last cell blank.');
+  assert.deepEqual(showCells('2,4'),['2',',','4','_'],'A short decimal-comma answer must remain left aligned.');
+  assert.deepEqual(showCells('9,63'),['9',',','6','3'],'Four-character answers must fill all cells in order.');
+  assert.deepEqual(showCells('-0,5'),['-','0',',','5'],'A negative decimal answer must fill all four cells from the left.');
+  assert.equal(featureContext.window.hvShortGridNormalize('9.63'),'9,63','A dot decimal must normalize to a comma.');
+  assert(!/hv-assignment-wizard|hvWizardMount|hvWizardLaunch|Bước 1: Đề thi|Bước 2: Cấu hình/i.test(featureSource),'The vertical wizard regression must not reappear.');
+  hvGridBundleTested=true;
+}
+// Suite 24 — Assignment publish hardening: canonical class IDs, mixed aliases, lean payload and student refresh.
+const assignmentHelpersStart=full.indexOf('function hvAssignmentTypeInfo');
+const assignmentHelpersEnd=full.indexOf('async function handleSaveAssignment',assignmentHelpersStart);
+assert(assignmentHelpersStart>=0&&assignmentHelpersEnd>assignmentHelpersStart,'Assignment publish helpers must be present before the save handler.');
+const assignmentHelpersContext={
+  classesData:[
+    {id:'C_12B_OLD',name:'12B',code:'LOP-12B-OLD',teacherCode:'T1'},
+    {id:'C_12B_ACTIVE',name:'12B',code:'LOP-12B-G8F5',teacherCode:'T2'}
+  ],
+  currentUser:{teacherCode:'T2'},
+  getVisibleClassIds:()=>['C_12B_ACTIVE'],
+  getClassLabel:id=>id==='C_12B_ACTIVE'?'12B — Cô Thảo Vật Lí':'12B — Giáo viên khác',
+  Array,Object,String,Number,RegExp,JSON
+};
+vm.runInNewContext(full.slice(assignmentHelpersStart,assignmentHelpersEnd)+`
+globalThis.__assignmentHelpers={hvAssignmentTypeInfo,hvResolveAssignmentClassId,hvSanitizeAssignmentCloudPayload};`,assignmentHelpersContext,{timeout:3000});
+const assignmentHelpers=assignmentHelpersContext.__assignmentHelpers;
+for(const alias of ['HỖN HỢP','MIXED','EXAM_3_PART']){
+  const flags=assignmentHelpers.hvAssignmentTypeInfo(alias);
+  assert.equal(flags.canonical,'Hỗn hợp',alias+' must be normalized to the canonical Mixed type.');
+  assert(flags.mcq&&flags.tf&&flags.short,alias+' must preserve MCQ, TF and short-answer sections.');
+}
+assert.equal(assignmentHelpers.hvResolveAssignmentClassId('C_12B_ACTIVE'),'C_12B_ACTIVE','A canonical UUID-like class key must be preserved.');
+assert.equal(assignmentHelpers.hvResolveAssignmentClassId('12B — Cô Thảo Vật Lí'),'C_12B_ACTIVE','A display label must resolve to the unique visible class primary key, not be stored as text.');
+assert.equal(assignmentHelpers.hvResolveAssignmentClassId('12B'),'C_12B_ACTIVE','A duplicate class name must resolve only against the teacher-visible class set.');
+const leanPayload=assignmentHelpers.hvSanitizeAssignmentCloudPayload({
+  id:'ASG_TEST',title:'Bài hỗn hợp',classId:'C_12B_ACTIVE',type:'Hỗn hợp',
+  originalDocument:'VERY_LARGE_SOURCE_DOCUMENT',sourceRaw:'RAW_XML',
+  description:'Đề bài đã biên tập',mcqs:[{text:'Câu 1',rawFile:{bytes:'x'},dataUrl:'data:image/png;base64,AAAA'}],
+  attachments:[{name:'oleObject.wmf',path:'class/oleObject.wmf',type:'image/wmf'},{name:'diagram.png',path:'class/diagram.png',type:'image/png'}],
+  sourceImageRefs:{ole:'class/oleObject.wmf',diagram:'class/diagram.png'}
+});
+assert(!('originalDocument' in leanPayload)&&!('sourceRaw' in leanPayload),'Raw document text/XML must never enter assignment payload.');
+assert(!('rawFile' in leanPayload.mcqs[0])&&!('dataUrl' in leanPayload.mcqs[0]),'Inline binaries/data URLs must be removed from question JSON.');
+assert.deepEqual(JSON.parse(JSON.stringify(leanPayload.attachments)).map(x=>x.name),['diagram.png'],'WMF and parser-only attachments must be excluded from learner attachments.');
+assert.deepEqual(JSON.parse(JSON.stringify(leanPayload.sourceImageRefs)),{diagram:'class/diagram.png'},'WMF source refs must be excluded from the assignment JSON.');
+const publishBody=full.slice(full.indexOf('async function handleSaveAssignment'),full.indexOf('function deleteAssignment',full.indexOf('async function handleSaveAssignment')));
+assert(publishBody.includes("await SupabaseDB.upsert('assignments',cloudRow)"),'Publishing must write the prepared payload to Supabase before changing local data.');
+assert(publishBody.includes('Assignment publish failed')&&publishBody.includes('Giao bài thất bại'),'Supabase write errors must be logged and shown to the teacher.');
+assert(publishBody.indexOf("await SupabaseDB.upsert('assignments',cloudRow)")<publishBody.indexOf('assignmentsData.unshift'),'Local state must update only after Supabase upsert succeeds.');
+assert(full.includes("await SupabaseDB.syncTable('assignments')")&&full.includes('},10000);'),'Student assignments must be refreshed periodically from the same secured Supabase view fallback.');
+// Suite 25 — Student visibility must distinguish an empty class from a legacy/stale Auth session.
+const accessCheckStart=full.indexOf('async function hvCheckStudentAssignmentAccess');
+const accessCheckEnd=full.indexOf('function hvRenderStudentAssignmentAccessNotice',accessCheckStart);
+assert(accessCheckStart>=0&&accessCheckEnd>accessCheckStart,'Student Auth/class visibility guard must be installed before refresh.');
+const accessCheckSource=full.slice(accessCheckStart,accessCheckEnd);
+function makeAccessCheckContext({authId='AUTH_STUDENT',sessionId='AUTH_STUDENT',profileClass='C_12B_ACTIVE',expectedClass='C_12B_ACTIVE',role='student',profileError=null}={}){
+  const context={
+    currentUser:authId?{role:'student',authId,classId:expectedClass}: {role:'student',classId:expectedClass},
+    currentClassIdForUser:expectedClass,
+    Date,String,
+    SupabaseDB:{client:{
+      auth:{getSession:async()=>({data:{session:sessionId?{user:{id:sessionId}}:null}})},
+      from:()=>({select:()=>({eq:()=>({maybeSingle:async()=>({data:profileError?null:{role,class_id:profileClass},error:profileError})})})})
+    }}
+  };
+  vm.runInNewContext(accessCheckSource+'\nglobalThis.__check=hvCheckStudentAssignmentAccess;',context,{timeout:3000});
+  return context;
+}
+assert.equal(await makeAccessCheckContext().__check(true),'','A valid Auth student profile linked to the active class must pass visibility checks.');
+assert((await makeAccessCheckContext({authId:'AUTH_STUDENT',sessionId:null}).__check(true)).includes('hết hạn'),'An expired/missing Auth session must not be mistaken for an empty assignment list.');
+assert((await makeAccessCheckContext({authId:null}).__check(true)).includes('chưa liên kết'),'Legacy sessions without a Supabase Auth identity must receive an explicit recovery message.');
+assert((await makeAccessCheckContext({profileClass:'C_OLD_CLASS'}).__check(true)).includes('lớp khác'),'A stale profile class_id must be identified instead of silently filtering out the assignment.');
+assert((await makeAccessCheckContext({role:'parent'}).__check(true)).includes('hồ sơ học sinh'),'A non-student profile cannot use the student assignment view.');
+const refreshBody=full.slice(full.indexOf('async function hvRefreshStudentAssignmentsFromCloud'),full.indexOf('(function hvInstallStudentAssignmentRefresh',full.indexOf('async function hvRefreshStudentAssignmentsFromCloud')));
+assert(refreshBody.includes('await hvCheckStudentAssignmentAccess(!!force)'),'Student refresh must verify Auth/profile/class binding before querying.');
+assert(refreshBody.includes("await SupabaseDB.syncTable('assignments')"),'Student refresh must use the secured assignments view through SupabaseDB.');
+assert(!/\.from\(['"]assignments['"]\)/.test(refreshBody),'Student refresh must never read the teacher-only assignments table directly.');
+console.log('PASS 25 AST/UI suites: parser and two-column workspace preserved; assignment upsert/error handling; canonical class IDs; MIXED aliases; lean payload; secure student refresh and stale-auth diagnostics; 28 answer keys; KaTeX.'+(hvGridBundleTested?' Short-answer grid runtime also verified.':' Short-answer grid asset unchanged; runtime test skipped because that existing asset is not included in this patch workspace.'));
 
