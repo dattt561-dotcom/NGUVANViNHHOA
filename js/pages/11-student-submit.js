@@ -150,23 +150,97 @@ async function handleStudentSubmitHomework(e){
     if(window.confetti)confetti({particleCount:80,spread:80,origin:{y:.7}});
     return {ok:true,submission:newSub,assignmentId:newSub.assignmentId||null};
 }
-function renderMySubmissionsList(){
-    const c=document.getElementById('mySubmissionsList');
-    if(!c||!isStudentRole())return;
-    const actor=currentUser||window.currentUser||{};
-    const mine=(submissionsData||[]).filter(s=>(actor.studentId&&String(s.studentId||s.student_id||'')===String(actor.studentId))||(!actor.studentId&&s.studentName===actor.name));
-    const count=document.getElementById('mySubmissionCount');if(count)count.innerText=`${mine.length} bài`;
-    if(!mine.length){c.innerHTML='<p class="text-xs text-ink-400 italic py-4 text-center">Chưa có bài nộp.</p>';return;}
-    c.innerHTML=mine.map(s=>{
-        const pendingEssay=s.status==='PENDING_ESSAY'||s.gradePending;
-        const published=s.examScoreVisible===true&&s.score!==null&&s.score!==undefined;
-        const status=s.status==='GRADED'?(published?`<span class="bg-emerald-100 text-emerald-800 text-[10px] font-extrabold px-2 py-0.5 rounded">Đã chấm: ${Number(s.score).toFixed(2)}/10</span>`:'<span class="bg-emerald-100 text-emerald-800 text-[10px] font-extrabold px-2 py-0.5 rounded">Đã chấm</span>'):(pendingEssay?'<span class="bg-violet-100 text-violet-800 text-[10px] font-extrabold px-2 py-0.5 rounded">Chờ chấm tự luận</span>':'<span class="bg-amber-100 text-amber-800 text-[10px] font-extrabold px-2 py-0.5 rounded">Đã nộp</span>');
-        const canReview=!!s.assignmentId;
-        return `<div data-submission-id="${escapeHtml(String(s.id||''))}" class="p-3 bg-paper-50 rounded-xl border border-ink-100 space-y-1.5"><div class="flex justify-between items-center gap-2"><span class="text-[10px] font-bold text-cyan-700">${escapeHtml(s.type||'Bài làm')}</span>${status}</div><h5 class="font-bold text-xs truncate">${escapeHtml(s.topic||'Bài nộp')}</h5><p class="text-[10px] text-ink-400">${escapeHtml(s.time||s.createdAt||'')}</p>${s.comment?`<p class="text-[11px] text-emerald-700 italic bg-emerald-50 p-2 rounded">"${escapeHtml(s.comment)}"</p>`:''}${canReview?`<button type="button" onclick="hvStudentLoadExamResult('${escapeHtml(String(s.id||''))}')" class="mt-1 inline-flex items-center gap-1 text-[10px] font-extrabold text-cyan-800 border border-cyan-200 bg-white px-3 py-1.5 rounded-lg"><i class="fa-solid fa-eye"></i> Kết quả / Xem lại bài</button>`:''}</div>`;
+function hvStudentOwnSubmissions(){
+    const actor=(typeof currentUser!=='undefined'&&currentUser)||window.currentUser||{};
+    let rows=[];try{rows=typeof submissionsData!=='undefined'&&Array.isArray(submissionsData)?submissionsData:(window.submissionsData||[]);}catch(_){rows=window.submissionsData||[];}
+    const studentId=String(actor.studentId||actor.student_id||'').trim();
+    return rows.filter(s=>{
+        const sid=String(s.studentId||s.student_id||'').trim();
+        if(studentId&&sid)return sid===studentId;
+        return String(s.studentName||s.student_name||'')===String(actor.name||actor.full_name||'')&&(!actor.classId||!s.classId&&!s.class_id||String(s.classId||s.class_id)===String(actor.classId));
+    }).sort((a,b)=>hvStudentSubmissionTimestamp(b)-hvStudentSubmissionTimestamp(a));
+}
+function hvStudentSubmissionTimestamp(sub){const v=sub&&(sub.createdAt||sub.created_at||sub.time||sub.submittedAt||sub.submitted_at);const n=Date.parse(v||'');return Number.isFinite(n)?n:0;}
+function hvStudentAssignmentAttempts(assignmentId){return hvStudentOwnSubmissions().filter(s=>String(s.assignmentId||s.assignment_id||'')===String(assignmentId||'')).sort((a,b)=>hvStudentSubmissionTimestamp(a)-hvStudentSubmissionTimestamp(b));}
+var hvStudentAttemptGradeCache=new Map();
+var hvStudentAttemptGradePending=new Set();
+function hvStudentAttemptGradeMeta(sub){const id=String(sub&&sub.id||'');if(id&&hvStudentAttemptGradeCache.has(id))return hvStudentAttemptGradeCache.get(id);return {visible:!!(sub&&sub.examScoreVisible===true&&sub.score!==null&&sub.score!==undefined),score:sub&&sub.score!=null?Number(sub.score):null,status:sub&&sub.status||'Đã nộp'};}
+function hvStudentAttemptScoreText(sub){const meta=hvStudentAttemptGradeMeta(sub);return meta.visible&&Number.isFinite(Number(meta.score))?Number(meta.score).toFixed(2)+'/10':'Chưa công bố điểm';}
+function hvStudentAttemptStatusText(sub){const meta=hvStudentAttemptGradeMeta(sub);if(meta.status==='PENDING_ESSAY')return 'Chờ chấm tự luận';if(meta.status==='GRADED')return meta.visible?'Đã chấm':'Đã chấm · ẩn điểm';return 'Đã nộp';}
+async function hvStudentHydrateAttemptScores(assignmentId){
+    const db=window.SupabaseDB||(typeof SupabaseDB!=='undefined'?SupabaseDB:null),actor=(typeof currentUser!=='undefined'&&currentUser)||window.currentUser||{},token=actor.sessionToken||actor.session_token||null;
+    if(!assignmentId||!token||!db||!db.client||!db.online)return false;
+    const attempts=hvStudentAssignmentAttempts(assignmentId),pending=attempts.filter(sub=>{const id=String(sub.id||'');return !!id&&!hvStudentAttemptGradeCache.has(id)&&!hvStudentAttemptGradePending.has(id);});
+    if(!pending.length)return true;
+    await Promise.all(pending.map(async sub=>{
+        const subId=String(sub.id);hvStudentAttemptGradePending.add(subId);
+        try{
+            const {data,error}=await db.client.rpc('hv_student_get_exam_result',{p_token:token,p_submission_id:subId});
+            if(error||!data||data.ok!==true)return;
+            const visible=data.score_visible===true&&data.score!==null&&data.score!==undefined;
+            hvStudentAttemptGradeCache.set(String(sub.id),{visible:visible,score:visible?Number(data.score):null,status:data.status||sub.status||'Đã nộp'});
+            document.querySelectorAll('[data-hv-attempt-score-for],[data-hv-attempt-status-for]').forEach(node=>{
+                const id=node.getAttribute('data-hv-attempt-score-for')||node.getAttribute('data-hv-attempt-status-for');if(id!==String(sub.id))return;
+                const meta=hvStudentAttemptGradeCache.get(id);
+                if(node.hasAttribute('data-hv-attempt-score-for')){node.textContent=meta.visible&&Number.isFinite(meta.score)?meta.score.toFixed(2)+'/10':'Điểm đang ẩn';node.classList.toggle('hv-attempt-score',meta.visible);node.classList.toggle('hv-attempt-hidden-score',!meta.visible);}
+                else node.textContent=meta.status==='PENDING_ESSAY'?'Chờ chấm tự luận':meta.status==='GRADED'?'Đã chấm':'Đã nộp';
+            });
+        }catch(error){console.warn('[PhysicsHub] Không tải được trạng thái điểm lượt thi',error);}
+        finally{hvStudentAttemptGradePending.delete(subId);}
+    }));
+    return true;
+}
+function hvStudentAttemptRowsHTML(attempts){
+    return (attempts||[]).map((sub,i)=>{
+        const sid=escapeHtml(String(sub.id||'')),stamp=escapeHtml(String(sub.time||sub.createdAt||sub.created_at||'Chưa rõ thời gian'));
+        const scoreMeta=hvStudentAttemptGradeMeta(sub),score=scoreMeta.visible&&Number.isFinite(Number(scoreMeta.score))?`<span class="hv-attempt-score" data-hv-attempt-score-for="${sid}">${Number(scoreMeta.score).toFixed(2)}/10</span>`:`<span class="hv-attempt-hidden-score" data-hv-attempt-score-for="${sid}">Điểm đang ẩn</span>`;
+        return `<div class="hv-attempt-row"><div class="hv-attempt-meta"><b>Lượt ${i+1}</b><span>${stamp}</span><span data-hv-attempt-status-for="${sid}">${escapeHtml(hvStudentAttemptStatusText(sub))}</span>${score}</div><button type="button" class="hv-attempt-open" data-hv-review-submission="${sid}"><i class="fa-solid fa-eye"></i> Xem kết quả lượt ${i+1}</button></div>`;
     }).join('');
 }
+function hvStudentSubmissionGroups(rows){
+    const groups=new Map();(rows||[]).forEach(sub=>{const aid=String(sub.assignmentId||sub.assignment_id||'');const key=aid||'__single__'+String(sub.id||('row-'+groups.size));if(!groups.has(key))groups.set(key,{assignmentId:aid,attempts:[]});groups.get(key).attempts.push(sub);});
+    return Array.from(groups.values()).map(g=>{g.attempts.sort((a,b)=>hvStudentSubmissionTimestamp(a)-hvStudentSubmissionTimestamp(b));return g;}).sort((a,b)=>hvStudentSubmissionTimestamp(b.attempts[b.attempts.length-1])-hvStudentSubmissionTimestamp(a.attempts[a.attempts.length-1]));
+}
+function hvStudentBindHistoryActions(){
+    if(window.__hvStudentHistoryActionsBound)return;window.__hvStudentHistoryActionsBound=true;
+    document.addEventListener('click',function(event){
+        const toggle=event.target&&event.target.closest?event.target.closest('[data-hv-history-toggle]'):null;
+        if(toggle){const card=toggle.closest('[data-hv-assignment-card]'),panel=card&&card.querySelector('[data-hv-history-panel]');if(panel){const open=toggle.getAttribute('aria-expanded')==='true';panel.hidden=open;toggle.setAttribute('aria-expanded',String(!open));toggle.innerHTML=open?'<i class="fa-solid fa-clock-rotate-left"></i> Lịch sử / Xem lại bài':'<i class="fa-solid fa-chevron-up"></i> Đóng lịch sử';const aid=card.getAttribute('data-hv-assignment-history-id');if(!open&&aid)hvStudentHydrateAttemptScores(aid);}return;}
+        const review=event.target&&event.target.closest?event.target.closest('[data-hv-review-submission]'):null;
+        if(review){const id=review.getAttribute('data-hv-review-submission');if(id&&typeof window.hvStudentLoadExamResult==='function')window.hvStudentLoadExamResult(id);return;}
+    });
+}
+function renderMySubmissionsList(){
+    const c=document.getElementById('mySubmissionsList');if(!c||!isStudentRole())return;
+    hvStudentBindHistoryActions();const mine=hvStudentOwnSubmissions();
+    const count=document.getElementById('mySubmissionCount');if(count)count.innerText=`${mine.length} lượt`;
+    if(!mine.length){c.innerHTML='<p class="text-xs text-ink-400 italic py-4 text-center">Chưa có bài nộp.</p>';return;}
+    const assignments=(typeof assignmentsData!=='undefined'&&Array.isArray(assignmentsData))?assignmentsData:(window.assignmentsData||[]);
+    c.innerHTML=hvStudentSubmissionGroups(mine).map(group=>{
+        const attempts=group.attempts,last=attempts[attempts.length-1],assignment=assignments.find(a=>String(a.id)===String(group.assignmentId)),title=assignment&&assignment.title||last.topic||last.type||'Bài nộp';
+        const canReview=!!group.assignmentId;
+        const status=hvStudentAttemptStatusText(last),score=`<span data-hv-attempt-score-for="${escapeHtml(String(last.id||''))}" class="${hvStudentAttemptGradeMeta(last).visible?'hv-attempt-score':'hv-attempt-hidden-score'}">${escapeHtml(hvStudentAttemptScoreText(last))}</span>`;
+        return `<div class="hv-submission-history-card" data-hv-assignment-card data-hv-assignment-history-id="${escapeHtml(group.assignmentId)}"><div class="flex justify-between items-center gap-2"><span class="text-[10px] font-bold text-cyan-700">${escapeHtml(last.type||'Bài làm')}</span><span class="hv-attempt-status" data-hv-attempt-status-for="${escapeHtml(String(last.id||''))}">${escapeHtml(status)}</span></div><h5 class="font-bold text-xs">${escapeHtml(title)}</h5><p class="text-[10px] text-ink-400">${attempts.length} lượt đã nộp · Lần gần nhất: ${escapeHtml(last.time||last.createdAt||last.created_at||'')}</p><div class="text-[11px] font-extrabold text-emerald-700">${score}</div>${canReview?`<button type="button" class="hv-history-toggle" data-hv-history-toggle aria-expanded="false"><i class="fa-solid fa-clock-rotate-left"></i> Lịch sử / Xem lại bài · ${attempts.length} lượt</button><div class="hv-attempt-list" data-hv-history-panel hidden>${hvStudentAttemptRowsHTML(attempts)}</div>`:''}</div>`;
+    }).join('');
+}
+function renderStudentAttemptHistory(){
+    const host=document.getElementById('studentAttemptHistoryList');if(!host||!isStudentRole())return;
+    hvStudentBindHistoryActions();const rows=hvStudentOwnSubmissions();
+    if(!rows.length){host.innerHTML='<div class="glass-card rounded-2xl p-8 text-center text-sm text-ink-400">Em chưa có bài nộp nào. Khi hoàn thành bài tập, lịch sử các lượt làm sẽ hiển thị tại đây.</div>';return;}
+    const assignments=(typeof assignmentsData!=='undefined'&&Array.isArray(assignmentsData))?assignmentsData:(window.assignmentsData||[]);
+    host.innerHTML=hvStudentSubmissionGroups(rows).map(group=>{
+        const attempts=group.attempts,assignment=assignments.find(a=>String(a.id)===String(group.assignmentId)),last=attempts[attempts.length-1],title=assignment&&assignment.title||last.topic||'Bài nộp';
+        return `<article class="glass-card rounded-2xl p-4 space-y-3" data-hv-assignment-card data-hv-assignment-history-id="${escapeHtml(group.assignmentId)}"><div class="flex items-start justify-between gap-3"><div class="min-w-0"><h3 class="font-black text-sm">${escapeHtml(title)}</h3><p class="text-[11px] text-ink-500 mt-1">${attempts.length} lượt làm · ${escapeHtml(last.type||'Bài tập')}</p></div><span class="hv-attempt-status" data-hv-attempt-status-for="${escapeHtml(String(last.id||''))}">${escapeHtml(hvStudentAttemptStatusText(last))}</span></div><button type="button" class="hv-history-toggle" data-hv-history-toggle aria-expanded="true"><i class="fa-solid fa-clock-rotate-left"></i> Lịch sử / Xem lại bài · ${attempts.length} lượt</button><div class="hv-attempt-list" data-hv-history-panel>${hvStudentAttemptRowsHTML(attempts)}</div></article>`;
+    }).join('');
+    hvStudentSubmissionGroups(rows).forEach(group=>{if(group.assignmentId)hvStudentHydrateAttemptScores(group.assignmentId);});
+}
+window.renderStudentAttemptHistory=renderStudentAttemptHistory;
+
 var hvStudentReviewFilter = 'all';
 var hvStudentReviewCurrentAssignment = null;
+var hvStudentReviewReturnTab = 'submit';
+var hvStudentReviewLastState = null;
+var hvStudentPracticeState = null;
 function hvStudentExamReviewShell(){
     let root=document.getElementById('hvStudentExamReviewModal');
     if(root)return root;
@@ -187,7 +261,30 @@ function hvStudentExamReviewShell(){
         #hvStudentExamReviewModal .hv-review-score{font-size:16px;background:#e7f6f1;color:#08765f;border-color:#b8e5d7}
         #hvStudentExamReviewModal .hv-review-scroll{flex:1 1 auto;min-height:0;overflow-y:auto;overscroll-behavior:contain;padding:clamp(12px,2.5vw,28px)}
         #hvStudentExamReviewModal .hv-review-inner{width:min(1060px,100%);margin:0 auto}
-        #hvStudentExamReviewModal .hv-review-summary{display:flex;gap:12px;align-items:center;justify-content:space-between;flex-wrap:wrap;padding:16px 18px;background:#fff;border:1px solid #dce6eb;border-radius:16px;margin-bottom:14px}
+        #hvStudentExamReviewModal .hv-review-summary{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:10px;margin-bottom:12px}
+        #hvStudentExamReviewModal .hv-review-summary-card{min-width:0;padding:14px;background:#fff;border:1px solid #dce6eb;border-radius:14px;box-shadow:0 2px 8px rgba(25,61,82,.035)}
+        #hvStudentExamReviewModal .hv-review-summary-title{font-size:10px;font-weight:900;letter-spacing:.05em;text-transform:uppercase;color:#6c8491;margin-bottom:7px}
+        #hvStudentExamReviewModal .hv-review-summary-score{font-size:clamp(22px,3vw,30px);font-weight:950;line-height:1.1;color:#08765f}
+        #hvStudentExamReviewModal .hv-review-progress{display:flex;height:10px;overflow:hidden;border-radius:999px;background:#e6edf1;margin:9px 0 7px}
+        #hvStudentExamReviewModal .hv-review-progress span{display:block;height:100%}
+        #hvStudentExamReviewModal .hv-review-part-line{font-size:11px;font-weight:800;color:#3e5e6d;padding:3px 0}
+        #hvStudentExamReviewModal .hv-review-practice-btn{display:inline-flex;align-items:center;gap:6px;margin-top:9px;padding:8px 10px;border:0;border-radius:9px;background:#0e7187;color:white;font-size:10px;font-weight:900;cursor:pointer}
+        #hvStudentExamReviewModal .hv-review-practice-panel{padding:14px;margin:0 0 12px;border:1px solid #bfdae3;border-radius:14px;background:#eaf5f8}
+        #hvStudentExamReviewModal .hv-review-practice-q{padding:12px;margin:8px 0;background:#fff;border:1px solid #dce8ed;border-radius:11px}
+        #hvStudentExamReviewModal .hv-review-mcq-meta{display:flex;gap:6px;flex-wrap:wrap;padding:9px 11px;margin-top:10px;border-radius:9px;background:#f3f7f9;color:#375869;font-size:11px;font-weight:800;line-height:1.5}
+        #hvStudentExamReviewModal .hv-review-state-label{display:block;margin:5px 0 0;font-size:9px;font-weight:900}
+        #hvStudentExamReviewModal .hv-review-tf-table{width:100%;border-collapse:separate;border-spacing:0;margin-top:10px;overflow:hidden;border:1px solid #dce6eb;border-radius:11px;font-size:11px}
+        #hvStudentExamReviewModal .hv-review-tf-table th{padding:9px;text-align:left;background:#edf4f7;color:#466474;font-size:10px;font-weight:900}
+        #hvStudentExamReviewModal .hv-review-tf-table td{padding:10px 9px;border-top:1px solid #e6edf1;vertical-align:top;line-height:1.6}
+        #hvStudentExamReviewModal .hv-review-tf-table td:nth-child(2),#hvStudentExamReviewModal .hv-review-tf-table td:nth-child(3){white-space:nowrap;text-align:center;font-weight:850}
+        #hvStudentExamReviewModal .hv-review-tf-badge{display:inline-flex;padding:4px 7px;border-radius:7px;background:#f0f4f6;color:#506b79;font-size:10px;font-weight:900}
+        #hvStudentExamReviewModal .hv-review-tf-badge.ok{background:#e5f7ee;color:#08765f}
+        #hvStudentExamReviewModal .hv-review-tf-badge.bad{background:#fff0ed;color:#b42318}
+        #hvStudentExamReviewModal .hv-review-short-compare{display:grid;grid-template-columns:auto 1fr;gap:8px;align-items:center;margin-top:10px}
+        #hvStudentExamReviewModal .hv-review-short-cells{display:flex;gap:5px;align-items:center}
+        #hvStudentExamReviewModal .hv-review-short-cell.ok{border-color:#93d5b3;background:#e7f7ee;color:#08734f}
+        #hvStudentExamReviewModal .hv-review-short-cell.bad{border-color:#efaaa2;background:#fff0ed;color:#b42318}
+        #hvStudentExamReviewModal .hv-review-short-cell.muted{background:#f5f8fa;color:#6e8490}
         #hvStudentExamReviewModal .hv-review-tabs{position:sticky;top:0;z-index:1;display:flex;gap:7px;overflow-x:auto;padding:9px 0 12px;background:#f3f6f9;scrollbar-width:thin}
         #hvStudentExamReviewModal .hv-review-tab{flex:0 0 auto;border:1px solid #d5e0e6;background:#fff;color:#526c7b;border-radius:999px;padding:8px 13px;font-size:11px;font-weight:800;cursor:pointer}
         #hvStudentExamReviewModal .hv-review-tab[aria-pressed="true"]{background:#0e7187;border-color:#0e7187;color:#fff}
@@ -203,11 +300,6 @@ function hvStudentExamReviewShell(){
         #hvStudentExamReviewModal .hv-review-option{display:flex;align-items:flex-start;gap:9px;border:1px solid #dbe4e9;border-radius:10px;padding:9px 10px;background:#fff;font-size:12px;min-width:0}
         #hvStudentExamReviewModal .hv-review-option.correct{background:#e8f7ef;border-color:#9bd8b8;color:#096847}
         #hvStudentExamReviewModal .hv-review-option.wrong{background:#fff0ee;border-color:#f0aaa2;color:#a72b22}
-        #hvStudentExamReviewModal .hv-review-choice-strip{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:8px;margin-top:11px;max-width:560px}
-        #hvStudentExamReviewModal .hv-review-choice-box{display:flex;align-items:center;justify-content:center;min-height:42px;border:1.5px solid #d4e0e6;border-radius:9px;background:#fff;color:#607886;font-size:13px;font-weight:950}
-        #hvStudentExamReviewModal .hv-review-choice-box.selected{border-color:#7daac0;background:#edf6fa;color:#1d607d}
-        #hvStudentExamReviewModal .hv-review-choice-box.correct{border-color:#95d5b4;background:#e7f7ee;color:#08734f}
-        #hvStudentExamReviewModal .hv-review-choice-box.wrong{border-color:#efaaa2;background:#ffefec;color:#b42318}
         #hvStudentExamReviewModal .hv-review-letter{display:inline-flex;align-items:center;justify-content:center;flex:0 0 25px;height:25px;border-radius:6px;border:1px solid currentColor;font-weight:900}
         #hvStudentExamReviewModal .hv-review-lines{display:grid;gap:7px;margin-top:10px}
         #hvStudentExamReviewModal .hv-review-line{display:flex;gap:10px;align-items:flex-start;padding:10px 11px;border-radius:10px;background:#f7fafb;border:1px solid #e3ebef;font-size:12px;line-height:1.65}
@@ -219,7 +311,8 @@ function hvStudentExamReviewShell(){
         #hvStudentExamReviewModal .hv-review-rich img{display:block;max-width:100%;height:auto;max-height:440px;object-fit:contain;margin:9px auto;border-radius:9px}
         #hvStudentExamReviewModal .hv-review-rich .katex-display{overflow-x:auto;overflow-y:hidden;padding:4px 0}
         #hvStudentExamReviewModal .hv-review-actions{display:flex;justify-content:flex-end;gap:8px;padding:14px 0 26px}
-        @media(max-width:700px){#hvStudentExamReviewModal .hv-review-header{gap:8px;min-height:68px;padding:9px 10px;flex-wrap:wrap}#hvStudentExamReviewModal .hv-review-back{padding:8px 10px;font-size:11px}#hvStudentExamReviewModal .hv-review-title-wrap{flex:1 1 calc(100% - 130px);order:2}#hvStudentExamReviewModal .hv-review-badges{order:3;width:100%;margin-left:0;justify-content:flex-start}#hvStudentExamReviewModal .hv-review-score{font-size:14px}#hvStudentExamReviewModal .hv-review-scroll{padding:10px}#hvStudentExamReviewModal .hv-review-options{grid-template-columns:1fr}}
+        @media(max-width:760px){#hvStudentExamReviewModal .hv-review-header{gap:8px;min-height:68px;padding:9px 10px;flex-wrap:wrap}#hvStudentExamReviewModal .hv-review-back{padding:8px 10px;font-size:11px}#hvStudentExamReviewModal .hv-review-title-wrap{flex:1 1 calc(100% - 130px);order:2}#hvStudentExamReviewModal .hv-review-badges{order:3;width:100%;margin-left:0;justify-content:flex-start}#hvStudentExamReviewModal .hv-review-score{font-size:14px}#hvStudentExamReviewModal .hv-review-scroll{padding:10px}#hvStudentExamReviewModal .hv-review-summary{grid-template-columns:1fr}#hvStudentExamReviewModal .hv-review-options{grid-template-columns:repeat(2,minmax(0,1fr)}}
+        @media(max-width:430px){#hvStudentExamReviewModal .hv-review-options{grid-template-columns:1fr}#hvStudentExamReviewModal .hv-review-tf-table th,#hvStudentExamReviewModal .hv-review-tf-table td{padding:7px 5px;font-size:10px}}
       </style>
       <header class="hv-review-header">
         <button type="button" class="hv-review-back" data-review-back><span aria-hidden="true">←</span> Quay lại</button>
@@ -234,7 +327,13 @@ function hvStudentExamReviewShell(){
       const back=e.target&&e.target.closest?e.target.closest('[data-review-back]'):null;
       if(back){window.hvStudentCloseExamReview();return;}
       const tab=e.target&&e.target.closest?e.target.closest('[data-review-filter]'):null;
-      if(tab)window.hvStudentReviewSetFilter(tab.getAttribute('data-review-filter'));
+      if(tab){window.hvStudentReviewSetFilter(tab.getAttribute('data-review-filter'));return;}
+      const practice=e.target&&e.target.closest?e.target.closest('[data-hv-wrong-practice]'):null;
+      if(practice&&typeof window.hvStudentStartWrongPractice==='function'){window.hvStudentStartWrongPractice(practice.getAttribute('data-hv-wrong-practice'));return;}
+      const practiceSubmit=e.target&&e.target.closest?e.target.closest('[data-hv-practice-submit]'):null;
+      if(practiceSubmit&&typeof window.hvStudentCheckWrongPractice==='function'){window.hvStudentCheckWrongPractice();return;}
+      const practiceClose=e.target&&e.target.closest?e.target.closest('[data-hv-practice-close]'):null;
+      if(practiceClose){const panel=root.querySelector('#hvStudentWrongPractice');if(panel)panel.remove();return;}
     });
     document.body.appendChild(root);return root;
 }
@@ -242,7 +341,7 @@ function hvStudentCloseExamReview(){
     const root=document.getElementById('hvStudentExamReviewModal');
     if(root){root.classList.add('hidden');root.setAttribute('aria-hidden','true');}
     document.body.classList.remove('hv-student-review-open');
-    if(typeof window.switchTab==='function')window.switchTab('submit');
+    if(typeof window.switchTab==='function')window.switchTab(hvStudentReviewReturnTab||'submit');
 }
 function hvStudentReviewEscape(value){return escapeHtml(String(value==null?'':value));}
 function hvStudentReviewRich(value,assignment){return hvStudentRichHTML(String(value==null?'':value),assignment);}
@@ -271,81 +370,88 @@ function hvStudentReviewQuestionSource(assignment,kind,index){
     if(kind==='tf_group')return null;
     return {};
 }
+function hvStudentReviewOptionText(option){return typeof option==='string'?option:String(option&&(option.content||option.text||option.value)||'');}
+function hvStudentReviewNormalizeOptions(options,storedOrder){
+    const source=Array.isArray(options)?options:[];let candidates=source.slice();
+    if(Array.isArray(storedOrder)&&storedOrder.length){const seenIndex=new Set();const ordered=[];storedOrder.forEach(value=>{const index=Number(value);if(Number.isInteger(index)&&index>=0&&index<source.length&&!seenIndex.has(index)){seenIndex.add(index);ordered.push(source[index]);}});if(ordered.length)candidates=ordered;}
+    const seenText=new Set(),unique=[];candidates.forEach(option=>{const text=hvStudentReviewOptionText(option),key=text.replace(/\s+/g,' ').trim().normalize('NFC').toLocaleLowerCase('vi');if(!key||seenText.has(key))return;seenText.add(key);unique.push(option);});
+    // This review layout is the four-option A–D paper form. Ignore duplicated
+    // legacy/hidden-form radio inputs instead of expanding the list to E–H.
+    return unique.slice(0,4);
+}
+window.hvStudentReviewNormalizeOptions=hvStudentReviewNormalizeOptions;
+function hvStudentReviewTFLabel(value){if(value===true||/^(true|1|đúng|dung)$/i.test(String(value==null?'':value).trim()))return 'Đúng';if(value===false||/^(false|0|sai)$/i.test(String(value==null?'':value).trim()))return 'Sai';return String(value==null?'':value);}
+function hvStudentReviewKind(q){const type=String(q&&q.type||'').toLowerCase();if(type==='mcq'||type==='single_choice'||type==='multiple_choice')return 'mcq';if(type==='tf_group'||type==='true_false'||type==='tf')return 'tf_group';if(type==='short'||type==='short_answer')return 'short';return 'essay';}
+function hvStudentReviewQuestionWrong(q,data){if(!data||data.answers_visible!==true)return false;if(Array.isArray(q&&q.statements))return q.statements.some(st=>st&&st.correct===false);return q&&q.correct===false;}
 function hvStudentReviewCard(q,index,assignment,data,submission){
-    const kind=String(q.type||'').toLowerCase();
-    let correct=typeof q.correct==='boolean'?q.correct:null;
-    const mcqExpected=kind==='mcq'&&hvStudentReviewHas(q,'expectedAnswer')?hvStudentReviewLetters(q.expectedAnswer):[];
-    if(correct===null&&mcqExpected.length){const chosen=hvStudentReviewLetters(q.studentAnswer).slice().sort();const expected=mcqExpected.slice().sort();correct=chosen.length===expected.length&&chosen.every((v,i)=>v===expected[i]);}
-    const wrong=correct===false||(kind==='tf_group'&&Array.isArray(q.statements)&&q.statements.some(st=>st.correct===false||(hvStudentReviewHas(st,'expectedAnswer')&&((st.studentAnswer===true?'Đúng':st.studentAnswer===false?'Sai':'Không chọn')!==String(st.expectedAnswer)))));
-    const resultBadge=correct===true?'<span class="hv-review-result ok">Đúng</span>':correct===false?'<span class="hv-review-result bad">Chưa đúng</span>':'<span class="hv-review-result">Chưa công bố</span>';
-    const points=data.score_visible===true&&hvStudentReviewHas(q,'earned')&&hvStudentReviewHas(q,'maxScore')?`<div class="hv-review-muted" style="margin-top:9px">Điểm câu: ${Number(q.earned||0).toFixed(2)} / ${Number(q.maxScore||0).toFixed(2)}</div>`:'';
+    const kind=hvStudentReviewKind(q),canReveal=data&&data.answers_visible===true,canScore=data&&data.score_visible===true;
+    let correct=canReveal&&typeof q.correct==='boolean'?q.correct:null;
+    if(kind==='tf_group'&&canReveal&&Array.isArray(q.statements)&&q.statements.length){correct=q.statements.every(st=>st&&st.correct===true);}
+    if(kind==='mcq'&&correct===null&&canReveal&&hvStudentReviewHas(q,'expectedAnswer')){const chosen=hvStudentReviewLetters(q.studentAnswer).slice().sort(),expected=hvStudentReviewLetters(q.expectedAnswer).slice().sort();correct=chosen.length===expected.length&&chosen.every((v,i)=>v===expected[i]);}
+    const wrong=canReveal&&(correct===false||(kind==='tf_group'&&Array.isArray(q.statements)&&q.statements.some(st=>st.correct===false)));
+    const resultBadge=!canReveal?'<span class="hv-review-result">Chưa mở đáp án</span>':(correct===true?'<span class="hv-review-result ok">Đúng</span>':correct===false?'<span class="hv-review-result bad">Chưa đúng</span>':'<span class="hv-review-result">Đã nộp</span>');
+    const points=canScore&&hvStudentReviewHas(q,'earned')&&hvStudentReviewHas(q,'maxScore')?`<div class="hv-review-muted" style="margin-top:8px">Điểm câu: ${Number(q.earned||0).toFixed(2)} / ${Number(q.maxScore||0).toFixed(2)}</div>`:'';
     let content='';
     if(kind==='mcq'){
         const source=hvStudentReviewQuestionSource(assignment,'mcq',q.index)||{};
         const stem=source.text||source.stem||q.questionText||('Câu '+(index+1));
-        let options=Array.isArray(source.options)?source.options:[];
         const storedOrder=submission&&submission.mcqAnswers&&submission.mcqAnswers.__optionOrder&&submission.mcqAnswers.__optionOrder[q.index];
-        if(Array.isArray(storedOrder)&&storedOrder.length){options=storedOrder.map(originalIndex=>options[Number(originalIndex)]).filter(option=>option!==undefined);}
+        const options=hvStudentReviewNormalizeOptions(source.options,storedOrder);
         const selected=hvStudentReviewLetters(q.studentAnswer);
-        const expected=hvStudentReviewHas(q,'expectedAnswer')?hvStudentReviewLetters(q.expectedAnswer):[];
+        const expected=canReveal&&hvStudentReviewHas(q,'expectedAnswer')?hvStudentReviewLetters(q.expectedAnswer):[];
         const optionHtml=options.map((option,j)=>{
-            const letter=String.fromCharCode(65+j),isSelected=selected.includes(letter),isCorrect=expected.includes(letter)||(correct===true&&isSelected),isWrong=isSelected&&(expected.length>0?!expected.includes(letter):(correct===false&&!Array.isArray(q.studentAnswer)));
+            const letter=String.fromCharCode(65+j),isSelected=selected.includes(letter),isCorrect=canReveal&&(expected.includes(letter)||(correct===true&&isSelected)),isWrong=canReveal&&isSelected&&(expected.length>0?!expected.includes(letter):correct===false);
             const cls=isCorrect?'correct':(isWrong?'wrong':'');
-            const optionText=typeof option==='string'?option:String(option&& (option.content||option.text||option.value)||'');
-            return `<div class="hv-review-option ${cls}"><span class="hv-review-letter">${letter}</span><div class="hv-review-rich">${hvStudentReviewRich(optionText,assignment)}</div></div>`;
+            const label=isCorrect?'<span class="hv-review-state-label">✓ Đáp án đúng</span>':(isWrong?'<span class="hv-review-state-label">✗ Em chọn</span>':(isSelected?'<span class="hv-review-state-label">Em đã chọn</span>':''));
+            return `<div class="hv-review-option ${cls}"><span class="hv-review-letter">${letter}</span><div class="hv-review-rich" style="min-width:0;flex:1">${hvStudentReviewRich(hvStudentReviewOptionText(option),assignment)}${label}</div></div>`;
         }).join('');
-        const selectedRow=`<div class="hv-review-block"><b>Thí sinh chọn:</b> ${hvStudentReviewRich(selected.length?selected.join(', '):'Không chọn',assignment)}</div>`;
-        const expectedRow=hvStudentReviewHas(q,'expectedAnswer')?`<div class="hv-review-block" style="background:#e9f8ef;color:#08765f"><b>Đáp án đúng:</b> ${hvStudentReviewRich(q.expectedAnswer,assignment)}</div>`:'';
-        // Four compact A-D boxes provide the at-a-glance Azota-style answer strip.
-        // When the key is hidden, only the learner's selected box is highlighted;
-        // no correct/wrong state is inferred from a missing key.
-        const choiceStrip=`<div class="hv-review-choice-strip" role="group" aria-label="Đối chiếu bốn phương án A đến D">${['A','B','C','D'].map(letter=>{const isSelected=selected.includes(letter),isCorrect=expected.includes(letter)||(correct===true&&isSelected),isWrong=isSelected&&(expected.length>0?!expected.includes(letter):(correct===false&&!Array.isArray(q.studentAnswer)));const cls=isCorrect?'correct':isWrong?'wrong':isSelected?'selected':'';return `<span class="hv-review-choice-box ${cls}" aria-label="${letter}${isCorrect?' đáp án đúng':isWrong?' thí sinh chọn sai':isSelected?' thí sinh đã chọn':''}">${letter}</span>`;}).join('')}</div>`;
-        const hasChoice=options.length>0?`<div class="hv-review-options">${optionHtml}</div>`:'<p class="hv-review-muted">Không có dữ liệu phương án an toàn trong bản đề đang tải.</p>';
-        content=`<div class="hv-review-rich">${hvStudentReviewRich(stem,assignment)}</div>${hasChoice}${choiceStrip}${selectedRow}${expectedRow}`;
+        const selectedLabel=selected.length?selected.join(', '):'Bỏ trống';
+        const expectedLabel=canReveal?(expected.length?expected.join(', '):(correct===false?'Ẩn theo cài đặt':'Chưa có đáp án')):'Chưa mở';
+        const scoreLabel=canScore&&hvStudentReviewHas(q,'earned')&&hvStudentReviewHas(q,'maxScore')?`Điểm: ${Number(q.earned||0).toFixed(2)} / ${Number(q.maxScore||0).toFixed(2)}`:'';
+        const meta=[`Em chọn: ${selectedLabel}`,`Đáp án đúng: ${expectedLabel}`,scoreLabel].filter(Boolean).join('　|　');
+        content=`<div class="hv-review-rich">${hvStudentReviewRich(stem,assignment)}</div>${options.length?`<div class="hv-review-options">${optionHtml}</div>`:'<p class="hv-review-muted">Không có dữ liệu phương án an toàn trong bản đề đang tải.</p>'}<div class="hv-review-mcq-meta">${hvStudentReviewEscape(meta)}</div>`;
     } else if(kind==='tf_group'){
         const statements=Array.isArray(q.statements)?q.statements:[];
-        const firstIndex=statements.length?statements[0].index:null;
-        const sourceTF=firstIndex!=null?(assignment.tfs||[])[Number(firstIndex)]||{}:{};
+        const firstIndex=statements.length?statements[0].index:null,sourceTF=firstIndex!=null?(assignment.tfs||[])[Number(firstIndex)]||{}:{};
         const context=sourceTF.sharedContext||sourceTF.shared_context||'';
         const stem=q.questionText||sourceTF.parentText||sourceTF.parent_text||'Nhóm câu Đúng/Sai';
-        const expectedItems=[],studentItems=[],wrongItems=[];
-        const statementHtml=statements.map((st,si)=>{
+        let correctCount=0,answered=0;
+        const rows=statements.map((st,si)=>{
             const label=String(st.label||String.fromCharCode(97+si)).replace(/[.)]$/,'');
             const student=st.studentAnswer===true?'Đúng':st.studentAnswer===false?'Sai':'Không chọn';
-            const expectedValue=hvStudentReviewHas(st,'expectedAnswer')?String(st.expectedAnswer):'';
-            const status=typeof st.correct==='boolean'?st.correct:(expectedValue?student===expectedValue:null);
-            const cls=status===true?'ok':status===false?'bad':'';
-            if(hvStudentReviewHas(st,'expectedAnswer'))expectedItems.push(label+') '+String(st.expectedAnswer));
-            studentItems.push(label+') '+student);
-            if(status===false)wrongItems.push(label+')');
-            return `<div class="hv-review-line ${cls}"><b style="flex:0 0 27px">${hvStudentReviewEscape(label)})</b><div class="hv-review-rich">${hvStudentReviewRich(st.text||'',assignment)}</div><span style="margin-left:auto;font-weight:800;color:${status===true?'#08765f':status===false?'#b42318':'#627989'}">${hvStudentReviewRich(student,assignment)}</span></div>`;
+            const hasExpected=canReveal&&hvStudentReviewHas(st,'expectedAnswer');
+            const expected=hasExpected?hvStudentReviewTFLabel(st.expectedAnswer):'';
+            const status=canReveal&&typeof st.correct==='boolean'?st.correct:(hasExpected?student===expected:null);
+            if(st.studentAnswer===true||st.studentAnswer===false)answered++;
+            if(status===true)correctCount++;
+            const studentClass=status===true?'ok':status===false?'bad':'';
+            return `<tr><td><b style="color:#0b8195">${hvStudentReviewEscape(label)})</b> <span class="hv-review-rich">${hvStudentReviewRich(st.text||'',assignment)}</span></td><td><span class="hv-review-tf-badge ${studentClass}">${hvStudentReviewEscape(student)}</span></td><td>${canReveal?`<span class="hv-review-tf-badge ${status===true?'ok':status===false?'bad':''}">${hvStudentReviewEscape(expected||'—')}</span>`:'<span class="hv-review-muted">Ẩn</span>'}</td></tr>`;
         }).join('');
-        const expectedRow=expectedItems.length?`<div class="hv-review-block" style="background:#e9f8ef;color:#08765f"><b>Đáp án đúng:</b> ${hvStudentReviewRich(expectedItems.join('　'),assignment)}</div>`:'';
-        const studentRow=`<div class="hv-review-block"><b>Thí sinh chọn:</b> ${statements.map((st,si)=>{const label=String(st.label||String.fromCharCode(97+si)).replace(/[.)]$/,'');const answer=st.studentAnswer===true?'Đúng':st.studentAnswer===false?'Sai':'Không chọn';const expected=hvStudentReviewHas(st,'expectedAnswer')?String(st.expectedAnswer):'';const ok=typeof st.correct==='boolean'?st.correct:(expected?answer===expected:null);return `<span style="display:inline-block;margin-right:10px;color:${ok===true?'#08765f':ok===false?'#b42318':'#526b79'}">${hvStudentReviewRich(label+') '+answer,assignment)}</span>`;}).join('')||'Không có dữ liệu trả lời'}</div>`;
-        const hasTFComparisons=statements.some(st=>typeof st.correct==='boolean'||hvStudentReviewHas(st,'expectedAnswer'));
-        const wrongRow=hasTFComparisons?`<div class="hv-review-block" style="background:${wrongItems.length?'#fff0ee':'#e9f8ef'};color:${wrongItems.length?'#a72b22':'#08765f'}"><b>Câu làm sai:</b> ${hvStudentReviewEscape(wrongItems.length?wrongItems.join(' '):'Không có ý sai')}</div>`:'<div class="hv-review-block"><b>Câu làm sai:</b> Kết quả từng ý đang được giáo viên ẩn.</div>';
-        content=`${context?`<div class="hv-review-block hv-review-rich">${hvStudentReviewRich(context,assignment)}</div>`:''}<div class="hv-review-rich">${hvStudentReviewRich(stem,assignment)}</div><div class="hv-review-lines">${statementHtml}</div>${expectedRow}${studentRow}${wrongRow}`;
+        const total=statements.length,award=[0,10,25,50,100][Math.max(0,Math.min(4,correctCount))];
+        const statusLine=canReveal?`<span class="hv-review-result ${correctCount===total?'ok':correctCount?'':'bad'}">Đúng ${correctCount}/${total} ý · Nhận ${award}% điểm</span>`:'<span class="hv-review-result">Đáp án từng ý chưa mở</span>';
+        content=`${context?`<div class="hv-review-block hv-review-rich">${hvStudentReviewRich(context,assignment)}</div>`:''}<div class="hv-review-rich">${hvStudentReviewRich(stem,assignment)}</div><table class="hv-review-tf-table"><thead><tr><th>Nội dung ý</th><th>Em chọn</th><th>Đáp án</th></tr></thead><tbody>${rows}</tbody></table><div class="hv-review-mcq-meta" style="justify-content:space-between"><span>${statusLine}</span><span>${answered}/${total} ý đã trả lời</span></div>`;
     } else if(kind==='short'){
         const source=hvStudentReviewQuestionSource(assignment,'short',q.index)||{};
         const stem=source.text||source.stem||q.questionText||('Câu '+(index+1));
         const raw=String(q.studentAnswer==null?'':q.studentAnswer).trim().replace(/\./g,',');
-        const cells=(typeof window.hvShortGridCellLayout==='function'?window.hvShortGridCellLayout(raw):raw.padEnd(4,' ').slice(0,4).split(''));
-        const grid=cells.map(ch=>`<span class="hv-review-short-cell">${hvStudentReviewRich(ch===' '?'':ch,assignment)}</span>`).join('');
-        const expected=hvStudentReviewHas(q,'expectedAnswer')?`<div class="hv-review-block" style="background:#e9f8ef;color:#08765f"><b>Đáp án đúng:</b> ${hvStudentReviewRich(q.expectedAnswer,assignment)}</div>`:'';
-        content=`<div class="hv-review-rich">${hvStudentReviewRich(stem,assignment)}</div><div class="hv-review-block"><b>Thí sinh nhập:</b><div class="hv-review-short-grid">${grid}</div><div class="hv-review-muted" style="margin-top:5px">Căn lề trái · 4 ô trả lời</div></div>${expected}`;
+        const studentCells=(typeof window.hvShortGridCellLayout==='function'?window.hvShortGridCellLayout(raw):raw.padEnd(4,' ').slice(0,4).split(''));
+        const expectedRaw=canReveal&&hvStudentReviewHas(q,'expectedAnswer')?String(q.expectedAnswer).split('|')[0].trim().replace(/\./g,','):'';
+        const expectedCells=expectedRaw?(typeof window.hvShortGridCellLayout==='function'?window.hvShortGridCellLayout(expectedRaw):expectedRaw.padEnd(4,' ').slice(0,4).split('')):[];
+        const studentGrid=studentCells.map((ch,i)=>{const match=expectedCells.length&&ch===expectedCells[i]?'ok':(expectedCells.length?'bad':'muted');return `<span class="hv-review-short-cell ${match}">${hvStudentReviewRich(ch===' '?'':ch,assignment)}</span>`;}).join('');
+        const answerGrid=expectedCells.length?expectedCells.map(ch=>`<span class="hv-review-short-cell ok">${hvStudentReviewRich(ch===' '?'':ch,assignment)}</span>`).join(''):'<span class="hv-review-muted">Đáp án đang ẩn</span>';
+        content=`<div class="hv-review-rich">${hvStudentReviewRich(stem,assignment)}</div><div class="hv-review-short-compare"><b class="hv-review-muted">Em nhập</b><div class="hv-review-short-cells">${studentGrid}</div>${expectedCells.length?`<b class="hv-review-muted">Đáp án</b><div class="hv-review-short-cells">${answerGrid}</div>`:''}</div>`;
     } else {
-        const essay= q && q.studentAnswer!=null ? String(q.studentAnswer) : '';
+        const essay=q&&q.studentAnswer!=null?String(q.studentAnswer):'';
         const essayContext=q.sharedContext||q.shared_context||q.context||'';
-        // The current grading RPC stores one aggregate 0..10 essay component for
-        // the whole paper, not a separate score per essay item. Show it once only.
         const isFirstEssay=Number(q.index)===0;
-        const teacherScore=data.score_visible===true&&isFirstEssay&&q.teacherScore!=null?`<div class="hv-review-block" style="background:#e9f8ef;color:#08765f"><b>Điểm phần tự luận:</b> ${Number(q.teacherScore).toFixed(2)}/10</div>`:'';
-        const feedback=data.score_visible===true&&isFirstEssay&&q.teacherComment?`<div class="hv-review-block"><b>Lời phê của giáo viên:</b><div class="hv-review-rich">${hvStudentReviewRich(q.teacherComment,assignment)}</div></div>`:'';
+        const teacherScore=canScore&&isFirstEssay&&q.teacherScore!=null?`<div class="hv-review-block" style="background:#e9f8ef;color:#08765f"><b>Điểm phần tự luận:</b> ${Number(q.teacherScore).toFixed(2)}/10</div>`:'';
+        const feedback=canScore&&isFirstEssay&&q.teacherComment?`<div class="hv-review-block"><b>Lời phê của giáo viên:</b><div class="hv-review-rich">${hvStudentReviewRich(q.teacherComment,assignment)}</div></div>`:'';
         content=`${essayContext?`<div class="hv-review-block hv-review-rich">${hvStudentReviewRich(essayContext,assignment)}</div>`:''}<div class="hv-review-rich">${hvStudentReviewRich(q.questionText||'Câu tự luận',assignment)}</div><div class="hv-review-block"><b>Bài làm của em:</b><div class="hv-review-rich" style="margin-top:7px;white-space:pre-wrap">${hvStudentReviewRich(essay||'Chưa có nội dung bài làm.',assignment)}</div></div>${teacherScore}${feedback}`;
     }
     const typeLabel=kind==='mcq'?'Phần I · Trắc nghiệm':kind==='tf_group'?'Phần II · Đúng/Sai':kind==='short'?'Phần III · Trả lời ngắn':'Phần IV · Tự luận';
-    return `<article class="hv-review-card" data-review-card data-review-kind="${hvStudentReviewEscape(kind)}" data-review-wrong="${wrong?'true':correct===null?'unknown':'false'}"><div class="hv-review-card-head"><div style="min-width:0;flex:1"><div class="hv-review-muted" style="font-weight:900;color:#0b8195;margin-bottom:4px">${typeLabel}</div><div class="hv-review-qtitle">${kind==='tf_group'?'Câu '+(index+1):'Câu '+(index+1)}</div></div>${kind==='essay'?'<span class="hv-review-result">Tự luận</span>':resultBadge}</div>${content}${points}</article>`;
+    return `<article class="hv-review-card" data-review-card data-review-kind="${hvStudentReviewEscape(kind)}" data-review-wrong="${wrong?'true':correct===null?'unknown':'false'}"><div class="hv-review-card-head"><div style="min-width:0;flex:1"><div class="hv-review-muted" style="font-weight:900;color:#0b8195;margin-bottom:4px">${typeLabel}</div><div class="hv-review-qtitle">Câu ${index+1}</div></div>${kind==='essay'?'<span class="hv-review-result">Tự luận</span>':resultBadge}</div>${content}${points}</article>`;
 }
+
 function hvStudentReviewSetFilter(filter){
     hvStudentReviewFilter=String(filter||'all');
     const root=document.getElementById('hvStudentExamReviewModal');if(!root)return;
@@ -360,6 +466,69 @@ function hvStudentReviewSetFilter(filter){
     const empty=root.querySelector('#hvStudentReviewFilterEmpty');
     if(empty){empty.hidden=shown>0;empty.textContent=hvStudentReviewFilter==='wrong'?'Chưa có dữ liệu câu làm sai được công bố theo chính sách điểm hiện tại.':'Không có câu thuộc bộ lọc này.';}
 }
+function hvStudentReviewSummaryData(data,items){
+    const result={correct:0,wrong:0,blank:0,total:0,parts:{mcq:{correct:0,total:0},tf:{correct:0,total:0},short:{correct:0,total:0}},wrongQuestions:[]};
+    (items||[]).forEach(q=>{
+        const kind=hvStudentReviewKind(q);
+        if(kind==='tf_group'&&Array.isArray(q.statements)){
+            q.statements.forEach(st=>{result.total++;result.parts.tf.total++;const answered=st.studentAnswer===true||st.studentAnswer===false;if(!answered)result.blank++;if(data.answers_visible===true&&typeof st.correct==='boolean'){if(st.correct){result.correct++;result.parts.tf.correct++;}else result.wrong++;}});
+        }else if(kind==='mcq'||kind==='short'){
+            result.total++;const part=kind==='mcq'?result.parts.mcq:result.parts.short;part.total++;
+            const answer=q.studentAnswer;const answered=Array.isArray(answer)?answer.length>0:(answer!==null&&answer!==undefined&&String(answer).trim()!=='');if(!answered)result.blank++;
+            if(data.answers_visible===true&&typeof q.correct==='boolean'){if(q.correct){result.correct++;part.correct++;}else result.wrong++;}
+        }
+        if(hvStudentReviewQuestionWrong(q,data))result.wrongQuestions.push(q);
+    });
+    return result;
+}
+function hvStudentReviewGradeLabel(score){const n=Number(score);if(n>=9)return 'Xuất sắc';if(n>=8)return 'Giỏi';if(n>=6.5)return 'Khá';if(n>=5)return 'Trung bình';if(n>=3.5)return 'Cần cố gắng';return 'Cần ôn tập';}
+function hvStudentPracticeNormalize(value){return String(value==null?'':value).trim().replace(/\s+/g,'').replace(/\./g,',').replace(/^-0(?:,0+)?$/,'0');}
+function hvStudentStartWrongPractice(submissionId){
+    const state=hvStudentReviewLastState;if(!state||String(state.local&&state.local.id)!==String(submissionId)||state.data.answers_visible!==true){showToast('Đáp án các câu sai chưa được mở.','info');return false;}
+    const wrongs=(state.items||[]).filter(q=>hvStudentReviewQuestionWrong(q,state.data));if(!wrongs.length){showToast('Không có câu sai được công bố để ôn tập.','info');return false;}
+    const panel=document.createElement('section');panel.id='hvStudentWrongPractice';panel.className='hv-review-practice-panel';
+    const models=[];
+    const cards=wrongs.map((q,index)=>{
+        const kind=hvStudentReviewKind(q),assignment=state.assignment||{};
+        if(kind==='mcq'){
+            const source=hvStudentReviewQuestionSource(assignment,'mcq',q.index)||{},options=hvStudentReviewNormalizeOptions(source.options,state.reviewSubmission&&state.reviewSubmission.mcqAnswers&&state.reviewSubmission.mcqAnswers.__optionOrder&&state.reviewSubmission.mcqAnswers.__optionOrder[q.index]);
+            const expected=hvStudentReviewLetters(q.expectedAnswer),modelIndex=models.length;models.push({kind:'mcq',expected:expected});
+            return `<article class="hv-review-practice-q"><b>Câu ${index+1} · Trắc nghiệm</b><div class="hv-review-rich">${hvStudentReviewRich(source.text||source.stem||q.questionText||'',assignment)}</div><div class="hv-review-options">${options.map((option,j)=>`<label class="hv-review-option"><input type="checkbox" name="hv-practice-${modelIndex}" value="${String.fromCharCode(65+j)}"><span><b>${String.fromCharCode(65+j)}.</b> ${hvStudentReviewRich(hvStudentReviewOptionText(option),assignment)}</span></label>`).join('')}</div><p class="hv-review-muted" data-practice-feedback="${modelIndex}">Chọn đáp án rồi bấm kiểm tra.</p></article>`;
+        }
+        if(kind==='tf_group'){
+            const wrongStatements=(q.statements||[]).filter(st=>st.correct===false);const rows=wrongStatements.map((st,si)=>{const modelIndex=models.length;models.push({kind:'tf',expected:hvStudentReviewTFLabel(st.expectedAnswer)});return `<div class="hv-review-line"><b>${hvStudentReviewEscape(st.label||String.fromCharCode(97+si))})</b><div class="hv-review-rich">${hvStudentReviewRich(st.text||'',assignment)}</div><div style="margin-left:auto;white-space:nowrap"><label><input type="radio" name="hv-practice-tf-${modelIndex}" value="Đúng"> Đúng</label> <label><input type="radio" name="hv-practice-tf-${modelIndex}" value="Sai"> Sai</label></div></div>`;}).join('');
+            return `<article class="hv-review-practice-q"><b>Câu ${index+1} · Đúng/Sai</b><div class="hv-review-rich">${hvStudentReviewRich(q.questionText||'',assignment)}</div>${rows}</article>`;
+        }
+        if(kind==='short'){
+            const source=hvStudentReviewQuestionSource(assignment,'short',q.index)||{},modelIndex=models.length;models.push({kind:'short',expected:String(q.expectedAnswer||'').split('|').map(hvStudentPracticeNormalize)});
+            return `<article class="hv-review-practice-q"><b>Câu ${index+1} · Trả lời ngắn</b><div class="hv-review-rich">${hvStudentReviewRich(source.text||source.stem||q.questionText||'',assignment)}</div><input type="text" inputmode="decimal" class="input-editorial w-full px-3 py-2 rounded-lg mt-2" data-practice-short="${modelIndex}" placeholder="Nhập đáp án của em"><p class="hv-review-muted" data-practice-feedback="${index}">Nhập đáp án rồi bấm kiểm tra.</p></article>`;
+        }
+        return '';
+    }).join('');
+    panel.innerHTML=`<div class="flex items-center justify-between gap-3 flex-wrap"><div><b style="font-size:13px;color:#16475a">Luyện tập cá nhân · ${wrongs.length} nhóm câu sai</b><p class="hv-review-muted">Bài luyện tập riêng trên thiết bị, không thay đổi điểm chính thức.</p></div><button type="button" class="hv-review-tab" data-hv-practice-close>Đóng</button></div>${cards}<div class="flex justify-end"><button type="button" class="hv-review-practice-btn" data-hv-practice-submit><i class="fa-solid fa-check-double"></i> Kiểm tra bài luyện tập</button></div><p id="hvStudentPracticeResult" class="hv-review-muted" aria-live="polite"></p>`;
+    const inner=document.querySelector('#hvStudentExamReviewBody .hv-review-inner');if(!inner)return false;const tabs=inner.querySelector('.hv-review-tabs');if(tabs)inner.insertBefore(panel,tabs);else inner.prepend(panel);
+    hvStudentPracticeState={models:models,panel:panel};
+    if(typeof window.hvStudentRenderRichMedia==='function')window.hvStudentRenderRichMedia(panel,state.assignment||{});
+    panel.scrollIntoView({behavior:'smooth',block:'start'});return true;
+}
+function hvStudentCheckWrongPractice(){
+    const state=hvStudentPracticeState;if(!state||!state.panel)return false;let correct=0,checked=0;
+    state.models.forEach((model,index)=>{
+        let ok=false,hasAnswer=false;
+        if(model.kind==='mcq'){
+            const selected=Array.from(state.panel.querySelectorAll(`input[name="hv-practice-${index}"]:checked`)).map(n=>n.value).sort(),expected=(model.expected||[]).slice().sort();hasAnswer=selected.length>0;ok=hasAnswer&&selected.length===expected.length&&selected.every((v,i)=>v===expected[i]);
+        }else if(model.kind==='tf'){
+            const selected=state.panel.querySelector(`input[name="hv-practice-tf-${index}"]:checked`);hasAnswer=!!selected;ok=!!selected&&selected.value===model.expected;
+        }else if(model.kind==='short'){
+            const field=state.panel.querySelector(`[data-practice-short="${index}"]`),value=hvStudentPracticeNormalize(field&&field.value),accepted=model.expected||[];hasAnswer=!!value;ok=hasAnswer&&accepted.includes(value);
+        }
+        if(hasAnswer)checked++;if(ok)correct++;
+    });
+    const total=state.models.length,output=state.panel.querySelector('#hvStudentPracticeResult');if(output)output.textContent=`Kết quả luyện tập: ${correct}/${total} đúng · ${total-checked} ý chưa trả lời. Đây không phải điểm chính thức.`;
+    return true;
+}
+window.hvStudentStartWrongPractice=hvStudentStartWrongPractice;window.hvStudentCheckWrongPractice=hvStudentCheckWrongPractice;
+
 function hvStudentRenderExamResult(data,local,assignment){
     const root=document.getElementById('hvStudentExamReviewModal');
     const body=root&&root.querySelector('#hvStudentExamReviewBody');if(!root||!body)return false;
@@ -379,12 +548,16 @@ function hvStudentRenderExamResult(data,local,assignment){
     const essays=Array.isArray(data.essay_responses)?data.essay_responses:[];
     const cards=items.map((q,i)=>hvStudentReviewCard(q,i,assignment,data,reviewSubmission));
     essays.forEach((q,i)=>cards.push(hvStudentReviewCard(Object.assign({type:'essay'},q),items.length+i,assignment,data,reviewSubmission)));
-    const incorrect=items.reduce((n,q)=>n+(Array.isArray(q.statements)?q.statements.filter(st=>st.correct===false).length:(q.correct===false?1:0)),0);
-    const summaryScore=scoreVisible?`<div><div style="font-size:28px;font-weight:950;color:#08765f">${Number(data.score).toFixed(2)}<span style="font-size:13px;color:#6a8290"> / 10</span></div><div class="hv-review-muted">Điểm đã được giáo viên công bố</div></div>`:`<div><div style="font-size:17px;font-weight:900;color:#8a5a11">Giáo viên đang ẩn điểm</div><div class="hv-review-muted">${data.status==='PENDING_ESSAY'?'Đã chấm phần khách quan; đang chờ giáo viên chấm tự luận.':'Điểm sẽ hiển thị khi chính sách công bố cho phép.'}</div></div>`;
-    const answerNote=data.answers_visible===true?'Đáp án đúng và lời giải được mở theo cấu hình đề.':'Đáp án đúng đang được ẩn theo cấu hình đề.';
-    const statLine=data.answers_visible===true?`<div class="hv-review-muted">${incorrect} câu/ý chưa đúng được công bố · ${items.length+essays.length} nhóm câu</div>`:`<div class="hv-review-muted">${items.length+essays.length} nhóm câu · ${answerNote}</div>`;
-    body.innerHTML=`<div class="hv-review-inner"><section class="hv-review-summary">${summaryScore}<div style="text-align:right"><div style="font-size:12px;font-weight:900;color:#33586a">${hvStudentReviewEscape(data.status||'')}</div>${statLine}<div class="hv-review-muted">${hvStudentReviewEscape(reviewSubmission&&(reviewSubmission.time||reviewSubmission.createdAt)||local&&(local.time||local.createdAt)||'')}</div></div></section><nav class="hv-review-tabs" aria-label="Lọc câu hỏi"><button type="button" class="hv-review-tab" data-review-filter="all" aria-pressed="true">Tất cả</button><button type="button" class="hv-review-tab" data-review-filter="mcq" aria-pressed="false">Trắc nghiệm</button><button type="button" class="hv-review-tab" data-review-filter="tf_group" aria-pressed="false">Đúng/Sai</button><button type="button" class="hv-review-tab" data-review-filter="short" aria-pressed="false">Trả lời ngắn</button><button type="button" class="hv-review-tab" data-review-filter="wrong" aria-pressed="false">Câu làm sai</button></nav><div id="hvStudentReviewCards">${cards.join('')||'<div class="hv-review-card">Bài thi đã được lưu. Chưa có câu hỏi tự động để hiển thị chi tiết.</div>'}</div><div id="hvStudentReviewFilterEmpty" class="hv-review-card hv-review-muted" hidden></div><div class="hv-review-actions"><button type="button" class="hv-review-back" data-review-back>← Quay lại danh sách bài nộp</button></div></div>`;
-    hvStudentReviewCurrentAssignment=assignment||null;hvStudentReviewSetFilter('all');
+    const summary=hvStudentReviewSummaryData(data,items),answersVisible=data.answers_visible===true;
+    const ratioText=answersVisible?`Đúng ${summary.correct} · Sai ${summary.wrong} · Bỏ trống ${summary.blank}`:`Tỷ lệ đúng/sai đang ẩn theo cấu hình đề`;
+    const ratioTotal=Math.max(1,summary.total),correctPct=answersVisible?summary.correct/ratioTotal*100:0,wrongPct=answersVisible?summary.wrong/ratioTotal*100:0,blankPct=answersVisible?summary.blank/ratioTotal*100:100;
+    const scoreBox=scoreVisible?`<div class="hv-review-summary-score">${Number(data.score).toFixed(2)}<span style="font-size:12px;color:#708793"> / 10</span></div><div class="hv-review-muted">${hvStudentReviewEscape(hvStudentReviewGradeLabel(data.score))}</div>`:`<div class="hv-review-summary-score" style="font-size:18px;color:#94600f">Đang ẩn điểm</div><div class="hv-review-muted">${data.status==='PENDING_ESSAY'?'Đang chờ chấm tự luận':'Điểm sẽ mở theo cấu hình của giáo viên.'}</div>`;
+    const partLine=(label,part)=>`<div class="hv-review-part-line">${label}: ${answersVisible?part.correct:'—'} / ${part.total}</div>`;
+    const practiceButton=answersVisible&&summary.wrongQuestions.length?`<button type="button" class="hv-review-practice-btn" data-hv-wrong-practice="${hvStudentReviewEscape(displaySubmissionId)}"><i class="fa-solid fa-brain"></i> Ôn lại ${summary.wrongQuestions.length} câu sai</button>`:'';
+    const timestamp=reviewSubmission&&(reviewSubmission.time||reviewSubmission.createdAt||reviewSubmission.created_at)||local&&(local.time||local.createdAt||local.created_at)||'';
+    const wrongText=answersVisible?`${summary.wrong} câu/ý chưa đúng`:`${summary.total} câu hỏi trong bài`;
+    body.innerHTML=`<div class="hv-review-inner"><section class="hv-review-summary" aria-label="Tổng quan kết quả"><div class="hv-review-summary-card"><div class="hv-review-summary-title">Điểm tổng & xếp loại</div>${scoreBox}<div class="hv-review-muted" style="margin-top:7px">${hvStudentReviewEscape(data.status||'Đã nộp')} · ${hvStudentReviewEscape(timestamp)}</div></div><div class="hv-review-summary-card"><div class="hv-review-summary-title">Tỷ lệ đúng / sai / bỏ trống</div><div class="hv-review-progress" aria-label="Tỷ lệ kết quả"><span style="width:${correctPct}%;background:#16a36a"></span><span style="width:${wrongPct}%;background:#e45b55"></span><span style="width:${blankPct}%;background:#cbd5dc"></span></div><div class="hv-review-muted">${hvStudentReviewEscape(ratioText)}</div><div class="hv-review-muted" style="margin-top:5px">${answersVisible?`${summary.correct+summary.wrong+summary.blank}/${summary.total} câu/ý đã thống kê`:'Giáo viên chưa mở kết quả từng câu.'}</div></div><div class="hv-review-summary-card"><div class="hv-review-summary-title">Tóm tắt theo phần</div>${partLine('Phần I',summary.parts.mcq)}${partLine('Phần II',summary.parts.tf)}${partLine('Phần III',summary.parts.short)}${practiceButton}</div></section><nav class="hv-review-tabs" aria-label="Lọc câu hỏi"><button type="button" class="hv-review-tab" data-review-filter="all" aria-pressed="true">Tất cả</button><button type="button" class="hv-review-tab" data-review-filter="mcq" aria-pressed="false">Trắc nghiệm</button><button type="button" class="hv-review-tab" data-review-filter="tf_group" aria-pressed="false">Đúng/Sai</button><button type="button" class="hv-review-tab" data-review-filter="short" aria-pressed="false">Trả lời ngắn</button><button type="button" class="hv-review-tab" data-review-filter="wrong" aria-pressed="false">Câu làm sai</button></nav><div class="hv-review-muted" style="margin:0 2px 8px">${hvStudentReviewEscape(wrongText)} · ${items.length+essays.length} nhóm câu</div><div id="hvStudentReviewCards">${cards.join('')||'<div class="hv-review-card">Bài thi đã được lưu. Chưa có câu hỏi tự động để hiển thị chi tiết.</div>'}</div><div id="hvStudentReviewFilterEmpty" class="hv-review-card hv-review-muted" hidden></div><div class="hv-review-actions"><button type="button" class="hv-review-back" data-review-back>← Quay lại lịch sử bài làm</button></div></div>`;
+    hvStudentReviewCurrentAssignment=assignment||null;hvStudentReviewLastState={data:data,local:local,assignment:assignment,items:items,essays:essays,reviewSubmission:reviewSubmission};hvStudentReviewSetFilter('all');
     // Render inline image tokens and KaTeX immediately after the result DOM is attached.
     if(typeof window.hvStudentRenderRichMedia==='function'){
         try{window.hvStudentRenderRichMedia(body,assignment||{});}catch(mediaError){console.warn('[PhysicsHub] Review rich-media render failed',mediaError);}
@@ -394,6 +567,7 @@ function hvStudentRenderExamResult(data,local,assignment){
     return true;
 }
 async function hvStudentLoadExamResult(submissionId){
+    const activeTab=Array.from(document.querySelectorAll('.tab-content')).find(el=>!el.classList.contains('hidden'));if(activeTab&&activeTab.id)hvStudentReviewReturnTab=activeTab.id.replace(/^tab-/,'');
     const root=hvStudentExamReviewShell(),body=root.querySelector('#hvStudentExamReviewBody'),title=root.querySelector('#hvStudentExamReviewTitle');
     root.classList.remove('hidden');root.setAttribute('aria-hidden','false');document.body.classList.add('hv-student-review-open');
     body.innerHTML='<div class="hv-review-inner"><div class="hv-review-card">Đang tải kết quả an toàn từ máy chủ…</div></div>';
@@ -423,11 +597,28 @@ async function hvStudentLoadExamResult(submissionId){
         return false;
     }
 }
-window.hvStudentLoadExamResult=hvStudentLoadExamResult;window.hvStudentCloseExamReview=hvStudentCloseExamReview;window.hvStudentReviewSetFilter=hvStudentReviewSetFilter;
+window.hvStudentLoadExamResult=hvStudentLoadExamResult;window.hvStudentCloseExamReview=hvStudentCloseExamReview;window.hvStudentReviewSetFilter=hvStudentReviewSetFilter;window.hvStudentOwnSubmissions=hvStudentOwnSubmissions;
 function hvClearStudentAssignmentContext(){try{if(typeof currentAssignmentContext!=='undefined')currentAssignmentContext=null;}catch(_){}window.currentAssignmentContext=null;}
 function cancelAssignmentContext(){document.getElementById('currentAssignmentBanner').classList.add('hidden');document.getElementById('submitTopic').value='';if(document.getElementById('submitContent'))document.getElementById('submitContent').value='';if(document.getElementById('submitContentNormal'))document.getElementById('submitContentNormal').value='';pendingAttachments=[];renderAttachmentList();updateWordCount();updateWordCount2();if (typeof resetAntiCheatLog==='function') resetAntiCheatLog();}
 function discardAssignmentContext(){cancelAssignmentContext();hvClearStudentAssignmentContext();}
 window.hvClearStudentAssignmentContext=hvClearStudentAssignmentContext;window.discardAssignmentContext=discardAssignmentContext;
 function startSubmitFromAssignment(id){const a=assignmentsData.find(x=>x.id===id);if(!a)return;if (typeof resetAntiCheatLog==='function') resetAntiCheatLog();currentAssignmentContext=id;document.getElementById('submitTypeText').value=a.type;document.getElementById('submitTopic').value=a.topic;if(document.getElementById('submitContent'))document.getElementById('submitContent').value='';if(document.getElementById('submitContentNormal'))document.getElementById('submitContentNormal').value='';document.getElementById('currentAssignmentBanner').classList.remove('hidden');document.getElementById('bannerAssignmentTitle').innerText=a.title;document.getElementById('bannerAssignmentDeadline').innerText=`Hạn: ${formatDeadline(a.deadline)}`;switchTab('submit');showToast('Đã mở trang giấy!','success');}
-function renderStudentAssignmentsFiltered(){ const clsId=currentClassIdForUser; const hero=document.getElementById('studentHomeHero'); if(hero){hero.classList.toggle('hidden',!isStudentRole());if(isStudentRole()){const st=studentsData.find(s=>s.id===currentUser.studentId);const cl=getClassById(currentClassIdForUser);const subs=submissionsData.filter(s=>s.studentName===currentUser.name);const pending=assignmentsData.filter(a=>a.classId===currentClassIdForUser&&!subs.some(sub=>sub.assignmentId===a.id)).length;const tbm=st?.tbm||0;document.getElementById('studentHeroName').innerText=currentUser.name;document.getElementById('studentHeroMeta').innerText=`Lớp ${cl?.name||'—'} • ${pending} bài chưa làm.`;document.getElementById('studentProgressScore').innerText=tbm.toFixed(1);document.getElementById('studentProgressRing').style.strokeDashoffset=(364.4*(1-Math.min(tbm/10,1))).toFixed(1);}} if(!clsId){document.getElementById('assignmentsGrid').innerHTML='<div class="col-span-full glass-card rounded-3xl p-12 text-center"><h3 class="font-bold">Chưa vào lớp.</h3></div>';return;} const cls=getClassById(clsId); document.getElementById('assignmentsSubtitleText').innerText=`Bài tập lớp ${cls?.name||''} — GV ${getTeacherName(cls?.teacherCode||'')}`; document.getElementById('assignmentsTitleText').innerText='Bài tập lớp em'; document.getElementById('teacherAssignmentActions').style.display='none'; document.getElementById('assignmentStatsRow').style.display='none'; document.getElementById('teacherAssignmentsView').classList.add('hidden'); const filtered=assignmentsData.filter(a=>a.classId===clsId).sort((a,b)=>new Date(b.createdAt||0)-new Date(a.createdAt||0)); const grid=document.getElementById('assignmentsGrid'); if(!filtered.length){grid.innerHTML='<div class="col-span-full glass-card rounded-3xl p-12 text-center"><h3 class="font-bold">Lớp em chưa có bài tập.</h3></div>';return;} grid.innerHTML=filtered.map(a=>{const st=computeDeadlineStatus(a.deadline);const mine=submissionsData.find(s=>s.assignmentId===a.id&&s.studentName===currentUser.name);return `<div class="profile-card p-5 space-y-3 flex flex-col ${st.code==='URGENT'?'urgent-deadline':''}"><div class="flex justify-between items-start gap-2"><span class="bg-red-50 text-cyan-800 border border-cyan-200 text-[10px] font-extrabold px-2 py-0.5 rounded-lg uppercase">${a.type}</span><span class="text-[10px] font-extrabold px-2 py-0.5 rounded-full border ${st.code==='EXPIRED'?'bg-paper-100 text-ink-500 border-ink-100':st.code==='URGENT'?'bg-rose-100 text-rose-700 border-rose-200':'bg-emerald-100 text-emerald-700 border-emerald-200'}">${st.label}</span></div><h3 class="font-black text-base leading-tight">${escapeHtml(a.title)}</h3><p class="text-xs text-ink-600 italic">${escapeHtml(a.topic)}</p>${a.answerKey?'<p class="text-[10px] font-bold text-emerald-700 bg-emerald-50 inline-block px-2 py-0.5 rounded-full"><i class="fa-solid fa-key mr-1"></i>GV đã đưa đáp án</p>':''}<div class="space-y-1 pt-2 border-t border-ink-100 text-[11px]"><div><i class="fa-solid fa-calendar-day text-cyan-600 w-4"></i> ${formatDeadline(a.deadline)}</div><div><i class="fa-solid fa-hourglass-half text-amber-500 w-4"></i> ${formatCountdown(a.deadline)}</div><div><i class="fa-solid fa-paper-plane text-blue-500 w-4"></i> Giao lúc ${formatCreated(a.createdAt)} <span class="hv-ago" data-ts="${hvParseDate(a.createdAt)||''}">(${hvAgo(a.createdAt)})</span></div></div>${hvAsgBadges(a)}${mine?`<div class="bg-emerald-50 border border-emerald-200 rounded-lg p-2 flex items-center gap-2 mt-2"><i class="fa-solid fa-check-circle text-emerald-600"></i><div class="text-[11px] font-bold text-emerald-700">Đã nộp — ${mine.status==='GRADED'?(mine.examScoreVisible===true&&mine.score!=null?'Điểm: '+mine.score:'Đã chấm'):mine.status==='PENDING_ESSAY'?'Chờ chấm tự luận':'Đã nộp'}</div></div>`:`<button onclick="startSubmitFromAssignment('${a.id}')" class="btn-primary text-xs font-bold py-2 rounded-lg mt-2"><i class="fa-solid fa-calculator mr-1"></i>${a.timeLimit>0?'Bắt đầu làm bài':'Làm bài'}</button>`}</div>`;}).join(''); }
+function renderStudentAssignmentsFiltered(){
+    const clsId=(typeof currentClassIdForUser!=='undefined'&&currentClassIdForUser)||window.currentClassIdForUser;
+    const actor=(typeof currentUser!=='undefined'&&currentUser)||window.currentUser||{};
+    const hero=document.getElementById('studentHomeHero');
+    if(hero){hero.classList.toggle('hidden',!isStudentRole());if(isStudentRole()){const st=(typeof studentsData!=='undefined'?studentsData:window.studentsData||[]).find(s=>String(s.id)===String(actor.studentId||actor.student_id));const cl=getClassById(clsId);const mine=hvStudentOwnSubmissions();const pending=(typeof assignmentsData!=='undefined'?assignmentsData:window.assignmentsData||[]).filter(a=>String(a.classId||a.class_id)===String(clsId)&&!mine.some(sub=>String(sub.assignmentId||sub.assignment_id)===String(a.id))).length;const tbm=st?.tbm||0;const nameNode=document.getElementById('studentHeroName'),metaNode=document.getElementById('studentHeroMeta'),scoreNode=document.getElementById('studentProgressScore'),ring=document.getElementById('studentProgressRing');if(nameNode)nameNode.innerText=actor.name||actor.full_name||'Học sinh';if(metaNode)metaNode.innerText=`Lớp ${cl?.name||'—'} • ${pending} bài chưa làm.`;if(scoreNode)scoreNode.innerText=Number(tbm).toFixed(1);if(ring)ring.style.strokeDashoffset=(364.4*(1-Math.min(tbm/10,1))).toFixed(1);}}
+    if(!clsId){document.getElementById('assignmentsGrid').innerHTML='<div class="col-span-full glass-card rounded-3xl p-12 text-center"><h3 class="font-bold">Chưa vào lớp.</h3></div>';return;}
+    const cls=getClassById(clsId),assignments=(typeof assignmentsData!=='undefined'&&Array.isArray(assignmentsData))?assignmentsData:(window.assignmentsData||[]);
+    document.getElementById('assignmentsSubtitleText').innerText=`Bài tập lớp ${cls?.name||''} — GV ${getTeacherName(cls?.teacherCode||'')}`;document.getElementById('assignmentsTitleText').innerText='Bài tập lớp em';document.getElementById('teacherAssignmentActions').style.display='none';document.getElementById('assignmentStatsRow').style.display='none';document.getElementById('teacherAssignmentsView').classList.add('hidden');
+    const filtered=assignments.filter(a=>String(a.classId||a.class_id)===String(clsId)).sort((a,b)=>new Date(b.createdAt||b.created_at||0)-new Date(a.createdAt||a.created_at||0)),grid=document.getElementById('assignmentsGrid');
+    if(!filtered.length){grid.innerHTML='<div class="col-span-full glass-card rounded-3xl p-12 text-center"><h3 class="font-bold">Lớp em chưa có bài tập.</h3></div>';return;}
+    hvStudentBindHistoryActions();
+    grid.innerHTML=filtered.map(a=>{
+        const st=computeDeadlineStatus(a.deadline),attempts=hvStudentAssignmentAttempts(a.id),latest=attempts[attempts.length-1],submitted=attempts.length>0;
+        const history= submitted?`<div class="bg-emerald-50 border border-emerald-200 rounded-xl p-3 space-y-2 mt-2"><div class="flex items-center gap-2 text-[11px] font-bold text-emerald-800"><i class="fa-solid fa-check-circle"></i> Đã nộp ${attempts.length} lượt · <span data-hv-attempt-status-for="${escapeHtml(String(latest.id||''))}">${escapeHtml(hvStudentAttemptStatusText(latest))}</span></div><div class="text-[11px] font-extrabold text-emerald-700"><span data-hv-attempt-score-for="${escapeHtml(String(latest.id||''))}" class="${hvStudentAttemptGradeMeta(latest).visible?'hv-attempt-score':'hv-attempt-hidden-score'}">${escapeHtml(hvStudentAttemptScoreText(latest))}</span></div><button type="button" class="hv-history-toggle" data-hv-history-toggle aria-expanded="false"><i class="fa-solid fa-clock-rotate-left"></i> Lịch sử / Xem lại bài · ${attempts.length} lượt</button><div class="hv-attempt-list" data-hv-history-panel hidden>${hvStudentAttemptRowsHTML(attempts)}</div></div>`:'';
+        return `<div class="profile-card p-5 space-y-3 flex flex-col ${st.code==='URGENT'?'urgent-deadline':''}" data-hv-assignment-card data-hv-assignment-history-id="${escapeHtml(String(a.id||''))}"><div class="flex justify-between items-start gap-2"><span class="bg-red-50 text-cyan-800 border border-cyan-200 text-[10px] font-extrabold px-2 py-0.5 rounded-lg uppercase">${escapeHtml(a.type||a.assignmentType||'Bài tập')}</span><span class="text-[10px] font-extrabold px-2 py-0.5 rounded-full border ${st.code==='EXPIRED'?'bg-paper-100 text-ink-500 border-ink-100':st.code==='URGENT'?'bg-rose-100 text-rose-700 border-rose-200':'bg-emerald-100 text-emerald-700 border-emerald-200'}">${escapeHtml(st.label)}</span></div><h3 class="font-black text-base leading-tight">${escapeHtml(a.title||'Bài tập')}</h3><p class="text-xs text-ink-600 italic">${escapeHtml(a.topic||'')}</p>${a.answerKey?'<p class="text-[10px] font-bold text-emerald-700 bg-emerald-50 inline-block px-2 py-0.5 rounded-full"><i class="fa-solid fa-key mr-1"></i>GV đã đưa đáp án</p>':''}<div class="space-y-1 pt-2 border-t border-ink-100 text-[11px]"><div><i class="fa-solid fa-calendar-day text-cyan-600 w-4"></i> ${formatDeadline(a.deadline)}</div><div><i class="fa-solid fa-hourglass-half text-amber-500 w-4"></i> ${formatCountdown(a.deadline)}</div><div><i class="fa-solid fa-paper-plane text-blue-500 w-4"></i> Giao lúc ${formatCreated(a.createdAt||a.created_at)} <span class="hv-ago" data-ts="${hvParseDate(a.createdAt||a.created_at)||''}">(${hvAgo(a.createdAt||a.created_at)})</span></div></div>${hvAsgBadges(a)}${submitted?history:`<button onclick="startSubmitFromAssignment('${escapeHtml(String(a.id))}')" class="btn-primary text-xs font-bold py-2 rounded-lg mt-2"><i class="fa-solid fa-calculator mr-1"></i>${a.timeLimit>0?'Bắt đầu làm bài':'Làm bài'}</button>`}</div>`;
+    }).join('');
+}
+
 
