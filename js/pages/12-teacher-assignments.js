@@ -213,6 +213,10 @@ function hvMtefMapChar(code){
     const greek={0x0391:'A',0x0392:'B',0x0393:'\\Gamma',0x0394:'\\Delta',0x0398:'\\Theta',0x039B:'\\Lambda',0x039E:'\\Xi',0x03A0:'\\Pi',0x03A3:'\\Sigma',0x03A6:'\\Phi',0x03A8:'\\Psi',0x03A9:'\\Omega',0x03B1:'\\alpha',0x03B2:'\\beta',0x03B3:'\\gamma',0x03B4:'\\delta',0x03B5:'\\varepsilon',0x03B6:'\\zeta',0x03B7:'\\eta',0x03B8:'\\theta',0x03B9:'\\iota',0x03BA:'\\kappa',0x03BB:'\\lambda',0x03BC:'\\mu',0x03BD:'\\nu',0x03BE:'\\xi',0x03C0:'\\pi',0x03C1:'\\rho',0x03C2:'\\varsigma',0x03C3:'\\sigma',0x03C4:'\\tau',0x03C5:'\\upsilon',0x03C6:'\\varphi',0x03C7:'\\chi',0x03C8:'\\psi',0x03C9:'\\omega',0x03D1:'\\vartheta',0x03D5:'\\phi',0x03F5:'\\epsilon'};
     const symbols={0x00B0:'^{\\circ}',0x00B1:'\\pm',0x00B7:'\\cdot',0x00D7:'\\times',0x00F7:'\\div',0x2016:'\\Vert',0x2026:'\\ldots',0x2190:'\\leftarrow',0x2192:'\\to',0x2194:'\\leftrightarrow',0x21D2:'\\Rightarrow',0x21D4:'\\Leftrightarrow',0x2200:'\\forall',0x2202:'\\partial',0x2203:'\\exists',0x2207:'\\nabla',0x2208:'\\in',0x2209:'\\notin',0x220F:'\\prod',0x2211:'\\sum',0x2212:'-',0x221A:'\\sqrt{}',0x221D:'\\propto',0x221E:'\\infty',0x2220:'\\angle',0x2225:'\\parallel',0x2227:'\\wedge',0x2228:'\\vee',0x2229:'\\cap',0x222A:'\\cup',0x222B:'\\int',0x2234:'\\therefore',0x2235:'\\because',0x223C:'\\sim',0x2248:'\\approx',0x2260:'\\ne',0x2261:'\\equiv',0x2264:'\\le',0x2265:'\\ge',0x2282:'\\subset',0x2283:'\\supset',0x2286:'\\subseteq',0x2287:'\\supseteq',0x22A5:'\\perp'};
     if(greek[code])return greek[code];if(symbols[code])return symbols[code];
+    // MathType uses private-use characters U+EF00..U+EF0F for spacing/control marks.
+    // Never leak unknown PUA/control code points into LaTeX; replace them with plain spaces.
+    if(code>=0xEF00&&code<=0xEF0F)return ' ';
+    if((code>=0xE000&&code<=0xF8FF)||(code>=0x0000&&code<=0x001F)||code===0x007F||code===0xFFFD)return ' ';
     if(code>=0x20&&code<=0x10ffff&&!(code>=0xd800&&code<=0xdfff)){const ch=String.fromCodePoint(code);return ({'{':'\\{','}':'\\}','%':'\\%','#':'\\#','&':'\\&','_':'\\_'}[ch]||ch);}
     throw new Error('MTEF_CHAR_UNSUPPORTED_'+String(code));
 }
@@ -391,16 +395,22 @@ function hvLoadMathJaxFallback() {
     }
     return hvMathJaxLoadPromise;
 }
-function hvExamNormalizeLatex(value){
-    let tex=String(value||'');
-    tex=tex.replace(/\b(BS)(cot|sin|cos|tan)\b/gi,(_,base,fn)=>base+'\\'+fn);
-    tex=tex.replace(/\\(cot|sin|cos|tan)\s*\[\s*\]/gi,'\\$1');
-    // Always separate a trigonometric operator from its argument for KaTeX.
-    tex=tex.replace(/\\(cot|sin|cos|tan)(?![A-Za-z])\s*/gi,'\\$1 ');
-    return tex;
+function sanitizeLatexForKatex(latex){
+    let tex=String(latex==null?'':latex).replace(/[\u0000-\u001F\u007F\uE000-\uF8FF\uFFFD]/g,' ');
+    // MathType sometimes drops the command slash after the "BS" magnetic-field prefix.
+    tex=tex.replace(/\b(BS)(arcsin|arccos|arctan|sin|cos|tan|cot|ln|log|lg)\b/gi,(_,base,fn)=>base+'\\'+fn);
+    // A MathType spacing glyph may leave a blank between a numeric coefficient and its operator.
+    tex=tex.replace(/(\d)\s+((?:\\)?(?:arcsin|arccos|arctan|sin|cos|tan|cot|ln|log|lg))(?![A-Za-z])/gi,'$1$2');
+    tex=tex.replace(/\\(arcsin|arccos|arctan|sin|cos|tan|cot|ln|log|lg)\s*\[\s*\]/gi,'\\$1');
+    // Recover a missing command slash where a math token starts at a boundary or after digits.
+    tex=tex.replace(/(?<![A-Za-z\\])(arcsin|arccos|arctan|sin|cos|tan|cot|ln|log|lg)(?![A-Za-z])/gi,'\\$1');
+    // KaTeX needs a real separator between every named operator and its argument.
+    tex=tex.replace(/\\(arcsin|arccos|arctan|sin|cos|tan|cot|ln|log|lg)(?![A-Za-z])\s*/gi,'\\$1 ');
+    return tex.trim();
 }
+function hvExamNormalizeLatex(value){return sanitizeLatexForKatex(value);}
 function hvExamMathSourceHTML(latex,display){
-    const tex=hvExamNormalizeLatex(latex).trim();if(!tex)return '';
+    const tex=sanitizeLatexForKatex(latex).trim();if(!tex)return '';
     return '<span class="hv-exam-math hv-exam-math-source" data-hv-display="'+(display?'1':'0')+'">'+(display?'$$':'$')+escapeHtml(tex)+(display?'$$':'$')+'</span>';
 }
 function hvExamTextRichHTML(value){
@@ -422,15 +432,23 @@ function hvRenderExamMath(root){
         const nodes=[...(root.querySelectorAll?.('.hv-exam-math-source')||[])];let rendered=0;
         nodes.forEach(node=>{
             if(node.dataset?.hvRendered==='1')return;
-            const raw=String(node.textContent||'').trim();let tex=hvExamNormalizeLatex(raw),display=node.dataset?.hvDisplay==='1';
-            if(raw.startsWith('$$')&&raw.endsWith('$$')){tex=raw.slice(2,-2);display=true;}
-            else if(raw.startsWith('$')&&raw.endsWith('$'))tex=raw.slice(1,-1);
-            else if(raw.startsWith('\\[')&&raw.endsWith('\\]')){tex=raw.slice(2,-2);display=true;}
-            else if(raw.startsWith('\\(')&&raw.endsWith('\\)'))tex=raw.slice(2,-2);
-            try{node.innerHTML=window.katex.renderToString(tex,{displayMode:display,throwOnError:false,strict:'ignore',trust:false});node.dataset.hvRendered='1';node.classList?.remove('hv-exam-math-source');node.classList?.add('hv-exam-math-rendered');rendered++;}
-            catch(_){node.classList?.add('hv-exam-math-error');}
+            const raw=String(node.textContent||'').trim();let tex=sanitizeLatexForKatex(raw),display=node.dataset?.hvDisplay==='1';
+            if(raw.startsWith('$$')&&raw.endsWith('$$')){tex=sanitizeLatexForKatex(raw.slice(2,-2));display=true;}
+            else if(raw.startsWith('$')&&raw.endsWith('$'))tex=sanitizeLatexForKatex(raw.slice(1,-1));
+            else if(raw.startsWith('\\[')&&raw.endsWith('\\]')){tex=sanitizeLatexForKatex(raw.slice(2,-2));display=true;}
+            else if(raw.startsWith('\\(')&&raw.endsWith('\\)'))tex=sanitizeLatexForKatex(raw.slice(2,-2));
+            try{
+                const html=window.katex.renderToString(tex,{displayMode:display,throwOnError:true,strict:'ignore',trust:false});
+                if(/katex-error/.test(String(html)))throw new Error('KATEX_PARSE_ERROR');
+                node.innerHTML=html;node.dataset.hvRendered='1';node.classList?.remove('hv-exam-math-source','hv-exam-math-error');node.classList?.add('hv-exam-math-rendered');rendered++;
+            }catch(_){
+                // Fail closed: a rare unsupported formula is shown as clean plain text, never red KaTeX markup.
+                node.textContent=tex;node.dataset.hvRendered='1';node.classList?.remove('hv-exam-math-source','hv-exam-math-error');node.classList?.add('hv-exam-math-fallback');
+            }
         });
-        if(typeof window.renderMathInElement==='function')window.renderMathInElement(root,{delimiters:[{left:'$$',right:'$$',display:true},{left:'\\[',right:'\\]',display:true},{left:'$',right:'$',display:false},{left:'\\(',right:'\\)',display:false}],throwOnError:false,strict:'ignore'});
+        if(typeof window.renderMathInElement==='function'){
+            try{window.renderMathInElement(root,{delimiters:[{left:'$$',right:'$$',display:true},{left:'\\[',right:'\\]',display:true},{left:'$',right:'$',display:false},{left:'\\(',right:'\\)',display:false}],throwOnError:true,strict:'ignore'});}catch(_){/* Leave unmatched raw text readable. */}
+        }
         return rendered>0||hasRaw;
     }).catch(()=>hvLoadMathJaxFallback().then(()=>window.MathJax.typesetPromise([root])).then(()=>true).catch(()=>false));
 }
