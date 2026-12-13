@@ -261,13 +261,24 @@
       if (signed.error) throw new Error(duplicateAccount ? 'Email này đã có tài khoản. Mật khẩu không khớp hoặc tài khoản chưa thể đăng nhập: ' + signed.error.message : 'Tài khoản đã tạo nhưng chưa đăng nhập được: ' + signed.error.message);
       var user = signed.data && signed.data.user;
       if (!user || !user.id) throw new Error('Supabase Auth không trả về user hợp lệ.');
-      // The existing SECURITY DEFINER roster RPC validates role and identity, then writes
-      // profiles(id,email,student_id,class_id). Do not write guessed columns into students.
-      var joined = await db.client.rpc('hv_student_join_class', { p_class_code: classCode, p_full_name: name });
+      // New cloud-first identity claim: the RPC verifies auth.uid() and auth.users.email
+      // server-side, then writes students.user_id/email and profiles atomically.
+      var joined = await db.client.rpc('claim_student_account', {
+        p_full_name: name, p_class_code: classCode, p_email: String(user.email || email).trim().toLowerCase()
+      });
       if (joined.error) throw joined.error;
       var row = joined.data || {};
-      if (!row.ok || !row.student_id || !row.class_id) throw new Error('Đăng nhập Auth thành công nhưng chưa ghép được học sinh trong roster. Kiểm tra chính xác họ tên và mã lớp.');
+      if (!row.ok || !row.student_id || !row.class_id) throw new Error('Supabase Auth đã đăng nhập nhưng RPC claim_student_account chưa liên kết thành công. Kiểm tra họ tên, mã lớp và email.');
+      var profileCheck = await db.client.from('profiles').select('id,role,email,student_id,class_id,full_name').eq('id', user.id).maybeSingle();
+      if (profileCheck.error) throw profileCheck.error;
+      if (!profileCheck.data || String(profileCheck.data.role).toLowerCase() !== 'student'
+          || String(profileCheck.data.student_id) !== String(row.student_id)
+          || String(profileCheck.data.class_id) !== String(row.class_id)
+          || String(profileCheck.data.email || '').toLowerCase() !== String(user.email || email).toLowerCase()) {
+        throw new Error('RPC đã trả về nhưng hồ sơ profiles trên Supabase chưa xác nhận đúng liên kết học sinh.');
+      }
       window.currentUser = { name: row.student_name || name, email: user.email || email, role: 'student', classId: row.class_id, studentId: row.student_id, authId: user.id, teacherCode: '', teachers: Array.isArray(row.teachers) ? row.teachers : [] };
+      db.authUser = user;
       window.currentClassIdForUser = row.class_id;
       try { window.safeSetItem && window.safeSetItem('hv_session_token', ''); } catch (_) {}
       try { window.safeSessionSet && window.safeSessionSet('hv_current_user', JSON.stringify(window.currentUser)); } catch (_) {}
@@ -277,7 +288,8 @@
       window.hideAuth && window.hideAuth();
       setTimeout(function () {
         window.showApp && window.showApp(); window.setupNavigationByRole && window.setupNavigationByRole(); window.updateUserUI && window.updateUserUI();
-        window.showToast && window.showToast((duplicateAccount ? 'Tài khoản đã tồn tại; đã đăng nhập và liên kết roster. ' : 'Đăng ký thành công. ') + 'Chào ' + window.currentUser.name + '!', 'success');
+        try { window.hvRefreshStudentAssignmentsFromCloud && window.hvRefreshStudentAssignmentsFromCloud(true); } catch (_) {}
+        window.showToast && window.showToast((duplicateAccount ? 'Tài khoản đã tồn tại; đã xác minh và liên kết trên Cloud. ' : 'Đăng ký và liên kết Cloud thành công. ') + 'Chào ' + window.currentUser.name + '!', 'success');
       }, 180);
     } catch (error) {
       console.error('[PhysicsHub] Student signup/login/roster linking failed', error);
@@ -326,6 +338,82 @@
       return result;
     };
   }
+  // Realtime is the fast path; this small authenticated RPC refresh is the
+  // recovery path when a device sleeps or misses the account-linked broadcast.
+  setInterval(function () {
+    var host = document.getElementById('cmStudentsView');
+    if (!host || !window.isTeacherRole || !window.isTeacherRole() || document.hidden) return;
+    var classId = hv47CurrentRosterClassId();
+    if (classId) hv47RefreshRosterStatus(classId);
+  }, 12000);
+
+  // Student password login must also claim the Auth identity in the cloud.
+  // The teacher/admin branch stays delegated to the existing authentication handler.
+  var hv47OldHandleLogin = window.handleLogin;
+  window.handleLogin = async function (event) {
+    if (window.__hvLoginRole !== 'student') {
+      if (typeof hv47OldHandleLogin === 'function') return hv47OldHandleLogin.apply(this, arguments);
+      return;
+    }
+    if (event && event.preventDefault) event.preventDefault();
+    var email = String(document.getElementById('loginEmail') && document.getElementById('loginEmail').value || '').trim().toLowerCase();
+    var password = String(document.getElementById('loginPassword') && document.getElementById('loginPassword').value || '');
+    var classCode = String(document.getElementById('loginRoleCode') && document.getElementById('loginRoleCode').value || window.__hvPendingLoginCode || window.__hvPortalLoginCode || '').trim().toUpperCase().replace(/\\s+/g, '');
+    var db = window.SupabaseDB;
+    if (!email || !password || !classCode) {
+      window.showToast && window.showToast('Nhập email, mật khẩu và mã lớp để đăng nhập học sinh.', 'error');
+      return;
+    }
+    if (!db || !db.client || !db.online) {
+      window.showToast && window.showToast('Cần kết nối Supabase để đăng nhập học sinh.', 'error');
+      return;
+    }
+    try {
+      var signed = await db.client.auth.signInWithPassword({ email: email, password: password });
+      if (signed.error) throw signed.error;
+      var user = signed.data && signed.data.user;
+      if (!user || !user.id || !user.email) throw new Error('Supabase Auth không trả về user hợp lệ.');
+      var profileBefore = await db.client.from('profiles').select('id,role,full_name').eq('id', user.id).maybeSingle();
+      if (profileBefore.error) throw profileBefore.error;
+      if (!profileBefore.data || String(profileBefore.data.role || '').toLowerCase() !== 'student') {
+        throw new Error('Tài khoản Auth chưa có hồ sơ vai trò học sinh được nhà trường cấp.');
+      }
+      var fullName = String(profileBefore.data.full_name || (user.user_metadata && user.user_metadata.full_name) || '').trim();
+      if (fullName.length < 2) throw new Error('Hồ sơ Auth chưa có họ tên học sinh hợp lệ. Hãy liên hệ giáo viên.');
+      var claimed = await db.client.rpc('claim_student_account', {
+        p_full_name: fullName, p_class_code: classCode, p_email: String(user.email).trim().toLowerCase()
+      });
+      if (claimed.error) throw claimed.error;
+      var row = claimed.data || {};
+      if (!row.ok || !row.student_id || !row.class_id) throw new Error('RPC claim_student_account không xác nhận liên kết roster.');
+      var profileAfter = await db.client.from('profiles').select('id,role,email,student_id,class_id,full_name').eq('id', user.id).maybeSingle();
+      if (profileAfter.error) throw profileAfter.error;
+      if (!profileAfter.data || String(profileAfter.data.role || '').toLowerCase() !== 'student'
+          || String(profileAfter.data.student_id) !== String(row.student_id)
+          || String(profileAfter.data.class_id) !== String(row.class_id)
+          || String(profileAfter.data.email || '').toLowerCase() !== String(user.email).toLowerCase()) {
+        throw new Error('Không xác minh được liên kết học sinh trong profiles sau RPC.');
+      }
+      window.currentUser = { name: row.student_name || profileAfter.data.full_name || fullName, email: user.email, role: 'student', classId: row.class_id, studentId: row.student_id, authId: user.id, teacherCode: '', teachers: Array.isArray(row.teachers) ? row.teachers : [] };
+      window.currentClassIdForUser = row.class_id;
+      db.authUser = user;
+      try { window.safeSetItem && window.safeSetItem('hv_session_token', ''); } catch (_) {}
+      try { window.safeSessionSet && window.safeSessionSet('hv_current_user', JSON.stringify(window.currentUser)); } catch (_) {}
+      try { await db.syncFromCloud(); } catch (syncError) { console.warn('[PhysicsHub] Post-claim cloud sync incomplete', syncError); }
+      try { db.startRealtime(); } catch (rtError) { console.warn('[PhysicsHub] Student Realtime start failed', rtError); }
+      try { window.hvSendAssignmentRealtime && await window.hvSendAssignmentRealtime('student-account-linked', { classId: row.class_id, studentId: row.student_id }); } catch (_) {}
+      window.hideAuth && window.hideAuth();
+      window.showApp && window.showApp();
+      window.setupNavigationByRole && window.setupNavigationByRole();
+      window.updateUserUI && window.updateUserUI();
+      try { if (typeof window.hvRefreshStudentAssignmentsFromCloud === 'function') await window.hvRefreshStudentAssignmentsFromCloud(true); } catch (_) {}
+      window.showToast && window.showToast('Đã xác minh tài khoản và liên kết học sinh trên Supabase. Chào ' + window.currentUser.name + '!', 'success');
+    } catch (error) {
+      console.error('[PhysicsHub] Student Auth login/claim failed', error);
+      try { await db.client.auth.signOut({ scope: 'local' }); } catch (_) {}
+      window.showToast && window.showToast('Không thể kích hoạt tài khoản học sinh trên Cloud: ' + String(error && error.message || error).slice(0, 220), 'error');
+    }
+  };
 
   // A small authenticated-client Broadcast channel complements Postgres Changes and
   // the seven-second safe-view refresh fallback. No student data is broadcast.
@@ -347,7 +435,7 @@
     var db = window.SupabaseDB;
     if (!db || !db.client || !db.online || hv47RealtimeStarted || hv47RealtimeChannel) return hv47RealtimeChannel;
     try {
-      var channel = db.client.channel('hv-assignment-sync-62518', { config: { broadcast: { self: false } } });
+      var channel = db.client.channel('hv-assignment-sync-62519', { config: { broadcast: { self: false } } });
       channel.on('broadcast', { event: 'assignment-published' }, function (packet) { hv47ApplyBroadcast('assignment-published', packet); });
       channel.on('broadcast', { event: 'student-account-linked' }, function (packet) { hv47ApplyBroadcast('student-account-linked', packet); });
       channel.subscribe(function (status) {
