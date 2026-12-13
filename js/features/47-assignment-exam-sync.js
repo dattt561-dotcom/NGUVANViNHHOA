@@ -103,17 +103,18 @@
     var data=String(image.dataUrl||'');if(/^data:image\/(?:png|jpe?g|gif|webp|bmp|tiff?|svg\+xml);base64,/i.test(data))return data;
     var url=String(image.url||image.src||'');return /^https?:\/\//i.test(url)?url:'';
   }
+  function hv47SpaceMathBoundaries(value){return String(value==null?'':value).replace(/(?<!\\)(\$\$?[^$\r\n]+?\$\$?)/g,function(formula,match,offset,source){var before=source[offset-1]||'',after=source[offset+formula.length]||'';return (/[A-Za-z0-9À-ỹ]/.test(before)?' ':'')+formula+(/[A-Za-z0-9À-ỹ]/.test(after)?' ':'');});}
   function hv47RichHTML(value, assignment) {
     var source=String(value==null?'':value),images=hv47SourceImages(assignment),out='',last=0,match,re=/\[img:\$([^$]+)\$\]/gi;
     while((match=re.exec(source))){
       var id=String(match[1]),image=images.find(function(item){return String(item.id||item.parserImageId||'')===id;});
-      out+=(typeof window.hvExamTextRichHTML==='function'?window.hvExamTextRichHTML(source.slice(last,match.index)):hv47Escape(source.slice(last,match.index)).replace(/\n/g,'<br>'));
+      var beforeText=hv47SpaceMathBoundaries(source.slice(last,match.index));out+=(typeof window.hvExamTextRichHTML==='function'?window.hvExamTextRichHTML(beforeText):hv47Escape(beforeText).replace(/\n/g,'<br>'));
       if(image&&String(image.mathLatex||'').trim()){
         // MathType OLE/WMF tokens are equations, not missing raster images.
         // Render their LaTeX immediately; hv47RenderRichMedia runs KaTeX on the
         // inserted DOM before waiting for any private Storage image URLs.
-        if(typeof window.hvExamMathSourceHTML==='function')out+=window.hvExamMathSourceHTML(String(image.mathLatex).trim(),false);
-        else out+=hv47Escape('$'+String(image.mathLatex).trim().replace(/^\$+|\$+$/g,'')+'$');
+        if(typeof window.hvExamMathSourceHTML==='function')out+=' '+window.hvExamMathSourceHTML(String(image.mathLatex).trim(),false)+' ';
+        else out+=' '+hv47Escape('$'+String(image.mathLatex).trim().replace(/^\$+|\$+$/g,'')+'$')+' ';
       } else {
         var src=hv47ImageSourceSync(image);
         if(src)out+='<img src="'+hv47Escape(src)+'" alt="Hình trong đề" class="max-w-full rounded-lg my-2" loading="lazy">';
@@ -121,7 +122,7 @@
       }
       last=re.lastIndex;
     }
-    out+=(typeof window.hvExamTextRichHTML==='function'?window.hvExamTextRichHTML(source.slice(last)):hv47Escape(source.slice(last)).replace(/\n/g,'<br>'));
+    var tailText=hv47SpaceMathBoundaries(source.slice(last));out+=(typeof window.hvExamTextRichHTML==='function'?window.hvExamTextRichHTML(tailText):hv47Escape(tailText).replace(/\n/g,'<br>'));
     return out;
   }
   window.hvQuizRichHTML=hv47RichHTML;
@@ -251,11 +252,11 @@
 
   window.hvQuizInputName = function (kind, index) { return (kind==='mcq'?'mcq-':kind==='tf'?'tf-':kind==='essay'?'essay-':kind==='short'?'short-':String(kind)+'-')+index; };
   window.hvQuizIsAnswered = function (ref) {
-    if(!ref)return false;
-    if(ref.kind==='tfGroup')return Array.isArray(ref.indices)&&ref.indices.length>0&&ref.indices.every(function(index){return !!document.querySelector('input[name="tf-'+index+'"]:checked');});
-    if(ref.kind==='essay'){var essay=document.querySelector('textarea[name="essay-'+ref.index+'"]');return !!(essay&&String(essay.value||'').trim());}
-    if(ref.kind==='short')return !!hv47ShortValue(ref.index);
-    if(ref.kind==='mcq')return !!document.querySelector('input[name="mcq-'+ref.index+'"]:checked');
+    if(!ref)return false;var root=hv47RunnerAnswerRoot();
+    if(ref.kind==='tfGroup')return Array.isArray(ref.indices)&&ref.indices.length>0&&ref.indices.every(function(index){return !!root.querySelector('input[name="tf-'+index+'"]:checked');});
+    if(ref.kind==='essay'){var essay=root.querySelector('textarea[name="essay-'+ref.index+'"]');return !!(essay&&String(essay.value||'').trim());}
+    if(ref.kind==='short')return !!hv47ShortValue(ref.index,root);
+    if(ref.kind==='mcq')return !!root.querySelector('input[name="mcq-'+ref.index+'"]:checked');
     return false;
   };
 
@@ -269,8 +270,7 @@
       '<div class="hv-student-short-cells">'+cells.map(function(_,col){return '<label class="hv-student-short-cell"><span>Ô '+(col+1)+'</span><input type="text" maxlength="1" inputmode="decimal" autocomplete="off" aria-label="Ký tự '+(col+1)+'" data-hv-short-cell="1" data-col="'+col+'" oninput="hv47ShortCellUpdate('+index+','+col+',this.value)"></label>';}).join('')+'</div><p class="hv-student-short-help">Nhập lần lượt từ ô 1 đến ô 4, từ trái sang phải.</p></div>';
   }
   window.hv47ShortCellUpdate=function(index,col,value){
-    if(typeof window.hvShortGridCellInput==='function'){window.hvShortGridCellInput('student',index,col,value);return;}
-    var root=document.querySelector('.hv-short-grid[data-hv-short-scope="student"][data-hv-short-index="'+index+'"]');if(!root)return;
+    var root=hv47RunnerAnswerRoot().querySelector('.hv-short-grid[data-hv-short-scope="student"][data-hv-short-index="'+index+'"]');if(!root)return;
     var inputs=Array.from(root.querySelectorAll('[data-hv-short-cell]')),chars=inputs.map(function(input){return String(input.value||'').slice(-1);});
     chars[Number(col)]=String(value||'').slice(-1);var normalized=chars.join('').replace(/[^0-9,\-]/g,'').replace(/\./g,',').replace(/(?!^)-/g,'').slice(0,4);
     var quick=root.querySelector('[data-hv-short-value]');if(quick)quick.value=normalized;
@@ -278,9 +278,9 @@
     if(typeof window.hvQuizUpdateSheet==='function')window.hvQuizUpdateSheet();
   };
   var hv47OldShortAnswerValue=window.hvShortAnswerValue;
-  function hv47ShortValue(index){
-    if(typeof hv47OldShortAnswerValue==='function'&&hv47OldShortAnswerValue!==hv47ShortValue){try{return hv47OldShortAnswerValue(index)||'';}catch(_){}}
-    var root=document.querySelector('.hv-short-grid[data-hv-short-scope="student"][data-hv-short-index="'+index+'"]');
+  function hv47ShortValue(index,rootOverride){
+    if(!rootOverride&&typeof hv47OldShortAnswerValue==='function'&&hv47OldShortAnswerValue!==hv47ShortValue){try{return hv47OldShortAnswerValue(index)||'';}catch(_){}}
+    var scope=rootOverride||hv47RunnerAnswerRoot(),root=scope.querySelector('.hv-short-grid[data-hv-short-scope="student"][data-hv-short-index="'+index+'"]');
     var quick=root&&root.querySelector('[data-hv-short-value]');if(quick&&quick.value)return String(quick.value).replace(/\./g,',');
     return root?Array.from(root.querySelectorAll('[data-hv-short-cell]')).map(function(x){return x.value||'';}).join('').replace(/\./g,','):'';
   }
@@ -316,12 +316,12 @@
   if (typeof hv47OldSubmit === 'function') {
     window.handleStudentSubmitHomework = async function (event) {
       var assignment=hv47GetAssignments().find(function(x){return String(x.id)===String(hv47CurrentAssignmentId()||'');});
-      var runnerAnswers={},essayLines=[];
+      var runnerAnswers={},essayLines=[],runnerRoot=hv47RunnerAnswerRoot();
       if(assignment){
-        (assignment.mcqs||[]).forEach(function(q,i){var all=Array.from(document.querySelectorAll('input[name="mcq-'+i+'"]')),nodes=all.filter(function(n){return n.checked;});runnerAnswers[i]=q&&q.multipleCorrect?nodes.map(function(n){return Number(n.value);}).filter(Number.isInteger):(nodes.length?Number(nodes[0].value):null);runnerAnswers.__optionOrder=runnerAnswers.__optionOrder||{};runnerAnswers.__optionOrder[i]=all.map(function(n){return Number(n.value);}).filter(Number.isInteger);});
-        (assignment.tfs||[]).forEach(function(q,i){var selected=document.querySelector('input[name="tf-'+i+'"]:checked');runnerAnswers['tf_'+i]=selected?(selected.value==='true'):null;});
+        (assignment.mcqs||[]).forEach(function(q,i){var all=Array.from(runnerRoot.querySelectorAll('input[name="mcq-'+i+'"]')),order=hv47UniqueOptionIndices(all),nodes=all.filter(function(n){return n.checked;});runnerAnswers[i]=q&&q.multipleCorrect?hv47UniqueOptionIndices(nodes):(nodes.length?Number(nodes[0].value):null);runnerAnswers.__optionOrder=runnerAnswers.__optionOrder||{};runnerAnswers.__optionOrder[i]=order;});
+        (assignment.tfs||[]).forEach(function(q,i){var selected=runnerRoot.querySelector('input[name="tf-'+i+'"]:checked');runnerAnswers['tf_'+i]=selected?(selected.value==='true'):null;});
         (assignment.shortAnswers||[]).forEach(function(q,i){runnerAnswers['short_'+i]=hv47ShortValue(i)||null;});
-        ((assignment.__hvRunnerQuestionRefs)||[]).forEach(function(ref){if(ref.kind!=='essay')return;var field=document.querySelector('textarea[name="essay-'+ref.index+'"]');var answer=field?String(field.value||'').trim():'';runnerAnswers['essay_'+ref.index]=answer||null;if(answer)essayLines.push(ref.label+':\n'+answer);});
+        ((assignment.__hvRunnerQuestionRefs)||[]).forEach(function(ref){if(ref.kind!=='essay')return;var field=runnerRoot.querySelector('textarea[name="essay-'+ref.index+'"]');var answer=field?String(field.value||'').trim():'';runnerAnswers['essay_'+ref.index]=answer||null;if(answer)essayLines.push(ref.label+':\n'+answer);});
       }
       var essayText=essayLines.join('\n\n'),db=hv47GetSupabaseDB(),originalRow=db&&db.row&&db.row.submissions,originalRpc=db&&db.client&&db.client.rpc;
       var body=document.getElementById('submitContentNormal'),oldBody=body?body.value:'';
@@ -586,13 +586,15 @@
       tx.oncomplete=function(){resolve(result);};tx.onerror=function(){reject(tx.error||new Error('Giao dịch lưu nháp thất bại.'));};tx.onabort=function(){reject(tx.error||new Error('Giao dịch IndexedDB bị hủy.'));};
     });});
   }
+  function hv47RunnerAnswerRoot(){var runner=document.getElementById('hvQuizAttempt');if(runner&&!runner.classList.contains('hidden')&&document.body&&document.body.classList.contains('hv-runner-open'))return runner;return document.getElementById('tab-submit')||document;}
+  function hv47UniqueOptionIndices(nodes){var seen=new Set(),out=[];(nodes||[]).forEach(function(node){var value=Number(node&&node.value);if(Number.isInteger(value)&&value>=0&&!seen.has(value)){seen.add(value);out.push(value);}});return out;}
   function hv47ReadRunnerAnswers(){
     var assignment=hv47RunnerAssignment;if(!assignment)return {};
-    var answers={};
-    (assignment.mcqs||[]).forEach(function(q,i){var all=Array.from(document.querySelectorAll('input[name="mcq-'+i+'"]')),nodes=all.filter(function(n){return n.checked;});answers[i]=q&&q.multipleCorrect?nodes.map(function(n){return Number(n.value);}).filter(Number.isInteger):(nodes.length?Number(nodes[0].value):null);answers.__optionOrder=answers.__optionOrder||{};answers.__optionOrder[i]=all.map(function(n){return Number(n.value);}).filter(Number.isInteger);});
-    (assignment.tfs||[]).forEach(function(q,i){var node=document.querySelector('input[name="tf-'+i+'"]:checked');answers['tf_'+i]=node?(node.value==='true'):null;});
-    (assignment.shortAnswers||[]).forEach(function(q,i){answers['short_'+i]=hv47ShortValue(i)||null;});
-    ((assignment.__hvRunnerQuestionRefs)||[]).forEach(function(ref){if(ref.kind!=='essay')return;var field=document.querySelector('textarea[name="essay-'+ref.index+'"]');answers['essay_'+ref.index]=field?String(field.value||''):'';});
+    var answers={},root=hv47RunnerAnswerRoot();
+    (assignment.mcqs||[]).forEach(function(q,i){var all=Array.from(root.querySelectorAll('input[name="mcq-'+i+'"]')),order=hv47UniqueOptionIndices(all),nodes=all.filter(function(n){return n.checked;});answers[i]=q&&q.multipleCorrect?hv47UniqueOptionIndices(nodes):(nodes.length?Number(nodes[0].value):null);answers.__optionOrder=answers.__optionOrder||{};answers.__optionOrder[i]=order;});
+    (assignment.tfs||[]).forEach(function(q,i){var node=root.querySelector('input[name="tf-'+i+'"]:checked');answers['tf_'+i]=node?(node.value==='true'):null;});
+    (assignment.shortAnswers||[]).forEach(function(q,i){answers['short_'+i]=hv47ShortValue(i,root)||null;});
+    ((assignment.__hvRunnerQuestionRefs)||[]).forEach(function(ref){if(ref.kind!=='essay')return;var field=root.querySelector('textarea[name="essay-'+ref.index+'"]');answers['essay_'+ref.index]=field?String(field.value||''):'';});
     return answers;
   }
   function hv47EnsureSubmissionId(){if(!hv47RunnerSubmissionId)hv47RunnerSubmissionId='SUB_'+Date.now()+'_'+Math.random().toString(36).slice(2,8);return hv47RunnerSubmissionId;}
@@ -607,11 +609,11 @@
     if(record&&record.submissionId)hv47RunnerSubmissionId=String(record.submissionId);
     Object.keys(answers).forEach(function(key){
       if(/^\d+$/.test(key)){
-        var value=answers[key],inputs=Array.from(document.querySelectorAll('input[name="mcq-'+key+'"]'));
+        var value=answers[key],inputs=Array.from(hv47RunnerAnswerRoot().querySelectorAll('input[name="mcq-'+key+'"]'));
         inputs.forEach(function(input){input.checked=Array.isArray(value)?value.map(Number).includes(Number(input.value)):value!=null&&Number(value)===Number(input.value);});
-      }else if(key.indexOf('tf_')===0){var index=key.slice(3),value=answers[key];document.querySelectorAll('input[name="tf-'+index+'"]');var node=Array.from(document.querySelectorAll('input[name="tf-'+index+'"]')).find(function(input){return (input.value==='true')===value;});if(node)node.checked=true;
-      }else if(key.indexOf('short_')===0){var index=key.slice(6),value=String(answers[key]||'').replace(/\./g,',').slice(0,4),root=document.querySelector('.hv-short-grid[data-hv-short-scope="student"][data-hv-short-index="'+index+'"]');if(root){var cells=Array.from(root.querySelectorAll('[data-hv-short-cell]'));cells.forEach(function(input,i){input.value=value[i]||'';});var quick=root.querySelector('[data-hv-short-value]');if(quick)quick.value=value;try{root.dataset.hvShortCells=JSON.stringify(cells.map(function(input){return input.value||' ';}));}catch(_){}}
-      }else if(key.indexOf('essay_')===0){var index=key.slice(6),field=document.querySelector('textarea[name="essay-'+index+'"]');if(field)field.value=String(answers[key]||'');}
+      }else if(key.indexOf('tf_')===0){var index=key.slice(3),value=answers[key],scope=hv47RunnerAnswerRoot();var node=Array.from(scope.querySelectorAll('input[name="tf-'+index+'"]')).find(function(input){return (input.value==='true')===value;});if(node)node.checked=true;
+      }else if(key.indexOf('short_')===0){var index=key.slice(6),value=String(answers[key]||'').replace(/\./g,',').slice(0,4),scope=hv47RunnerAnswerRoot(),root=scope.querySelector('.hv-short-grid[data-hv-short-scope="student"][data-hv-short-index="'+index+'"]');if(root){var cells=Array.from(root.querySelectorAll('[data-hv-short-cell]'));cells.forEach(function(input,i){input.value=value[i]||'';});var quick=root.querySelector('[data-hv-short-value]');if(quick)quick.value=value;try{root.dataset.hvShortCells=JSON.stringify(cells.map(function(input){return input.value||' ';}));}catch(_){}}
+      }else if(key.indexOf('essay_')===0){var index=key.slice(6),field=hv47RunnerAnswerRoot().querySelector('textarea[name="essay-'+index+'"]');if(field)field.value=String(answers[key]||'');}
     });
     if(record.startedAt)hv47RunnerStartedAt=Number(record.startedAt)||hv47RunnerStartedAt;
     if(record.endAt!==undefined)hv47RunnerEndAt=Number(record.endAt)||0;
