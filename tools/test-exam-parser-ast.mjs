@@ -42,7 +42,7 @@ vm.runInContext(parserSource+`\nglobalThis.__api={
   hvPdfColorHex,hvPdfDetectGridTables,hvPdfComposeScriptRuns,hvExamParseAnswerKey,hvExamToTF,
   hvExamExportGoogleFormsQuiz,hvExamMixVariants,hvExamExportRunner,hvOMMLNodeToLatex,hvExamStyles,
   hvExamSplitInlineOptions,hvExamTableLooksLikeAnswer,hvResolveZipPath,parseAnswerTables,hvExamMapAnswerTableRecords,hvExamNormalizeLatex,
-  hvCfbReadStream,hvMtefToLatex,hvMtefLegacyToLatex,hvExtractMtefLatex,hvExamRichHTML,hvExamPreviewStemHTML,hvExamStripStyle,hvExamSplitDocxParagraph,hvExamDisplayText,hvExamTextRichHTML,hvRenderExamMath,hvExamQuestionStart,hvExamQuestionStartMatch,hvExamPostFlattenBlocks,hvExamMathSourceHTML
+  hvCfbReadStream,hvMtefToLatex,hvMtefLegacyToLatex,hvExtractMtefLatex,hvExamRichHTML,hvExamPreviewStemHTML,hvExamStripStyle,hvExamSplitDocxParagraph,hvExamDisplayText,hvExamTextRichHTML,hvRenderExamMath,hvExamQuestionStart,hvExamQuestionStartMatch,hvExamPostFlattenBlocks,hvExamMathSourceHTML,sanitizeLatexForKatex,hvMtefMapChar
 };`,context);
 const api=context.__api;
 
@@ -192,6 +192,14 @@ const mtefChar=code=>[2,0,128,code&255,(code>>8)&255];
 const lineWithChar=code=>[1,0,...mtefChar(code),0];
 const simpleMtef=Uint8Array.from([...mtefHeader,...lineWithChar(120),0]);
 assert.equal(api.hvMtefToLatex(simpleMtef),'x','MTEF v5 CHAR must become LaTeX text.');
+assert.equal(api.hvMtefMapChar(0xEF08),' ','MathType spacing code U+EF08 must become an ordinary space.');
+assert(Array.from({length:16},(_,i)=>api.hvMtefMapChar(0xEF00+i)).every(v=>v===' '),'Every U+EF00..U+EF0F MathType spacing/control code must become an ordinary space.');
+assert.equal(api.hvMtefMapChar(0xE000),' ','The first unmapped private-use glyph must be scrubbed.');
+assert.equal(api.hvMtefMapChar(0xE123),' ','Unmapped private-use glyphs must never escape into LaTeX.');
+assert.equal(api.hvMtefMapChar(0xF8FF),' ','The last unmapped private-use glyph must be scrubbed.');
+assert.equal(api.hvMtefMapChar(0x0008),' ','Unmapped control characters must become spaces.');
+const puaMtef=Uint8Array.from([...mtefHeader,1,0,...mtefChar(49),...mtefChar(50),...mtefChar(48),...mtefChar(0xEF08),...mtefChar(99),...mtefChar(111),...mtefChar(115),...mtefChar(49),...mtefChar(48),0,0]);
+assert.equal(api.hvMtefToLatex(puaMtef),'120 cos10','MTEF U+EF08 between a number and cos must be normalized to a normal space.');
 const fractionMtef=Uint8Array.from([...mtefHeader,1,0,3,0,11,0,0,...lineWithChar(120),...lineWithChar(121),0,0,0]);
 assert.equal(api.hvMtefToLatex(fractionMtef),'\\dfrac{x}{y}','MTEF fraction TMPL must preserve numerator and denominator.');
 const nativeHeader=new Uint8Array(28+simpleMtef.length);const nativeView=new DataView(nativeHeader.buffer);nativeView.setUint16(0,28,true);nativeView.setUint32(2,0x00020000,true);nativeView.setUint32(8,simpleMtef.length,true);nativeHeader.set(simpleMtef,28);
@@ -282,14 +290,31 @@ assert(orderedPdfParsed.answerMap.records.some(r=>r.number===1&&r.token==='B'),'
 const again=api.hvExamDeterministicParse(docx.text,{ast:docx.ast,tables:docx.tables});
 assert.deepEqual(Array.from(again.questions,q=>q.id),Array.from(parsed.questions,q=>q.id));
 assert(!/HVAIRouter|ai-orchestrator|fetch\s*\(/i.test(parserSource));
-// Suite 16 — KaTeX source wrapping + renderToString on every dynamic question/option preview node.
+// Suite 16 — KaTeX source wrapping, PUA sanitization, trig command repair and safe fallback.
 const mathRich=api.hvExamRichHTML('Từ thông $\\Phi=BScos\\alpha.$ và cảm ứng $\\dfrac{F}{I\\ell}$',[]);
 assert((mathRich.match(/hv-exam-math-source/g)||[]).length===2,'All inline dollar-delimited formulas in rich preview text must become renderable KaTeX nodes.');
+assert.equal(api.sanitizeLatexForKatex('120\\cos100\\pi t'),'120\\cos 100\\pi t','Commands already escaped before a numeric argument must receive exactly one space.');
+assert.equal(api.sanitizeLatexForKatex('120\uEF08cos100\\pi t'),'120\\cos 100\\pi t','A PUA spacer between a numeric coefficient and an unescaped operator must not break the function token.');
+assert.equal(api.sanitizeLatexForKatex('BS\\cot\\alpha'),'BS\\cot \\alpha','A MathType cot token must have a slash and a space before its argument.');
+assert.equal(api.sanitizeLatexForKatex('BScot\\alpha'),'BS\\cot \\alpha','A missing command slash inside the BS token must be restored.');
+assert.equal(api.sanitizeLatexForKatex('\\sin\\theta+cos x+tan y+arcsin z+ln t+log u+lg v'),'\\sin \\theta+\\cos x+\\tan y+\\arcsin z+\\ln t+\\log u+\\lg v','All supported named math operators must normalize to commands with spacing.');
+assert.equal(api.sanitizeLatexForKatex('x\u0000\uEF08\uE123\uFFFDy'),'x    y','Control, MathType spacing, unknown PUA and replacement glyphs must be scrubbed.');
 let katexCalls=[];context.window.katex={renderToString:(tex,opts)=>{katexCalls.push({tex,opts});return '<span class="katex">'+tex+'</span>';}};
-const renderNode={textContent:'$\\Phi=BScos\\alpha.$',dataset:{hvDisplay:'0'},innerHTML:'',classList:{remove(){},add(){}}};
-const renderRoot={textContent:'$\\Phi=BScos\\alpha.$',querySelector:()=>renderNode,querySelectorAll:()=>[renderNode]};
+const renderNode={textContent:'$\\Phi=BScot\\alpha.$',dataset:{hvDisplay:'0'},innerHTML:'',classList:{remove(){},add(){}}};
+const renderRoot={textContent:'$\\Phi=BScot\\alpha.$',querySelector:()=>renderNode,querySelectorAll:()=>[renderNode]};
 assert.equal(await api.hvRenderExamMath(renderRoot),true,'Preview math rendering should run even when auto-render is not available.');
-assert.equal(katexCalls.length,1);assert.equal(katexCalls[0].tex,'\\Phi=BScos\\alpha.');assert(renderNode.innerHTML.includes('katex'));assert.equal(renderNode.dataset.hvRendered,'1');
+assert.equal(katexCalls.length,1);assert.equal(katexCalls[0].tex,'\\Phi=BS\\cot \\alpha.');assert(renderNode.innerHTML.includes('katex'));assert.equal(renderNode.dataset.hvRendered,'1');assert.equal(katexCalls[0].opts.throwOnError,true,'KaTeX parse failures must reach the safe fallback.');
+let fallbackClasses=[];const brokenNode={textContent:'$\\unsupportedmacro{z}$',dataset:{hvDisplay:'0'},innerHTML:'',classList:{remove(...v){fallbackClasses.push(['remove',...v]);},add(...v){fallbackClasses.push(['add',...v]);}}};
+const brokenRoot={textContent:'$\\unsupportedmacro{z}$',querySelector:()=>brokenNode,querySelectorAll:()=>[brokenNode]};
+context.window.katex.renderToString=()=>{throw new Error('KaTeX parse failure');};
+assert.equal(await api.hvRenderExamMath(brokenRoot),true,'A malformed rare formula should still complete safe preview rendering.');
+assert.equal(brokenNode.textContent,'\\unsupportedmacro{z}','Fallback must show clean plain text instead of red KaTeX error markup.');
+assert.equal(brokenNode.dataset.hvRendered,'1');assert(fallbackClasses.some(x=>x[0]==='add'&&x[1]==='hv-exam-math-fallback'));
+const errorMarkupNode={textContent:'$120\uEF08cos100\uE123$',dataset:{hvDisplay:'0'},innerHTML:'',classList:{remove(){},add(){}}};
+const errorMarkupRoot={textContent:'$120\uEF08cos100\uE123$',querySelector:()=>errorMarkupNode,querySelectorAll:()=>[errorMarkupNode]};
+context.window.katex.renderToString=()=>'<span class=\"katex-error\">red error</span>';
+assert.equal(await api.hvRenderExamMath(errorMarkupRoot),true,'KaTeX error markup must trigger the plain-text fallback even without an exception.');
+assert.equal(errorMarkupNode.textContent,'120\\cos 100','Fallback text must be sanitized and must not retain PUA characters or red markup.');
 
 // Suite 17 — Lower-case prose mentioning "câu 18" is never a question boundary; question labels are case-sensitive.
 const examInstruction='PHẦN I. Thí sinh trả lời từ câu 1 đến câu 18. Mỗi câu hỏi thí sinh chỉ chọn một phương án.';
