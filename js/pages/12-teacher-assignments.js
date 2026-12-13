@@ -1835,6 +1835,32 @@ function hvExamBuildAssignmentQuestions(){
     return hvExamStripStudentAnswerKeys(questions);
 }
 
+
+function hvAssignmentMathImageMap(sourceImages){
+    const map=new Map();
+    (Array.isArray(sourceImages)?sourceImages:[]).forEach(im=>{
+        const id=String(im&&(im.id||im.parserImageId||im.sourceId)||''),latex=String(im&&im.mathLatex||'').trim();
+        if(id&&latex)map.set(id,latex.replace(/^\$+|\$+$/g,''));
+    });
+    return map;
+}
+function hvAssignmentReplaceMathImageTokens(value,mathMap){
+    if(typeof value==='string'){
+        return value.replace(/\[img:\$([^$]+)\$\]/gi,(token,id,offset,full)=>{
+            const latex=mathMap&&mathMap.get(String(id));
+            if(!latex)return token;
+            const left=offset>0&&!/\s/.test(full[offset-1])?' ':'';
+            const end=offset+token.length,right=end<full.length&&!/\s/.test(full[end])?' ':'';
+            return left+'$'+latex+'$'+right;
+        });
+    }
+    if(Array.isArray(value))return value.map(item=>hvAssignmentReplaceMathImageTokens(item,mathMap));
+    if(value&&typeof value==='object'){
+        const out={};Object.keys(value).forEach(key=>{out[key]=hvAssignmentReplaceMathImageTokens(value[key],mathMap);});return out;
+    }
+    return value;
+}
+
 function hvSanitizeAssignmentCloudPayload(value){
     const blocked=/^(?:dataUrl|data_url|rawFile|raw_file|fileBytes|file_bytes|binary|binaryData|oleData|oleBuffer|sourceRaw|sourceText|sourceBlocks|sourceTables|sourceAST|rawDocument|rawText|originalText|originalSource|originalDocument|documentXml|rawXml|base64|imageBase64|imageData|fileContent|blob)$/i;
     const walk=(v)=>{
@@ -1848,8 +1874,19 @@ function hvSanitizeAssignmentCloudPayload(value){
     };
     const clean=walk(value)||{};
     if(Array.isArray(clean.attachments))clean.attachments=clean.attachments.filter(a=>a&&!a.isParserInlineImage&&!a.parserImageId&&!/\.wmf(?:$|[?#])/i.test(String(a.name||a.path||''))&&!/wmf/i.test(String(a.type||'')));
-    if(clean.sourceImageRefs&&typeof clean.sourceImageRefs==='object'){Object.keys(clean.sourceImageRefs).forEach(k=>{if(/\.wmf(?:$|[?#])/i.test(String(clean.sourceImageRefs[k]||'')))delete clean.sourceImageRefs[k];});}
-    if(Array.isArray(clean.sourceImages))clean.sourceImages=clean.sourceImages.filter(im=>im&&!/\.wmf(?:$|[?#])/i.test(String(im.name||im.path||''))&&!/wmf/i.test(String(im.type||''))).map(im=>({id:String(im.id||im.parserImageId||''),parserImageId:String(im.parserImageId||im.id||''),bucket:String(im.bucket||'assessment-files'),path:String(im.path||''),url:/^https?:\/\//i.test(String(im.url||''))?String(im.url):undefined,name:String(im.name||''),type:String(im.type||''),size:Number(im.size)||0})).filter(im=>im.id&&(im.path||im.url));
+    if(clean.sourceImageRefs&&typeof clean.sourceImageRefs==='object'){
+        Object.keys(clean.sourceImageRefs).forEach(k=>{
+            const entry=clean.sourceImageRefs[k],raw=typeof entry==='string'?entry:String(entry&& (entry.url||entry.path||entry.src)||''),hasMath=!!(entry&&typeof entry==='object'&&String(entry.mathLatex||'').trim());
+            if(/\.wmf(?:$|[?#])/i.test(raw)&&!hasMath&&!/^https?:\/\//i.test(raw))delete clean.sourceImageRefs[k];
+        });
+    }
+    if(Array.isArray(clean.sourceImages))clean.sourceImages=clean.sourceImages.filter(im=>{
+        if(!im)return false;
+        const name=String(im.name||im.path||''),type=String(im.type||im.mime||''),isWmf=/\.wmf(?:$|[?#])/i.test(name)||/wmf/i.test(type),math=String(im.mathLatex||'').trim(),url=String(im.url||im.src||''),data=String(im.dataUrl||'');
+        const hasUrl=/^https?:\/\//i.test(url),hasData=/^data:image\//i.test(data),hasPath=!!String(im.path||'');
+        if(isWmf&&!math&&!hasUrl&&!hasData)return false;
+        return !!(math||hasUrl||hasData||hasPath);
+    }).map(im=>({id:String(im.id||im.parserImageId||''),parserImageId:String(im.parserImageId||im.id||''),bucket:String(im.bucket||'assessment-files'),path:im.path?String(im.path):undefined,url:/^https?:\/\//i.test(String(im.url||''))?String(im.url):undefined,src:/^https?:\/\//i.test(String(im.src||''))?String(im.src):undefined,name:String(im.name||''),type:String(im.type||im.mime||''),size:Number(im.size)||0,mathLatex:im.mathLatex?String(im.mathLatex):undefined})).filter(im=>im.id&&(im.mathLatex||im.path||im.url||im.src));
     return clean;
 }
 
@@ -1904,14 +1941,28 @@ async function handleSaveAssignment(e){
     if(savedInline===null)return;
     const existingConfig=existing&&(existing.examConfig||existing.exam_config)||{};
     const existingSourceImages=[...(Array.isArray(existing&&existing.sourceImages)?existing.sourceImages:[]),...(Array.isArray(existingConfig.sourceImages)?existingConfig.sourceImages:[])];
+    const parserSourceImages=(Array.isArray(hvAssignmentSourceImages)?hvAssignmentSourceImages:[]).filter(im=>im&&im.id);
     const sourceImageRefs=Object.assign({},existingConfig.sourceImageRefs||{},existing&&existing.sourceImageRefs||{});
-    existingSourceImages.forEach(im=>{const imageId=String(im&& (im.id||im.parserImageId||im.sourceId)||'');if(imageId&&(im.path||im.url||im.src))sourceImageRefs[imageId]=im.path?String(im.path):{bucket:String(im.bucket||'assessment-files'),url:String(im.url||im.src||'')};});
+    existingSourceImages.concat(parserSourceImages).forEach(im=>{const imageId=String(im&& (im.id||im.parserImageId||im.sourceId)||'');if(imageId&&(im.path||im.url||im.src))sourceImageRefs[imageId]=im.path?String(im.path):{bucket:String(im.bucket||'assessment-files'),url:String(im.url||im.src||'')};});
     savedInline.filter(a=>a.parserImageId&&(a.path||a.url)).forEach(a=>{sourceImageRefs[String(a.parserImageId)]=a.path?String(a.path):{bucket:String(a.bucket||'assessment-files'),url:String(a.url||'')};});
+    const savedInlineSources=savedInline.filter(a=>a.parserImageId&&(a.path||a.url)).map(a=>({id:String(a.parserImageId),parserImageId:String(a.parserImageId),bucket:String(a.bucket||'assessment-files'),path:a.path?String(a.path):undefined,url:a.url?String(a.url):undefined,name:String(a.name||''),type:String(a.type||''),size:Number(a.size)||0}));
     const sourceImagesById=new Map();
-    existingSourceImages.concat(savedInline.filter(a=>a.parserImageId&&(a.path||a.url)).map(a=>({id:String(a.parserImageId),parserImageId:String(a.parserImageId),bucket:String(a.bucket||'assessment-files'),path:a.path?String(a.path):undefined,url:a.url?String(a.url):undefined,name:String(a.name||''),type:String(a.type||''),size:Number(a.size)||0}))).forEach(im=>{const imageId=String(im&& (im.id||im.parserImageId||im.sourceId)||'');if(imageId&&!/\.wmf(?:$|[?#])/i.test(String(im.name||im.path||''))&&!/wmf/i.test(String(im.type||'')))sourceImagesById.set(imageId,Object.assign({},sourceImagesById.get(imageId)||{},im,{id:imageId,parserImageId:String(im.parserImageId||imageId),bucket:String(im.bucket||'assessment-files')}));});
+    existingSourceImages.concat(parserSourceImages,savedInlineSources).forEach(im=>{
+        const imageId=String(im&& (im.id||im.parserImageId||im.sourceId)||'');if(!imageId)return;
+        const name=String(im.name||im.path||''),type=String(im.type||im.mime||''),isWmf=/\.wmf(?:$|[?#])/i.test(name)||/wmf/i.test(type),mathLatex=String(im.mathLatex||'').trim(),url=String(im.url||im.src||''),data=String(im.dataUrl||'');
+        const hasUrl=/^https?:\/\//i.test(url),hasData=/^data:image\//i.test(data),hasPath=!!String(im.path||'');
+        if(isWmf&&!mathLatex&&!hasUrl&&!hasData)return;
+        if(!mathLatex&&!hasUrl&&!hasData&&!hasPath)return;
+        sourceImagesById.set(imageId,Object.assign({},sourceImagesById.get(imageId)||{},im,{id:imageId,parserImageId:String(im.parserImageId||imageId),bucket:String(im.bucket||'assessment-files'),type:type,mathLatex:mathLatex||undefined}));
+    });
     const sourceImages=Array.from(sourceImagesById.values());
+    const mathLatexById=hvAssignmentMathImageMap(sourceImages);
     const shortList=(window.hvShortAnswerList||[]).filter(q=>q.text).map(q=>{const {correctAnswer,answer,...publicQuestion}=q;return {...publicQuestion,points:Math.max(.25,Math.min(10,Number(q.points)||1))};});
-    const obj={title,type,classId,topic,description,questions:hvExamBuildAssignmentQuestions(),answerKey:hvExamPackShortAnswerKeys(answerKey,window.hvShortAnswerList||[]),rubricGuide,readingPassage,deadline:hvToInstant(date,time),dlv:2,timeLimit:Math.max(0,Math.min(300,parseInt((document.getElementById('assignmentTimeLimit')||{}).value)||0)),allowLate,mcqs:typeInfo.mcq?mcqList.filter(q=>q.text).map(q=>({...q,points:Math.max(.25,Math.min(10,Number(q.points)||1))})):[],tfs:typeInfo.tf?tfList.filter(q=>q.text).map(q=>({...q,points:Math.max(.25,Math.min(10,Number(q.points)||1))})):[],shortAnswers:typeInfo.short?shortList:[],attachments:newAttachments,sourceImageRefs,sourceImages,examConfig:{timeLimit:Math.max(0,Math.min(300,parseInt((document.getElementById('assignmentTimeLimit')||{}).value)||0)),allowLate:!!allowLate,sourceImages:sourceImages,sourceImageRefs:sourceImageRefs}};
+    const savedQuestions=hvAssignmentReplaceMathImageTokens(hvExamBuildAssignmentQuestions(),mathLatexById);
+    const savedMcqs=hvAssignmentReplaceMathImageTokens(typeInfo.mcq?mcqList.filter(q=>q.text).map(q=>({...q,points:Math.max(.25,Math.min(10,Number(q.points)||1))})):[],mathLatexById);
+    const savedTfs=hvAssignmentReplaceMathImageTokens(typeInfo.tf?tfList.filter(q=>q.text).map(q=>({...q,points:Math.max(.25,Math.min(10,Number(q.points)||1))})):[],mathLatexById);
+    const savedShortAnswers=hvAssignmentReplaceMathImageTokens(typeInfo.short?shortList:[],mathLatexById);
+    const obj={title,type,classId,topic,description,questions:savedQuestions,answerKey:hvExamPackShortAnswerKeys(answerKey,window.hvShortAnswerList||[]),rubricGuide,readingPassage,deadline:hvToInstant(date,time),dlv:2,timeLimit:Math.max(0,Math.min(300,parseInt((document.getElementById('assignmentTimeLimit')||{}).value)||0)),allowLate,mcqs:savedMcqs,tfs:savedTfs,shortAnswers:savedShortAnswers,attachments:newAttachments,sourceImageRefs,sourceImages,examConfig:{timeLimit:Math.max(0,Math.min(300,parseInt((document.getElementById('assignmentTimeLimit')||{}).value)||0)),allowLate:!!allowLate,sourceImages:sourceImages,sourceImageRefs:sourceImageRefs}};
     let full;
     if(id==='-1'){obj.id=assignmentId;obj.createdAt=new Date(hvNow()).toISOString();obj.createdBy=currentUser.name;obj.teacherCode=String(currentUser.teacherCode||'').trim();if(!obj.teacherCode){showToast('Không xác định được mã giáo viên tạo bài.','error');return;}full=obj;}
     else full={...existing,...obj,teacherCode:existing.teacherCode,createdBy:existing.createdBy};
