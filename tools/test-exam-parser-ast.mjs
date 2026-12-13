@@ -464,12 +464,25 @@ const publishBody=full.slice(full.indexOf('async function handleSaveAssignment')
 assert(publishBody.includes("await SupabaseDB.upsert('assignments',cloudRow)"),'Publishing must write the prepared payload to Supabase before changing local data.');
 assert(publishBody.includes('Assignment publish failed')&&publishBody.includes('Giao bài thất bại'),'Supabase write errors must be logged and shown to the teacher.');
 assert(publishBody.indexOf("await SupabaseDB.upsert('assignments',cloudRow)")<publishBody.indexOf('assignmentsData.unshift'),'Local state must update only after Supabase upsert succeeds.');
-assert(publishBody.includes('questions:hvExamBuildAssignmentQuestions()'),'Publishing a parser-built exam must persist its canonical questions array.');
+assert(publishBody.includes('const savedQuestions=hvAssignmentReplaceMathImageTokens(hvExamBuildAssignmentQuestions(),mathLatexById)')&&publishBody.includes('questions:savedQuestions'),'Publishing must preserve the canonical questions array and resolve MathType image tokens before it is sent to Supabase.');
+assert(publishBody.includes('mcqs:savedMcqs')&&publishBody.includes('tfs:savedTfs')&&publishBody.includes('shortAnswers:savedShortAnswers'),'MCQ, true/false and short-answer legacy views must receive the same MathType token conversion.');
+const mathHelpersStart=full.indexOf('function hvAssignmentMathImageMap');
+const mathHelpersEnd=full.indexOf('function hvSanitizeAssignmentCloudPayload',mathHelpersStart);
+assert(mathHelpersStart>=0&&mathHelpersEnd>mathHelpersStart,'MathType cloud-save helpers must be defined before payload sanitization.');
+const mathHelperContext={Map,Array,Object,String,RegExp};
+vm.createContext(mathHelperContext);
+vm.runInContext(full.slice(mathHelpersStart,mathHelpersEnd)+'\nglobalThis.__mathApi={hvAssignmentMathImageMap,hvAssignmentReplaceMathImageTokens};',mathHelperContext);
+const mathMap=mathHelperContext.__mathApi.hvAssignmentMathImageMap([{id:'rIdEquation7',name:'oleObject7.wmf',type:'application/x-mathtype',mathLatex:'\\overrightarrow{n}'}]);
+const normalizedMath=mathHelperContext.__mathApi.hvAssignmentReplaceMathImageTokens({questions:[{text:'Xét [img:$rIdEquation7$]của mặt S',options:[{content:'[img:$rIdEquation7$]'}]}],mcqs:[{text:'[img:$rIdEquation7$]'}]},mathMap);
+assert.equal(normalizedMath.questions[0].text,'Xét $\\overrightarrow{n}$ của mặt S','LaTeX token replacement must insert spaces around Vietnamese words to prevent broken math atoms.');
+assert.equal(normalizedMath.questions[0].options[0].content,'$\\overrightarrow{n}$','Nested answer options must also receive MathType token replacement.');
+const mathPreserved=assignmentHelpers.hvSanitizeAssignmentCloudPayload({sourceImages:[{id:'eq-wmf',name:'equation.wmf',type:'image/wmf',mathLatex:'\\frac{a}{b}'},{id:'bad-wmf',name:'preview.wmf',type:'image/wmf'}]});
+assert.deepEqual(Array.from(mathPreserved.sourceImages,im=>im.id),['eq-wmf'],'WMF entries with extracted MathType LaTeX must be kept; WMF entries without a renderable source must be discarded.');
 assert(full.includes('function hvExamBuildAssignmentQuestions()')&&full.includes('return hvExamStripStudentAnswerKeys(questions)'),'The stored questions array must have student answer keys stripped before reaching the learner view.');
 assert(full.includes('var classTeachersData ='),'The assignment page must defensively declare classTeachersData before any class/Realtime callback can run.');
 const indexHtml=fs.readFileSync(path.resolve(here,'../index.html'),'utf8'),serviceWorker=fs.readFileSync(path.resolve(here,'../sw.js'),'utf8');
 assert(indexHtml.includes('js/features/47-assignment-exam-sync.js?v=')&&serviceWorker.includes('47-assignment-exam-sync.js?v='),'The new Exam Runner/Auth/Realtime bridge must be loaded and precached.');
-assert(indexHtml.includes('content="6.2.5.21"')&&serviceWorker.includes("hv-6.2.5.21"),'The service-worker cache version must be bumped for the teacher and student clients.');
+assert(indexHtml.includes('content="6.2.5.22"')&&serviceWorker.includes("hv-6.2.5.22"),'The service-worker cache version must be bumped for the teacher and student clients.');
 assert(full.includes('loadStudentAssignments(classId)')&&full.includes('},10000);'),'Student assignments must be refreshed periodically from the same secured Supabase view fallback.');
 // Suite 25 — Student visibility must distinguish an empty class from a legacy/stale Auth session.
 const accessCheckStart=full.indexOf('async function hvCheckStudentAssignmentAccess');

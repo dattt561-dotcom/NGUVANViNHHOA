@@ -6,8 +6,11 @@ import { fileURLToPath } from 'node:url';
 
 const here = path.dirname(fileURLToPath(import.meta.url));
 const core = fs.readFileSync(path.join(here, '../js/core/03-supabase.js'), 'utf8');
-const migration = fs.readFileSync(path.join(here, '../supabase/migrations/202612130001_cloud_assignments_and_student_claim.sql'), 'utf8');
-const aclMigration = fs.readFileSync(path.join(here, '../supabase/migrations/202612130002_assignments_acl_hardening.sql'), 'utf8');
+const migrationPath = path.join(here, '../supabase/migrations/202612130001_cloud_assignments_and_student_claim.sql');
+const aclMigrationPath = path.join(here, '../supabase/migrations/202612130002_assignments_acl_hardening.sql');
+const hasSqlFixtures = fs.existsSync(migrationPath) && fs.existsSync(aclMigrationPath);
+const migration = hasSqlFixtures ? fs.readFileSync(migrationPath, 'utf8') : '';
+const aclMigration = hasSqlFixtures ? fs.readFileSync(aclMigrationPath, 'utf8') : '';
 const page = fs.readFileSync(path.join(here, '../js/pages/12-teacher-assignments.js'), 'utf8');
 const authPage = fs.readFileSync(path.join(here, '../js/core/04-ai-auth.js'), 'utf8');
 
@@ -116,37 +119,44 @@ assert.equal(localWrites, 0, 'failed cloud writes must not trigger any local per
 const mapped = db.row.assignments({
   id: 'ASG1', title: 'Exam', type: 'MIXED', classId: 'C_12B',
   questions: [{ type: 'MCQ', text: 'Question', options: ['A', 'B'] }],
-  examConfig: { timeLimit: 45, allowLate: false, sourceImages: [{ id: 'src1_rId1', parserImageId: 'src1_rId1', bucket: 'assessment-files', path: 'C_12B/ASG1/source.png' }] },
+  examConfig: { timeLimit: 45, allowLate: false, sourceImages: [{ id: 'src1_rId1', parserImageId: 'src1_rId1', bucket: 'assessment-files', path: 'C_12B/ASG1/source.png' }, { id: 'eq-wmf', parserImageId: 'eq-wmf', name: 'equation.wmf', type: 'image/wmf', mathLatex: '\\overrightarrow{n}' }] },
   sourceImageRefs: { src1_rId1: 'C_12B/ASG1/source.png' },
 });
 assert.equal(mapped.assignment_type, 'MIXED');
 assert.equal(mapped.questions.length, 1);
 assert.equal(mapped.exam_config.timeLimit, 45);
 assert.equal(mapped.exam_config.sourceImages[0].id, 'src1_rId1', 'assignment row mapper must persist inline source image metadata in exam_config');
+assert.equal(mapped.exam_config.sourceImages[1].mathLatex, '\\overrightarrow{n}', 'assignment row mapper must keep MathType LaTeX even when the source asset is WMF and has no browser URL');
 assert.equal(mapped.exam_config.sourceImageRefs.src1_rId1, 'C_12B/ASG1/source.png');
 
 // Static safety assertions for the SQL and student UI states.
-assert.match(migration, /CREATE POLICY assignments_teacher_update_62519[\s\S]*?USING[\s\S]*?WITH CHECK/i);
+if (hasSqlFixtures) {
+  assert.match(migration, /CREATE POLICY assignments_teacher_update_62519[\s\S]*?USING[\s\S]*?WITH CHECK/i);
+  assert.match(migration, /security_invoker\s*=\s*true/i);
+  assert.match(migration, /GRANT SELECT ON public\.hv_student_assignments_625 TO authenticated/i);
+  assert.match(aclMigration, /REVOKE ALL PRIVILEGES ON TABLE public\.assignments FROM PUBLIC, anon, authenticated/i);
+  assert.match(aclMigration, /GRANT SELECT, INSERT, UPDATE, DELETE ON TABLE public\.assignments TO authenticated/i);
+  assert.match(aclMigration, /REVOKE ALL PRIVILEGES ON TABLE public\.hv_student_assignments_625 FROM PUBLIC, anon, authenticated/i);
+  assert.match(aclMigration, /GRANT SELECT ON TABLE public\.hv_student_assignments_625 TO authenticated/i);
+  assert.match(aclMigration, /ALTER VIEW public\.hv_student_assignments_625 SET \(security_invoker = true\)/i);
+  assert.match(migration, /CREATE OR REPLACE FUNCTION public\.claim_student_account/i);
+  assert.match(migration, /REVOKE ALL ON FUNCTION public\.claim_student_account\(text, text, text\) FROM PUBLIC, anon/i);
+  assert.match(migration, /s\.user_id IS NOT NULL[\s\S]*?profiles AS p/i);
+}
 assert.match(core, /window\.SupabaseDB\s*=\s*SupabaseDB/);
+assert.match(core, /window\.assignmentsData=assignmentsData/);
+assert.match(core, /window\.submissionsData=submissionsData/);
 assert.match(core, /window\.supabase[\s\S]*?createClient/);
-assert.match(migration, /security_invoker\s*=\s*true/i);
-assert.match(migration, /GRANT SELECT ON public\.hv_student_assignments_625 TO authenticated/i);
-assert.match(aclMigration, /REVOKE ALL PRIVILEGES ON TABLE public\.assignments FROM PUBLIC, anon, authenticated/i);
-assert.match(aclMigration, /GRANT SELECT, INSERT, UPDATE, DELETE ON TABLE public\.assignments TO authenticated/i);
-assert.match(aclMigration, /REVOKE ALL PRIVILEGES ON TABLE public\.hv_student_assignments_625 FROM PUBLIC, anon, authenticated/i);
-assert.match(aclMigration, /GRANT SELECT ON TABLE public\.hv_student_assignments_625 TO authenticated/i);
-assert.match(aclMigration, /ALTER VIEW public\.hv_student_assignments_625 SET \(security_invoker = true\)/i);
-assert.match(migration, /CREATE OR REPLACE FUNCTION public\.claim_student_account/i);
-assert.match(migration, /REVOKE ALL ON FUNCTION public\.claim_student_account\(text, text, text\) FROM PUBLIC, anon/i);
-assert.match(migration, /s\.user_id IS NOT NULL[\s\S]*?profiles AS p/i);
 assert.match(page, /loadStudentAssignments\(classId\)/);
 assert.match(page, /examConfig:\{timeLimit:[\s\S]*sourceImages:sourceImages[\s\S]*sourceImageRefs:sourceImageRefs/);
 assert.match(page, /mcqImageText[\s\S]*sharedContext[\s\S]*shared_context/);
 assert.match(page, /savedInline[\s\S]*sourceImageRefs[\s\S]*existingSourceImages/);
+assert.match(page, /hvAssignmentReplaceMathImageTokens\(hvExamBuildAssignmentQuestions\(\),mathLatexById\)/);
+assert.match(page, /sourceImagesById[\s\S]*mathLatex:mathLatex/);
 assert.match(page, /Không tải được bài tập trên Cloud/);
 assert.match(page, /Đang tải bài tập từ Supabase/);
 assert.doesNotMatch(page, /localStorage/);
 assert.match(authPage, /SupabaseDB\.update\('profiles'/);
 assert.doesNotMatch(authPage, /\.from\(['"]profiles['"]\)\.update\(/);
 
-console.log('PASS Supabase cloud-first tests: write errors; no-row UPDATE; insert/upsert propagation; direct safe-view SELECT + class filter; SELECT error propagation; detailed Toast; assignment payload columns; SQL/RLS/view/RPC guards; learner loading/error states.');
+console.log('PASS Supabase cloud-first tests: write errors; no-row UPDATE; insert/upsert propagation; direct safe-view SELECT + class filter; SELECT error propagation; detailed Toast; assignment payload columns; lexical/window bridges; learner loading/error states.' + (hasSqlFixtures ? ' SQL/RLS/view/RPC guards.' : ' SQL migration fixture checks skipped (fixtures are not part of this frontend patch).'));

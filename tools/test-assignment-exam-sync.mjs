@@ -26,8 +26,22 @@ const host = {
     return rows;
   },
 };
+const classListFor = (initial = []) => {
+  const values = new Set(initial);
+  return { add: (...items) => items.forEach(x => values.add(x)), remove: (...items) => items.forEach(x => values.delete(x)), toggle: (item, force) => { if (force === undefined ? !values.has(item) : force) values.add(item); else values.delete(item); return values.has(item); }, contains: item => values.has(item) };
+};
+const runnerQuestionRoot = { querySelectorAll() { return []; } };
+const runnerRoot = {
+  classList: classListFor(['hidden']), attributes: {}, innerHTML: '',
+  setAttribute(name, value) { this.attributes[name] = value; },
+  querySelector(selector) { return selector === '#hvQuizQuestionList' ? runnerQuestionRoot : null; },
+};
 const document = {
-  getElementById(id) { return id === 'cmStudentsView' ? host : (form[id] || null); },
+  body: { classList: classListFor() },
+  head: { appendChild() {} },
+  createElement() { return { id: '', textContent: '', className: '', style: {}, setAttribute() {}, classList: classListFor() }; },
+  getElementById(id) { return id === 'hvQuizAttempt' ? runnerRoot : id === 'cmStudentsView' ? host : (form[id] || null); },
+  querySelectorAll() { return []; },
   querySelector(selector) {
     const m = selector.match(/name="tf-(\d+)"/);
     if (m && selected.has('tf-' + m[1])) return { checked: true };
@@ -123,6 +137,9 @@ const context = {
   setInterval: () => 1,
   currentUser: null,
   currentClassIdForUser: null,
+  assignmentsData: [],
+  submissionsData: [],
+  currentAssignmentContext: null,
 };
 vm.runInNewContext(source, context, { filename: '47-assignment-exam-sync.js' });
 
@@ -143,7 +160,7 @@ const assignment = {
     { id: 'q-essay', _parserSeq: 3, type: 'ESSAY', text: 'Giải thích hiện tượng', points: 2, answer: 'private' },
   ],
 };
-window.assignmentsData.push(assignment);
+context.assignmentsData.push(assignment);
 assert.equal(window.hvIsQuizAssignment(assignment), true);
 const refs = window.hvQuizQuestionRefs(assignment);
 assert.equal(refs.map((r) => r.kind).join(','), 'mcq,tfGroup,short,essay');
@@ -159,6 +176,11 @@ assert.match(window.hvRenderQuizQuestion(refs[1], 1), /name="tf-0"/);
 assert.match(window.hvRenderQuizQuestion(refs[1], 1), /name="tf-3"/);
 assert.match(window.hvRenderQuizQuestion(refs[3], 3), /textarea name="essay-0"/);
 assert.equal(window.hvQuizIsAnswered(refs[1]), true);
+window.startSubmitFromAssignment('ASG_MIXED');
+assert.equal(runnerRoot.classList.contains('hidden'), false, 'Quiz assignments must open #hvQuizAttempt using lexical assignmentsData even when window.assignmentsData is empty.');
+assert.equal(document.body.classList.contains('hv-runner-open'), true);
+assert.equal(context.currentAssignmentContext, 'ASG_MIXED');
+assert.equal(window.currentAssignmentContext, 'ASG_MIXED');
 selected.delete('tf-2');
 assert.equal(window.hvQuizIsAnswered(refs[1]), false);
 selected.add('tf-2');
@@ -216,7 +238,7 @@ const largeExam = {
   examConfig: { sourceImages: [{ id: 'src1_rId1', parserImageId: 'src1_rId1', url: 'https://images.example.test/source-1.png' }] },
   questions: largeQuestions,
 };
-window.assignmentsData.push(largeExam);
+context.assignmentsData.push(largeExam);
 window.hvQuizCurrentAssignmentId = largeExam.id;
 const largeRefs = window.hvQuizQuestionRefs(largeExam);
 assert.equal(largeRefs.length, 28, '18 MCQ + 4 TF groups + 6 short answers must render as 28 cards');
@@ -238,6 +260,10 @@ assert.equal((shortCard.match(/data-hv-short-cell="1"/g) || []).length, 4, 'shor
 assert.match(shortCard, /Ô 1[\s\S]*Ô 2[\s\S]*Ô 3[\s\S]*Ô 4/);
 assert.match(window.hvQuizRichHTML('Ngữ cảnh $v=12$ [img:$src1_rId1$]', largeExam), /<img src="https:\/\/images\.example\.test\/source-1\.png"/);
 assert.doesNotMatch(window.hvQuizRichHTML('[img:$missing$]', largeExam), /\[img:/, 'unresolved image markers are replaced by a loading element, not printed as raw text');
+const mathWmfAssignment = { id: 'ASG_MATHTYPE', examConfig: { sourceImages: [{ id: 'eq-wmf-1', name: 'oleObject1.wmf', type: 'image/wmf', mathLatex: '\\overrightarrow{n}' }] } };
+const mathWmfHTML = window.hvQuizRichHTML('Véc tơ [img:$eq-wmf-1$]của mặt S', mathWmfAssignment);
+assert.match(mathWmfHTML, /\$\\overrightarrow\{n\}\$/,'WMF source entries with mathLatex must be rendered as KaTeX source, not treated as missing images.');
+assert.doesNotMatch(mathWmfHTML, /hv-student-image-pending|Không tải được hình đính kèm/,'MathType WMF tokens must not trigger private image URL loading.');
 
 // 4. The Realtime sender uses the dedicated low-payload broadcast channel.
 const sent = await window.hvSendAssignmentRealtime('assignment-published', { id: 'ASG_MIXED', classId: 'C_12B' });
