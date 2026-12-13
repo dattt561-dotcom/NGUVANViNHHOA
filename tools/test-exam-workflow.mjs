@@ -95,15 +95,19 @@ assert.doesNotMatch(retryRepair, /p_payload->'mcqAnswers'/, 'retry payload canno
 assert.match(migration, /count\(DISTINCT value\) INTO v_unique_count/, 'duplicate answer selections cannot earn multiple-choice partial credit');
 assert.match(migration, /Resolve the stable id before rejecting late submissions/, 'a retry after the deadline still gets the receipt for its committed submission');
 assert.match(workflowSource, /hvTeacherRefreshAssignmentGrades/, 'teachers can refresh private server-side grades after signing back in');
+assert.match(workflowSource, /window\.XLSX\.utils\.book_new\(\)/, 'CTT statistics now export to a real XLSX workbook when SheetJS is available');
+assert.match(workflowSource, /Excel engine chưa khả dụng/, 'CTT retains a CSV fallback when the optional XLSX library cannot be loaded');
 assert.match(workflowSource, /setPrivateRuntimeField\(sub, 'teacherScore', gradeResult\.score/, 'the teacher view receives the final combined score, not only the essay subscore');
 assert.match(runner, /Bài thi chưa đến giờ mở/, 'the runner blocks opening before the configured start time');
 assert.match(runner, /Bài thi đã đóng, không còn nhận lượt làm mới/, 'the runner blocks new attempts after the configured end/deadline');
 assert.match(migration, /FROM PUBLIC, anon, authenticated, service_role/, 'private tables and RPC helpers revoke inherited direct role privileges');
 assert.ok(migration.includes("IF (v_correct #>> '{}') !~ '^[0-7]$' THEN CONTINUE; END IF;"), 'unmarked or invalid MCQ keys must be excluded from automatic marking');
 assert.match(migration, /partially keyed TRUE\/FALSE group is not scored/);
-assert.equal((migration.match(/'question_results',CASE WHEN v_score_visible OR v_answer_visible THEN/g) || []).length, 2, 'item correctness can be reviewed when scores are released, while answer keys are stripped until answer release');
-assert.match(migration, /IF NOT p_answer_visible THEN[\s\S]*?v_item := v_item - 'expectedAnswer' - 'explanation'/, 'review strips answer keys and explanations independently from correctness markers');
-assert.match(migration, /IF NOT p_score_visible THEN[\s\S]*?v_item := v_item - 'earned' - 'maxScore'/, 'answer-only release does not leak per-question points that reveal the hidden total score');
+assert.match(migration, /'question_results',private\.hv_exam_filter_student_review\(v_grade\.question_results,v_score_visible,v_answer_visible,v_hide_wrong\)/, 'safe student review always contains learner responses, even while scores and keys are hidden');
+assert.match(migration, /IF NOT p_answer_visible THEN[\s\S]*?v_item := v_item - 'expectedAnswer' - 'explanation' - 'correct' - 'matched'/, 'review strips keys and per-question correctness unless answer release is allowed');
+assert.match(migration, /IF NOT p_score_visible THEN[\s\S]*?v_item := v_item - 'earned' - 'maxScore' - 'matched'/, 'hidden total score strips per-question point details');
+assert.match(migration, /v_stat - 'expectedAnswer' - 'explanation' - 'correct'/, 'true-false correctness flags are also hidden until answer release');
+assert.match(migration, /'essay_responses',[\s\S]*?'teacherComment',CASE WHEN v_score_visible THEN v_grade\.teacher_comment ELSE NULL END/, 'essay responses return student text, while teacher score/comment remain hidden until score release');
 assert.match(migration, /REVOKE ALL ON FUNCTION private\.hv_exam_filter_student_review\(jsonb, boolean, boolean, boolean\)/, 'review-filter privilege signature matches its independent release flags');
 assert.equal((migration.match(/hv_exam_filter_student_review\([^;]*v_score_visible,v_answer_visible,v_hide_wrong/g) || []).length, 2, 'both result RPCs apply independent score and answer visibility');
 assert.match(migration, /IF FOUND AND v_prior\.essay_score IS NOT NULL THEN[\s\S]*?v_prior\.teacher_comment/, 'automatic regrade preserves existing manual essay-grade metadata');
@@ -136,7 +140,16 @@ assert.match(workflowSource, /setPrivateRuntimeField\(sub, 'examGradeServer', tr
 assert.match(workflowSource, /Điểm tổng hợp nội bộ/, 'teacher reading view displays its protected server-side total');
 assert.match(workflowSource, /Không được ghi điểm qua biểu mẫu cũ/, 'private objective grading cannot fall through to generic score writes');
 assert.doesNotMatch(workflowSource, /sub\.comment\s*=\s*sub\.teacherComment/, 'private teacher comments must not be copied into serializable public submission data');
-assert.match(studentPage, /data\.score_visible === true && Object\.prototype\.hasOwnProperty\.call\(q, 'earned'\)/, 'per-question points are hidden when the total score policy is not yet released');
+assert.match(studentPage, /data\.score_visible===true&&hvStudentReviewHas\(q,'earned'\)/, 'per-question points are hidden when the total score policy is not yet released');
+assert.match(studentPage, /position:fixed;inset:0;background:#f3f6f9;display:flex;flex-direction:column;z-index:9600/, 'student review is a full-screen, non-modal result surface');
+assert.match(studentPage, /data-review-filter=\"all\"[\s\S]*?data-review-filter=\"mcq\"[\s\S]*?data-review-filter=\"tf_group\"[\s\S]*?data-review-filter=\"short\"[\s\S]*?data-review-filter=\"wrong\"/, 'review screen has all five requested quick filters');
+assert.match(studentPage, /hvStudentReviewRich\(stem,assignment\)/, 'review question stems use rich-content HTML rendering');
+assert.match(studentPage, /window\.hvStudentRenderRichMedia\(body,assignment\|\|\{\}\)/, 'review runs image and KaTeX rendering immediately after attaching content');
+assert.match(studentPage, /Đáp án đúng:[\s\S]*?Thí sinh chọn:[\s\S]*?Câu làm sai:/, 'true-false review provides the three requested comparison rows');
+assert.match(studentPage, /hv-review-choice-strip[\s\S]*?hv-review-choice-box/, 'MCQ review includes the separate four-cell A-D comparison strip');
+assert.match(studentPage, /isFirstEssay=Number\(q\.index\)===0/, 'aggregate essay score and teacher comment are shown once instead of repeated on every essay question');
+assert.match(studentPage, /const incorrect=items\.reduce\(\(n,q\)=>n\+\(Array\.isArray\(q\.statements\)\?q\.statements\.filter\(st=>st\.correct===false\)\.length:\(q\.correct===false\?1:0\)\),0\)/, 'true-false wrong count is the number of incorrect statements, not one per group');
+assert.match(studentPage, /const statLine=data\.answers_visible===true\?/, 'review never reports zero wrong answers when correctness is hidden');
 
 // Verify on a real module execution that a teacher-only RPC hydrates protected
 // score details for rendering but excludes them from enumerable/local JSON data.
