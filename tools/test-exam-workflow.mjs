@@ -121,7 +121,7 @@ assert.match(supabaseCore, /status:s\.status \|\| \(\(s\.score!==null && s\.scor
 assert.match(studentPage, /hv_student_get_exam_result/);
 assert.match(studentPage, /newSub\.examGradeServer = true/, 'the student result view is marked as server-graded only after an explicit grading receipt');
 assert.match(runner, /savedSubmission\.examGradeServer&&savedSubmissionId[\s\S]*hvStudentLoadExamResult/, 'a confirmed server-graded submission opens the secure result/review screen');
-assert.match(studentPage, /data\.status==='PENDING_ESSAY'[\s\S]*chờ giáo viên chấm tự luận/, 'essay exams clearly show pending manual grading rather than a misleading hidden-score message');
+assert.match(studentPage, /data\.status==='PENDING_ESSAY'[\s\S]*Đang chờ chấm tự luận/, 'essay exams clearly show pending manual grading rather than a misleading hidden-score message');
 assert.match(runner, /indexedDB\.open\('hv-exam-runner-v1'/, 'runner answers must use IndexedDB draft storage');
 assert.match(runner, /function hv47DraftIdentity\(assignmentId\)[\s\S]*typeof currentUser !== 'undefined'[\s\S]*if\(!actor\)actor=window\.currentUser/, 'draft identity prefers lexical user then window fallback');
 assert.match(runner, /shuffle_options\|\|optionConfig\.shuffleOptions/);
@@ -140,16 +140,22 @@ assert.match(workflowSource, /setPrivateRuntimeField\(sub, 'examGradeServer', tr
 assert.match(workflowSource, /Điểm tổng hợp nội bộ/, 'teacher reading view displays its protected server-side total');
 assert.match(workflowSource, /Không được ghi điểm qua biểu mẫu cũ/, 'private objective grading cannot fall through to generic score writes');
 assert.doesNotMatch(workflowSource, /sub\.comment\s*=\s*sub\.teacherComment/, 'private teacher comments must not be copied into serializable public submission data');
-assert.match(studentPage, /data\.score_visible===true&&hvStudentReviewHas\(q,'earned'\)/, 'per-question points are hidden when the total score policy is not yet released');
+assert.match(studentPage, /canScore&&hvStudentReviewHas\(q,'earned'\)&&hvStudentReviewHas\(q,'maxScore'\)/, 'per-question points are hidden when the total score policy is not yet released');
 assert.match(studentPage, /position:fixed;inset:0;background:#f3f6f9;display:flex;flex-direction:column;z-index:9600/, 'student review is a full-screen, non-modal result surface');
 assert.match(studentPage, /data-review-filter=\"all\"[\s\S]*?data-review-filter=\"mcq\"[\s\S]*?data-review-filter=\"tf_group\"[\s\S]*?data-review-filter=\"short\"[\s\S]*?data-review-filter=\"wrong\"/, 'review screen has all five requested quick filters');
 assert.match(studentPage, /hvStudentReviewRich\(stem,assignment\)/, 'review question stems use rich-content HTML rendering');
 assert.match(studentPage, /window\.hvStudentRenderRichMedia\(body,assignment\|\|\{\}\)/, 'review runs image and KaTeX rendering immediately after attaching content');
-assert.match(studentPage, /Đáp án đúng:[\s\S]*?Thí sinh chọn:[\s\S]*?Câu làm sai:/, 'true-false review provides the three requested comparison rows');
-assert.match(studentPage, /hv-review-choice-strip[\s\S]*?hv-review-choice-box/, 'MCQ review includes the separate four-cell A-D comparison strip');
+assert.match(studentPage, /hv-review-tf-table[\s\S]*?Nội dung ý[\s\S]*?Em chọn[\s\S]*?Đáp án/, 'true-false review renders a compact three-column statement table');
+assert.doesNotMatch(studentPage, /hv-review-choice-strip|hv-review-choice-box/, 'MCQ review removes the redundant four-cell strip');
+assert.match(studentPage, /function hvStudentReviewNormalizeOptions[\s\S]*?unique\.slice\(0,4\)/, 'MCQ review deduplicates and caps the original choice list at A-D');
+assert.match(runner, /function hv47RunnerAnswerRoot\(\)[\s\S]*?getElementById\('hvQuizAttempt'\)[\s\S]*?classList\.contains\('hv-runner-open'\)[\s\S]*?hv47UniqueOptionIndices/, 'active runner is isolated and legacy submit uses its own form when runner is closed');
+assert.match(runner, /scope\.querySelectorAll\('input\[name=\"tf-'/, 'true-false draft restore only targets inputs within the active runner');
+assert.match(runner, /hv47ShortValue\(i,root\)/, 'short-answer capture reads the active runner instead of a hidden legacy form');
+assert.doesNotMatch(runner, /window\.hvShortGridCellInput\('student'/, 'short-grid edits do not call a legacy global selector that could target a hidden form');
+assert.doesNotMatch(runner, /document\.querySelectorAll\('input\[name=\"mcq-/, 'runner no longer captures hidden legacy MCQ radios outside the active exam surface');
 assert.match(studentPage, /isFirstEssay=Number\(q\.index\)===0/, 'aggregate essay score and teacher comment are shown once instead of repeated on every essay question');
-assert.match(studentPage, /const incorrect=items\.reduce\(\(n,q\)=>n\+\(Array\.isArray\(q\.statements\)\?q\.statements\.filter\(st=>st\.correct===false\)\.length:\(q\.correct===false\?1:0\)\),0\)/, 'true-false wrong count is the number of incorrect statements, not one per group');
-assert.match(studentPage, /const statLine=data\.answers_visible===true\?/, 'review never reports zero wrong answers when correctness is hidden');
+assert.match(studentPage, /q\.statements\.forEach\(st=>\{result\.total\+\+;result\.parts\.tf\.total\+\+;/, 'true-false statistics count the four individual statements, not one group as one question');
+assert.match(studentPage, /const ratioText=answersVisible\?/, 'review hides correctness ratios when answer disclosure is disabled');
 
 // Verify on a real module execution that a teacher-only RPC hydrates protected
 // score details for rendering but excludes them from enumerable/local JSON data.

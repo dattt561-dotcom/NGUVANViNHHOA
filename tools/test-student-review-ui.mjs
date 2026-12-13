@@ -1,5 +1,6 @@
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
+import vm from 'node:vm';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 const here=path.dirname(fileURLToPath(import.meta.url));
@@ -11,10 +12,16 @@ assert.match(page,/\[aria-hidden=\"true\"\]\{display:none!important\}/);
 assert.match(page,/data-review-back/);
 for(const filter of ['all','mcq','tf_group','short','wrong']) assert.ok(page.includes(`data-review-filter="${filter}"`),`missing review filter ${filter}`);
 assert.match(page,/hvStudentReviewRich\(stem,assignment\)/);
-assert.match(page,/hvStudentReviewRich\(optionText,assignment\)/);
-assert.match(page,/hv-review-choice-strip/);
-assert.match(page,/hv-review-choice-box/);
-assert.match(page,/hvStudentReviewRich\(expectedItems\.join\('　'\),assignment\)/);
+assert.match(page,/hvStudentReviewRich\(hvStudentReviewOptionText\(option\),assignment\)/);
+assert.doesNotMatch(page,/hv-review-choice-strip|hv-review-choice-box/,'review uses compact option cards, not a redundant A-D strip');
+assert.match(page,/function hvStudentReviewNormalizeOptions/);
+assert.match(page,/unique\.slice\(0,4\)/,'MCQ options are capped to exactly four distinct choices');
+assert.match(page,/hv-review-options/,'MCQ uses compact two-column option cards');
+assert.match(page,/data-hv-review-submission/,'each history attempt opens its own review');
+assert.match(page,/function renderStudentAttemptHistory/,'student history/results has a dedicated renderer');
+assert.match(page,/hvStudentAttemptScoreText/,'scores are rendered only when the result policy exposes them');
+assert.match(page,/data-hv-wrong-practice/,'one-click local wrong-answer practice is available only from disclosed wrong answers');
+assert.match(page,/hvStudentReviewTFLabel\(st\.expectedAnswer\)/);
 assert.match(page,/isFirstEssay=Number\(q\.index\)===0/);
 assert.match(page,/window\.hvStudentRenderRichMedia\(body,assignment\|\|\{\}\)/);
 assert.match(page,/function hvStudentReviewSetFilter/);
@@ -25,4 +32,37 @@ assert.match(sql,/'question_results',private\.hv_exam_filter_student_review\(v_g
 assert.match(sql,/'essay_responses',[\s\S]*?'questionText',[\s\S]*?'sharedContext',[\s\S]*?'studentAnswer',[\s\S]*?'teacherComment',CASE WHEN v_score_visible THEN v_grade\.teacher_comment ELSE NULL END/);
 assert.match(sql,/IF NOT p_answer_visible THEN[\s\S]*?v_item := v_item - 'expectedAnswer' - 'explanation' - 'correct' - 'matched'/);
 assert.match(sql,/IF NOT p_score_visible THEN[\s\S]*?v_item := v_item - 'earned' - 'maxScore' - 'matched'/);
-console.log('PASS Student result/review UI: full-screen shell, five filters, rich media, MCQ/TF/short/essay render routes and hidden-score-safe result payload.');
+const index=fs.readFileSync(path.join(root,'index.html'),'utf8');
+const nav=fs.readFileSync(path.join(root,'js/pages/10-nav-tabs.js'),'utf8');
+const settings=fs.readFileSync(path.join(root,'js/core/02-storage-sound-theme.js'),'utf8');
+const css=fs.readFileSync(path.join(root,'css/01-base.css'),'utf8');
+assert.match(index,/id="tab-student-results"[\s\S]*?id="studentAttemptHistoryList"/);
+assert.match(nav,/student-results':renderStudentAttemptHistory/);
+assert.match(index,/id="themeToggleSettings"[\s\S]*?openFeedback\(\)/);
+assert.doesNotMatch(index,/id="musicFab"|class="fab-stack/);
+assert.doesNotMatch(settings,/getElementById\('musicFab'\)/);
+assert.match(settings,/function updateThemeUI/);
+assert.match(css,/\.fab-stack\{display:none!important/);
+
+// Execute the review normalizer against a legacy DOM-derived A-H list to prove
+// duplicated option values cannot leak into the four-option A-D layout.
+const optionStart=page.indexOf('function hvStudentReviewOptionText');
+const optionEnd=page.indexOf('function hvStudentReviewTFLabel',optionStart);
+assert.ok(optionStart>=0&&optionEnd>optionStart,'review option normalizer source is present');
+const optionSandbox={window:{}};
+vm.runInNewContext(page.slice(optionStart,optionEnd),optionSandbox);
+const duplicateOptions=['A. 12','B. 14','C. 16','D. 18','A. 12','B. 14','C. 16','D. 18'];
+const normalizedOptions=optionSandbox.window.hvStudentReviewNormalizeOptions(duplicateOptions,[0,1,2,3,4,5,6,7]);
+assert.deepEqual(Array.from(normalizedOptions),duplicateOptions.slice(0,4),'duplicate hidden form choices are normalized to exactly A-D');
+
+const sync=fs.readFileSync(path.join(root,'js/features/47-assignment-exam-sync.js'),'utf8');
+const mathStart=sync.indexOf('function hv47SpaceMathBoundaries');
+const mathEnd=sync.indexOf('\n  function hv47RichHTML',mathStart);
+assert.ok(mathStart>=0&&mathEnd>mathStart,'KaTeX math boundary helper is present');
+const mathSandbox={window:{}};
+vm.runInNewContext(sync.slice(mathStart,mathEnd)+';window.spaceMath=hv47SpaceMathBoundaries;',mathSandbox);
+const spacedMath=mathSandbox.window.spaceMath('Tính$\\overrightarrow{n}$của mặt S và$\\overrightarrow{B}$');
+assert.equal(spacedMath,'Tính $\\overrightarrow{n}$ của mặt S và $\\overrightarrow{B}$','Vietnamese text is separated from neighboring inline formulas');
+assert.match(sync,/rootOverride\|\|hv47RunnerAnswerRoot\(\)/,'short answer capture can be constrained to the active exam runner');
+
+console.log('PASS Student result/review UI: full-screen shell, five filters, four-choice rendering, per-attempt history, settings controls, rich media and hidden-score-safe result payload.');
