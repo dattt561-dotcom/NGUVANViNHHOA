@@ -5,7 +5,7 @@ var hvAssignmentSourceAST={type:'exam-document',format:'mixed',blocks:[],metadat
 window.HV_ASSIGNMENT_PARSER_BUILD='6.2.5.12-production-parser';
 function renderAssignments(){ if(!isTeacherRole())return; const vis=getVisibleClassIds(); let filtered=assignmentsData.filter(a=>vis.includes(a.classId)); filtered.sort((a,b)=>new Date(b.createdAt||0)-new Date(a.createdAt||0)); let open=0,urg=0,exp=0; const all=assignmentsData.filter(a=>vis.includes(a.classId)); all.forEach(a=>{const s=computeDeadlineStatus(a.deadline).code;if(s==='OPEN')open++;else if(s==='URGENT')urg++;else exp++;}); document.getElementById('stat-assign-total').innerText=all.length;document.getElementById('stat-assign-open').innerText=open;document.getElementById('stat-assign-urgent').innerText=urg;document.getElementById('stat-assign-expired').innerText=exp; renderTeacherStudentStatus(); const grid=document.getElementById('assignmentsGrid'); if(!filtered.length){grid.innerHTML='<div class="col-span-full glass-card rounded-3xl p-12 text-center"><h3 class="font-bold">Chưa có bài.</h3></div>';return;} grid.innerHTML=filtered.map(a=>{const st=computeDeadlineStatus(a.deadline);const subm=submissionsData.filter(s=>s.assignmentId===a.id).length;const total=getStudentsByClass(a.classId).length;const pct=total?Math.round((subm/total)*100):0;return `<div class="profile-card p-5 space-y-3 flex flex-col ${st.code==='URGENT'?'urgent-deadline':''}"><div class="flex justify-between items-start gap-2"><span class="bg-red-50 text-cyan-800 border border-cyan-200 text-[10px] font-extrabold px-2 py-0.5 rounded-lg uppercase">${a.type}</span><span class="text-[10px] font-extrabold px-2 py-0.5 rounded-full border ${st.code==='EXPIRED'?'bg-paper-100 text-ink-500':st.code==='URGENT'?'bg-rose-100 text-rose-700':'bg-emerald-100 text-emerald-700'}">${st.label}</span></div><h3 class="font-black text-base leading-tight">${escapeHtml(a.title)}</h3><p class="text-xs text-ink-600 italic">${escapeHtml(a.topic)}</p>${a.answerKey?'<p class="text-[10px] font-bold text-emerald-700 bg-emerald-50 inline-block px-2 py-0.5 rounded-full"><i class="fa-solid fa-key mr-1"></i>Đã có đáp án GV</p>':''}<div class="space-y-1 pt-2 border-t border-ink-100 text-[11px]"><div><i class="fa-solid fa-calendar-day text-cyan-600 w-4"></i> ${formatDeadline(a.deadline)}</div><div><i class="fa-solid fa-school text-blue-500 w-4"></i> ${getClassLabel(a.classId)}</div><div><i class="fa-solid fa-paper-plane text-blue-500 w-4"></i> Giao lúc ${formatCreated(a.createdAt)} <span class="hv-ago" data-ts="${hvParseDate(a.createdAt)||''}">(${hvAgo(a.createdAt)})</span></div></div><div class="space-y-1.5 pt-2 border-t border-ink-100"><div class="flex justify-between text-[10px] font-bold"><span>Tiến độ</span><span class="text-cyan-700">${subm}/${total} (${pct}%)</span></div><div class="w-full h-1.5 bg-paper-100 rounded-full overflow-hidden"><div class="h-full bg-gradient-to-r from-red-500 to-emerald-500" style="width:${pct}%"></div></div></div><div class="flex gap-1.5 pt-1"><button onclick="openEditAssignmentModal('${a.id}')" class="flex-1 btn-ghost text-cyan-800 text-[11px] font-bold py-1.5 rounded-lg"><i class="fa-solid fa-pen mr-1"></i>Sửa</button><button onclick="deleteAssignment('${a.id}')" class="bg-rose-50 text-rose-700 text-[11px] font-bold py-1.5 px-2.5 rounded-lg"><i class="fa-solid fa-trash"></i></button></div></div>`;}).join(''); }
 function renderTeacherStudentStatus(){const c=document.getElementById('teacherStudentStatusGrid');if(!c)return;const vis=getVisibleClassIds();const list=studentsData.filter(s=>vis.includes(s.classId));if(!list.length){c.innerHTML='<p class="text-xs italic text-ink-400 col-span-full text-center">Chưa có HS.</p>';return;}const onlineCount=list.filter(s=>onlineStudents.has(s.id)).length;const badge=document.getElementById('onlineCountBadge');if(badge)badge.innerText=`${onlineCount}/${list.length} online`;c.innerHTML=list.map(s=>{const isOn=onlineStudents.has(s.id);const cls=getClassById(s.classId);const init=(s.name||'').split(' ').map(n=>n[0]).slice(-2).join('').toUpperCase();return `<div class="flex items-center gap-2.5 p-2.5 rounded-xl border transition ${isOn?'bg-emerald-50 border-emerald-200':'bg-paper-50 border-ink-100'}"><div class="w-9 h-9 rounded-full flex items-center justify-center text-white font-bold text-[11px] shrink-0" style="background:${isOn?'linear-gradient(135deg,#10b981,#059669)':'linear-gradient(135deg,#94a3b8,#64748b)'}">${init}</div><div class="flex-1 min-w-0"><p class="text-xs font-bold truncate">${escapeHtml(s.name)}</p><p class="text-[10px] text-ink-500 truncate">${cls?.name||''} • ${s.id}</p></div><span class="status-badge ${isOn?'online':'offline'}">${isOn?'<span class="online-dot"></span> Online':'<span class="offline-dot"></span> Offline'}</span></div>`;}).join('');}
-function onAssignTypeChange(){const t=document.getElementById('assignmentType').value;document.getElementById('mcqBuilder').classList.toggle('hidden',!(t==='Trắc nghiệm'||t==='Hỗn hợp'));document.getElementById('tfBuilder').classList.toggle('hidden',!(t==='Đúng/Sai'||t==='Hỗn hợp'));}
+function onAssignTypeChange(){const info=hvAssignmentTypeInfo(document.getElementById('assignmentType').value);document.getElementById('mcqBuilder').classList.toggle('hidden',!info.mcq);document.getElementById('tfBuilder').classList.toggle('hidden',!info.tf);}
 function addMCQ(){mcqList.push({text:'',options:['','','',''],correct:-1,points:1});renderMCQBuilder();}
 function addTF(){tfList.push({text:'',correct:null,points:1});renderTFBuilder();}
 function hvMCQHasCorrect(q){return Array.isArray(q.correct)?q.correct.length>0:Number.isInteger(q.correct)&&q.correct>=0;}
@@ -1762,14 +1762,61 @@ hvOpenExamImportWorkspace = function(parsed) {
 };
 
 function openAddAssignmentModal(){hvAssignmentSourceRaw='';document.getElementById('assignmentModalTitle').innerHTML='<i class="fa-solid fa-clipboard-list text-cyan-700 mr-1"></i>Giao bài';document.getElementById('assignmentEditId').value='-1';document.getElementById('assignmentForm').reset();document.getElementById('assignmentSaveBtnText').innerText='Giao';mcqList=[];tfList=[];pendingAssignmentAttachments=[];{const sf=document.getElementById('assignmentSourceFileList');if(sf)sf.textContent='Chưa chọn file nguồn. Sau khi chọn, Physics Hub dùng JavaScript/Regex để tách câu hỏi và bảng đáp án.';const si=document.getElementById('assignmentSourceFiles');if(si)si.value='';}document.getElementById('mcqList').innerHTML='';document.getElementById('tfList').innerHTML='';document.getElementById('assignmentAttachList').innerHTML='';document.getElementById('mcqBuilder').classList.add('hidden');document.getElementById('tfBuilder').classList.add('hidden');document.getElementById('assignmentDate').value=hvVNParts(hvNow()+7*86400000).date;{const _tl=document.getElementById('assignmentTimeLimit');if(_tl)_tl.value=0;}document.getElementById('assignmentTime').value='23:59';populateClassDropdowns();const vis=getVisibleClasses();if(vis.length)document.getElementById('assignmentClass').value=vis[0].id;openModalShell('assignmentModal');}
-function openEditAssignmentModal(id){hvAssignmentSourceRaw='';const a=assignmentsData.find(x=>x.id===id);if(!a)return;document.getElementById('assignmentModalTitle').innerHTML='<i class="fa-solid fa-pen text-cyan-700 mr-1"></i>Sửa';document.getElementById('assignmentEditId').value=id;document.getElementById('assignmentTitle').value=a.title||'';document.getElementById('assignmentType').value=a.type||'Bài tập định lượng';populateClassDropdowns();document.getElementById('assignmentClass').value=a.classId||'';document.getElementById('assignmentTopic').value=a.topic||'';document.getElementById('assignmentDescription').value=a.description||'';document.getElementById('assignmentAnswerKey').value=a.answerKey||'';document.getElementById('assignmentRubricGuide').value=a.rubricGuide||'';document.getElementById('assignmentReadingPassage').value=a.readingPassage||'';if(a.deadline){const p=hvVNParts(a.deadline);document.getElementById('assignmentDate').value=p.date;document.getElementById('assignmentTime').value=p.time;}{const _tl=document.getElementById('assignmentTimeLimit');if(_tl)_tl.value=a.timeLimit||0;}document.getElementById('assignmentSaveBtnText').innerText='Cập nhật';mcqList=(a.mcqs||[]).map(q=>({...q,options:[...q.options]}));tfList=(a.tfs||[]).map(q=>({...q}));pendingAssignmentAttachments=(a.attachments||[]).slice();{const sf=document.getElementById('assignmentSourceFileList');if(sf)sf.textContent='Chọn tệp nguồn riêng nếu muốn parser đọc và dựng câu hỏi.';const si=document.getElementById('assignmentSourceFiles');if(si)si.value='';}onAssignTypeChange();renderMCQBuilder();renderTFBuilder();renderAssignmentAttachList();openModalShell('assignmentModal');}
+function openEditAssignmentModal(id){hvAssignmentSourceRaw='';const a=assignmentsData.find(x=>x.id===id);if(!a)return;document.getElementById('assignmentModalTitle').innerHTML='<i class="fa-solid fa-pen text-cyan-700 mr-1"></i>Sửa';document.getElementById('assignmentEditId').value=id;document.getElementById('assignmentTitle').value=a.title||'';document.getElementById('assignmentType').value=hvAssignmentTypeInfo(a.type||'Bài tập định lượng').canonical;populateClassDropdowns();document.getElementById('assignmentClass').value=a.classId||'';document.getElementById('assignmentTopic').value=a.topic||'';document.getElementById('assignmentDescription').value=a.description||'';document.getElementById('assignmentAnswerKey').value=a.answerKey||'';document.getElementById('assignmentRubricGuide').value=a.rubricGuide||'';document.getElementById('assignmentReadingPassage').value=a.readingPassage||'';if(a.deadline){const p=hvVNParts(a.deadline);document.getElementById('assignmentDate').value=p.date;document.getElementById('assignmentTime').value=p.time;}{const _tl=document.getElementById('assignmentTimeLimit');if(_tl)_tl.value=a.timeLimit||0;}document.getElementById('assignmentSaveBtnText').innerText='Cập nhật';mcqList=(a.mcqs||[]).map(q=>({...q,options:[...q.options]}));tfList=(a.tfs||[]).map(q=>({...q}));pendingAssignmentAttachments=(a.attachments||[]).slice();{const sf=document.getElementById('assignmentSourceFileList');if(sf)sf.textContent='Chọn tệp nguồn riêng nếu muốn parser đọc và dựng câu hỏi.';const si=document.getElementById('assignmentSourceFiles');if(si)si.value='';}onAssignTypeChange();renderMCQBuilder();renderTFBuilder();renderAssignmentAttachList();openModalShell('assignmentModal');}
 function closeAssignmentModal(){closeModalShell('assignmentModal');}
+function hvAssignmentTypeInfo(value){
+    const raw=String(value||'').trim();
+    const key=raw.normalize('NFD').replace(/[\u0300-\u036f]/g,'').toUpperCase().replace(/Đ/g,'D').replace(/[^A-Z0-9]+/g,'_').replace(/^_+|_+$/g,'');
+    const mixed=['HON_HOP','MIXED','EXAM_3_PART','EXAM3PART','EXAM_3_PARTS','EXAM_3PART'].includes(key);
+    const mcq=mixed||['TRAC_NGHIEM','SINGLE_CHOICE','MULTIPLE_CHOICE','MCQ'].includes(key);
+    const tf=mixed||['DUNG_SAI','TRUE_FALSE','TRUEFALSE','TF'].includes(key);
+    const short=mixed||['TRA_LOI_NGAN','SHORT_ANSWER','SHORTANSWER'].includes(key);
+    return {raw,key,mixed,mcq,tf,short,canonical:mixed?'Hỗn hợp':raw};
+}
+function hvResolveAssignmentClassId(value){
+    const raw=String(value==null?'':value).trim();if(!raw)return '';
+    const classes=Array.isArray(classesData)?classesData:[];
+    const direct=classes.find(c=>String(c.id)===raw);if(direct)return String(direct.id);
+    let visible=[];try{visible=(getVisibleClassIds()||[]).map(String);}catch(_){}
+    let matches=classes.filter(c=>{
+        if(visible.length&&!visible.includes(String(c.id)))return false;
+        const name=String(c.name||'').trim(),code=String(c.code||'').trim();
+        let label='';try{label=String(getClassLabel(c.id)||'').trim();}catch(_){}
+        return raw===name||raw===code||raw===label;
+    });
+    if(matches.length>1&&currentUser&&currentUser.teacherCode){
+        const owned=matches.filter(c=>String(c.teacherCode||c.teacher_code||'')===String(currentUser.teacherCode));
+        if(owned.length)matches=owned;
+    }
+    return matches.length===1?String(matches[0].id):'';
+}
+function hvSanitizeAssignmentCloudPayload(value){
+    const blocked=/^(?:dataUrl|data_url|rawFile|raw_file|fileBytes|file_bytes|binary|binaryData|oleData|oleBuffer|sourceRaw|sourceText|sourceBlocks|sourceTables|sourceAST|rawDocument|rawText|originalText|originalSource|originalDocument|documentXml|rawXml|base64|imageBase64|imageData|fileContent|blob)$/i;
+    const walk=(v)=>{
+        if(v==null||typeof v==='number'||typeof v==='boolean')return v;
+        if(typeof v==='string')return /^data:[^,]*;base64,/i.test(v.trim())?undefined:v;
+        if(Array.isArray(v))return v.map(walk).filter(x=>x!==undefined);
+        if(typeof v==='object'){
+            const out={};Object.keys(v).forEach(k=>{if(blocked.test(k))return;const x=walk(v[k]);if(x!==undefined)out[k]=x;});return out;
+        }
+        return undefined;
+    };
+    const clean=walk(value)||{};
+    if(Array.isArray(clean.attachments))clean.attachments=clean.attachments.filter(a=>a&&!a.isParserInlineImage&&!a.parserImageId&&!/\.wmf(?:$|[?#])/i.test(String(a.name||a.path||''))&&!/wmf/i.test(String(a.type||'')));
+    if(clean.sourceImageRefs&&typeof clean.sourceImageRefs==='object'){Object.keys(clean.sourceImageRefs).forEach(k=>{if(/\.wmf(?:$|[?#])/i.test(String(clean.sourceImageRefs[k]||'')))delete clean.sourceImageRefs[k];});}
+    return clean;
+}
+
 async function handleSaveAssignment(e){
     if(e)e.preventDefault();
     const id=document.getElementById('assignmentEditId').value;
     const title=document.getElementById('assignmentTitle').value.trim();
-    const type=document.getElementById('assignmentType').value;
-    const classId=document.getElementById('assignmentClass').value;
+    const typeInfo=hvAssignmentTypeInfo(document.getElementById('assignmentType').value);
+    const type=typeInfo.canonical;
+    const classSelect=document.getElementById('assignmentClass');
+    const classRaw=classSelect?classSelect.value:'';
+    const classId=hvResolveAssignmentClassId(classRaw);
+    if(classSelect&&classId)classSelect.value=classId;
     const topic=document.getElementById('assignmentTopic').value.trim();
     const answerKey=document.getElementById('assignmentAnswerKey').value.trim();
     const rubricGuide=document.getElementById('assignmentRubricGuide').value.trim();
@@ -1778,12 +1825,12 @@ async function handleSaveAssignment(e){
     const time=document.getElementById('assignmentTime').value||'23:59';
     const description=document.getElementById('assignmentDescription').value.trim();
     const allowLate=document.getElementById('assignmentNotify').checked;
-    if(!title||!topic||!date||!classId){showToast('Điền đủ!','error');return;}
-    if(type==='Trắc nghiệm'||type==='Hỗn hợp'){
+    if(!title||!topic||!date||!classId){showToast(!classId?'Không xác định được lớp đích. Hãy chọn lớp trong danh sách, không nhập nhãn hiển thị.':'Điền đủ!','error');return;}
+    if(typeInfo.mcq){
         const invalid=mcqList.filter(q=>q.text&&((Array.isArray(q.correct)?!q.correct.length:!Number.isInteger(q.correct)||q.correct<0)||!Number.isFinite(Number(q.points||1))||Number(q.points||1)<=0));
         if(invalid.length){showToast('Mỗi câu trắc nghiệm cần có ít nhất một đáp án đúng và điểm lớn hơn 0.','error');return;}
     }
-    if(type==='Đúng/Sai'||type==='Hỗn hợp'){
+    if(typeInfo.tf){
         const invalid=tfList.filter(q=>q.text&&(q.correct===null||q.correct===undefined||!Number.isFinite(Number(q.points||1))||Number(q.points||1)<=0));
         if(invalid.length){showToast('Mỗi mệnh đề Đúng/Sai cần có đáp án và điểm lớn hơn 0.','error');return;}
     }
@@ -1792,7 +1839,7 @@ async function handleSaveAssignment(e){
     if(id!=='-1'&&(!existing||(!isSuperAdmin()&&existing.teacherCode!==currentUser.teacherCode))){showToast('Bạn chỉ sửa được bài do chính mình tạo hoặc được cấp quyền quản trị.','error');return;}
     const assignmentId=id==='-1'?'ASG_'+Date.now():id;
     const ownerClass=getClassById(classId);
-    if(type==='Trả lời ngắn'||type==='Hỗn hợp'){
+    if(typeInfo.short){
         const invalid=(window.hvShortAnswerList||[]).filter(q=>q.text&&(!Number.isFinite(Number(q.points||1))||Number(q.points||1)<=0));
         if(invalid.length){showToast('Mỗi câu trả lời ngắn cần có điểm lớn hơn 0.','error');return;}
     }
@@ -1803,24 +1850,133 @@ async function handleSaveAssignment(e){
     const refsInQuestions=new Set();
     const scanInlineRefs=v=>{const re=/\[img:\$([^$]+)\$\]/gi;let m;while((m=re.exec(String(v||'')))!==null)refsInQuestions.add(String(m[1]));};
     [...(mcqList||[]).flatMap(q=>[q.text,...(q.options||[]).map(o=>o.content)]),...(tfList||[]).flatMap(q=>[q.text,q.parentText,q.sharedContext]),...(window.hvShortAnswerList||[]).flatMap(q=>[q.text,q.sharedContext])].forEach(scanInlineRefs);
-    const inlineItems=(hvAssignmentInlineImages||[]).filter(im=>refsInQuestions.has(String(im.id))).map(im=>({name:im.name||('Hình '+im.id),type:im.mime||'image/png',size:im.size||0,dataUrl:im.dataUrl,parserImageId:im.id,isParserInlineImage:true}));
+    const inlineItems=(hvAssignmentInlineImages||[]).filter(im=>refsInQuestions.has(String(im.id))&&!/\.wmf$/i.test(String(im.name||''))&&!/wmf/i.test(String(im.mime||''))).map(im=>({name:im.name||('Hình '+im.id),type:im.mime||'image/png',size:im.size||0,dataUrl:im.dataUrl,parserImageId:im.id,isParserInlineImage:true}));
     const savedInline=await hvPersistAssignmentAttachments(inlineItems,classId,assignmentId).catch(err=>{showToast('Không lưu được ảnh nội tuyến của đề: '+err.message,'error');return null;});
     if(savedInline===null)return;
     const sourceImageRefs=Object.assign({},existing&&existing.sourceImageRefs||{},Object.fromEntries(savedInline.filter(a=>a.parserImageId&&a.path).map(a=>[String(a.parserImageId),String(a.path)])));
     const shortList=(window.hvShortAnswerList||[]).filter(q=>q.text).map(q=>{const {correctAnswer,answer,...publicQuestion}=q;return {...publicQuestion,points:Math.max(.25,Math.min(10,Number(q.points)||1))};});
-    const obj={title,type,classId,topic,description,answerKey:hvExamPackShortAnswerKeys(answerKey,window.hvShortAnswerList||[]),rubricGuide,readingPassage,deadline:hvToInstant(date,time),dlv:2,timeLimit:Math.max(0,Math.min(300,parseInt((document.getElementById('assignmentTimeLimit')||{}).value)||0)),allowLate,mcqs:(type==='Trắc nghiệm'||type==='Hỗn hợp')?mcqList.filter(q=>q.text).map(q=>({...q,points:Math.max(.25,Math.min(10,Number(q.points)||1))})):[],tfs:(type==='Đúng/Sai'||type==='Hỗn hợp')?tfList.filter(q=>q.text).map(q=>({...q,points:Math.max(.25,Math.min(10,Number(q.points)||1))})):[],shortAnswers:(type==='Trả lời ngắn'||type==='Hỗn hợp')?shortList:[],attachments:newAttachments,sourceImageRefs};
+    const obj={title,type,classId,topic,description,answerKey:hvExamPackShortAnswerKeys(answerKey,window.hvShortAnswerList||[]),rubricGuide,readingPassage,deadline:hvToInstant(date,time),dlv:2,timeLimit:Math.max(0,Math.min(300,parseInt((document.getElementById('assignmentTimeLimit')||{}).value)||0)),allowLate,mcqs:typeInfo.mcq?mcqList.filter(q=>q.text).map(q=>({...q,points:Math.max(.25,Math.min(10,Number(q.points)||1))})):[],tfs:typeInfo.tf?tfList.filter(q=>q.text).map(q=>({...q,points:Math.max(.25,Math.min(10,Number(q.points)||1))})):[],shortAnswers:typeInfo.short?shortList:[],attachments:newAttachments,sourceImageRefs};
     let full;
     if(id==='-1'){obj.id=assignmentId;obj.createdAt=new Date(hvNow()).toISOString();obj.createdBy=currentUser.name;obj.teacherCode=String(currentUser.teacherCode||'').trim();if(!obj.teacherCode){showToast('Không xác định được mã giáo viên tạo bài.','error');return;}full=obj;}
     else full={...existing,...obj,teacherCode:existing.teacherCode,createdBy:existing.createdBy};
-    const ok=await SupabaseDB.commit(()=>SupabaseDB.upsert('assignments',SupabaseDB.row.assignments(full)));
-    if(!ok)return;
-    if(id==='-1')assignmentsData.unshift(full);else{const i=assignmentsData.findIndex(x=>x.id===id);if(i!==-1)assignmentsData[i]=full;}
-    pendingAssignmentAttachments=full.attachments.slice();saveLocalData();broadcastRT('submission_new',{});closeAssignmentModal();
+    const cloudFull=hvSanitizeAssignmentCloudPayload(full);
+    const cloudRow=SupabaseDB.row.assignments(cloudFull);
+    const payloadText=JSON.stringify(cloudRow);
+    const payloadBytes=typeof TextEncoder!=='undefined'?new TextEncoder().encode(payloadText).length:payloadText.length;
+    if(payloadBytes>850000){console.error('[PhysicsHub] Assignment payload rejected: too large',{id:assignmentId,classId,type,bytes:payloadBytes});showToast('Bài giao quá lớn ('+Math.ceil(payloadBytes/1024)+' KB). Hãy bỏ dữ liệu thô/ảnh nguồn khỏi nội dung trước khi giao.','error');return;}
+    if(!SupabaseDB.ready())return;
+    try{
+        await SupabaseDB.upsert('assignments',cloudRow);
+        console.info('[PhysicsHub] Assignment upserted to Supabase',{id:assignmentId,classId,type,bytes:payloadBytes,mcqCount:cloudFull.mcqs.length,tfCount:cloudFull.tfs.length,shortCount:cloudFull.shortAnswers.length,attachmentCount:cloudFull.attachments.length});
+    }catch(err){
+        console.error('[PhysicsHub] Assignment publish failed',{id:assignmentId,classId,type,bytes:payloadBytes},err);
+        showToast('Giao bài thất bại — Supabase không ghi được: '+String(err&&err.message||err).slice(0,220),'error');
+        try{showCloudStatus('Không thể xuất bản bài giao lên Supabase.','error');}catch(_){}
+        return;
+    }
+    if(id==='-1')assignmentsData.unshift(cloudFull);else{const i=assignmentsData.findIndex(x=>x.id===id);if(i!==-1)assignmentsData[i]=cloudFull;}
+    pendingAssignmentAttachments=cloudFull.attachments.slice();try{saveLocalData();}catch(cacheError){console.warn('[PhysicsHub] Assignment saved remotely but local cache update failed',cacheError);}
+    try{broadcastRT('assignment_new',{id:assignmentId,classId});}catch(rtError){console.warn('[PhysicsHub] Assignment broadcast fallback',rtError);}
+    closeAssignmentModal();
     if(isTeacherRole())renderAssignments();else renderStudentAssignmentsFiltered();
-    showToast('Đã lưu bài và tệp trong kho riêng tư!','success');
+    showToast('Đã giao bài lên Supabase thành công cho lớp '+(getClassById(classId)?.name||classId)+'!','success');
 }
 
 function deleteAssignment(id){showConfirm('Xóa bài tập?','Bài tập sẽ bị xóa.',async()=>{const ok=await SupabaseDB.commit(()=>SupabaseDB.remove('assignments','id',id));if(!ok)return;assignmentsData=assignmentsData.filter(x=>x.id!==id);saveLocalData();renderAssignments();showToast('Đã xóa!','success');});}
+
+
+/* 6.2.5.17 — Student assignment refresh fallback. Postgres Changes may be unavailable
+   to a learner session because row-level access is granted through the sanitized view.
+   Always refresh from that same safe view; never query the teacher-only assignments table. */
+var hvStudentAssignmentRefreshBusy=false,hvStudentAssignmentRefreshError='',hvStudentAssignmentRefreshErrorAt=0;
+var hvStudentAssignmentAccessIssue='',hvStudentAssignmentAccessCache={userId:'',checkedAt:0,issue:''};
+async function hvCheckStudentAssignmentAccess(force){
+    if(!currentUser||currentUser.role!=='student')return '';
+    const authId=String(currentUser.authId||'').trim();
+    if(!authId)return 'Phiên học sinh hiện tại chưa liên kết với Supabase Auth. Hãy đăng xuất rồi đăng nhập lại bằng email, mật khẩu và mã lớp đang sử dụng.';
+    const userId=authId+'|'+String(currentClassIdForUser||currentUser.classId||'');
+    if(!SupabaseDB||!SupabaseDB.client||!SupabaseDB.client.auth||typeof SupabaseDB.client.auth.getSession!=='function')return 'Không xác minh được phiên Supabase Auth. Hãy tải lại trang và đăng nhập lại nếu thông báo còn xuất hiện.';
+    if(!force&&hvStudentAssignmentAccessCache.userId===userId&&Date.now()-hvStudentAssignmentAccessCache.checkedAt<45000)return hvStudentAssignmentAccessCache.issue;
+    let issue='';
+    try{
+        const sessionResult=await SupabaseDB.client.auth.getSession();
+        if(sessionResult&&sessionResult.error)throw sessionResult.error;
+        const authUser=sessionResult&&sessionResult.data&&sessionResult.data.session&&sessionResult.data.session.user;
+        if(!authUser||String(authUser.id)!==authId)issue='Phiên Supabase Auth trên thiết bị đã hết hạn hoặc không khớp tài khoản đang mở. Hãy đăng xuất rồi đăng nhập lại.';
+        else{
+            const profileResult=await SupabaseDB.client.from('profiles').select('id,role,class_id').eq('id',authId).maybeSingle();
+            if(profileResult.error)throw profileResult.error;
+            const profile=profileResult.data;
+            if(!profile||String(profile.role||'').toLowerCase()!=='student'||!profile.class_id)issue='Tài khoản chưa có hồ sơ học sinh được ghép lớp trên Cloud. Hãy đăng xuất và đăng nhập lại bằng đúng mã lớp; nếu vẫn lỗi, báo giáo viên/quản trị viên kiểm tra liên kết roster.';
+            else{
+                const expectedClassId=String(currentClassIdForUser||currentUser.classId||'');
+                if(expectedClassId&&String(profile.class_id)!==expectedClassId)issue='Hồ sơ Cloud đang liên kết với lớp khác phiên học sinh hiện tại. Hãy đăng xuất và đăng nhập lại bằng mã lớp đúng.';
+            }
+        }
+    }catch(err){
+        issue='Không xác minh được hồ sơ lớp trên Supabase: '+String(err&&err.message||err).slice(0,150);
+        console.warn('[PhysicsHub] Student assignment access check failed',err);
+    }
+    hvStudentAssignmentAccessCache={userId,checkedAt:Date.now(),issue};
+    return issue;
+}
+function hvRenderStudentAssignmentAccessNotice(){
+    const grid=document.getElementById('assignmentsGrid');if(!grid||!hvStudentAssignmentAccessIssue)return;
+    grid.innerHTML='<div class="col-span-full glass-card rounded-3xl p-7 text-center border border-amber-300"><i class="fa-solid fa-user-lock text-amber-600 text-2xl"></i><h3 class="font-black mt-3">Tài khoản chưa đọc được bài tập của lớp</h3><p class="text-sm text-ink-600 mt-2">'+escapeHtml(hvStudentAssignmentAccessIssue)+'</p><button type="button" class="btn-primary mt-4 px-4 py-2 rounded-xl" onclick="hvRefreshStudentAssignmentsFromCloud(true)">Kiểm tra lại kết nối</button></div>';
+}
+(function hvWrapStudentAssignmentRenderer(){
+    if(window.__hvStudentAssignmentRenderWrapped)return;
+    const original=window.renderStudentAssignmentsFiltered;
+    if(typeof original!=='function')return;
+    window.renderStudentAssignmentsFiltered=function(){const result=original.apply(this,arguments);hvRenderStudentAssignmentAccessNotice();return result;};
+    window.__hvStudentAssignmentRenderWrapped=true;
+})();
+async function hvRefreshStudentAssignmentsFromCloud(force){
+    if(!currentUser||currentUser.role!=='student'||!SupabaseDB||typeof SupabaseDB.syncTable!=='function')return false;
+    const panel=document.getElementById('tab-assignments');
+    if(!force&&panel&&panel.classList.contains('hidden'))return false;
+    if(hvStudentAssignmentRefreshBusy)return false;
+    if(typeof navigator!=='undefined'&&navigator.onLine===false)return false;
+    hvStudentAssignmentRefreshBusy=true;
+    try{
+        const accessIssue=await hvCheckStudentAssignmentAccess(!!force);
+        if(accessIssue){
+            hvStudentAssignmentAccessIssue=accessIssue;
+            hvRenderStudentAssignmentAccessNotice();
+            const signature='ACCESS:'+accessIssue;
+            if(signature!==hvStudentAssignmentRefreshError||Date.now()-hvStudentAssignmentRefreshErrorAt>60000){hvStudentAssignmentRefreshError=signature;hvStudentAssignmentRefreshErrorAt=Date.now();if(typeof showToast==='function')showToast(accessIssue.slice(0,210),'error');}
+            return false;
+        }
+        hvStudentAssignmentAccessIssue='';
+        const ok=await SupabaseDB.syncTable('assignments');
+        if(!ok){
+            const errors=SupabaseDB.lastSyncResult&&SupabaseDB.lastSyncResult.errors||SupabaseDB.lastPullErrors||[];
+            const message=(SupabaseDB.lastSyncResult&&SupabaseDB.lastSyncResult.message)||errors.map(e=>e.table+': '+(e.message||e.code||'lỗi')).join('; ')||'Không tải được danh sách bài tập.';
+            const signature=String(message);
+            console.warn('[PhysicsHub] Student assignment refresh failed',errors);
+            if(signature!==hvStudentAssignmentRefreshError||Date.now()-hvStudentAssignmentRefreshErrorAt>60000){hvStudentAssignmentRefreshError=signature;hvStudentAssignmentRefreshErrorAt=Date.now();if(typeof showToast==='function')showToast('Không đồng bộ được bài tập từ Supabase: '+signature.slice(0,180),'error');}
+            return false;
+        }
+        hvStudentAssignmentRefreshError='';
+        if(typeof renderStudentAssignmentsFiltered==='function')renderStudentAssignmentsFiltered();
+        return true;
+    }catch(err){
+        console.error('[PhysicsHub] Student assignment refresh exception',err);
+        if(Date.now()-hvStudentAssignmentRefreshErrorAt>60000){hvStudentAssignmentRefreshErrorAt=Date.now();if(typeof showToast==='function')showToast('Lỗi tải bài tập: '+String(err&&err.message||err).slice(0,180),'error');}
+        return false;
+    }finally{hvStudentAssignmentRefreshBusy=false;}
+}
+(function hvInstallStudentAssignmentRefresh(){
+    if(window.__hvStudentAssignmentRefreshInstalled)return;
+    window.__hvStudentAssignmentRefreshInstalled=true;
+    setInterval(function(){
+        if(document.hidden||!currentUser||currentUser.role!=='student')return;
+        hvRefreshStudentAssignmentsFromCloud(false);
+    },10000);
+    document.addEventListener('visibilitychange',function(){if(!document.hidden)hvRefreshStudentAssignmentsFromCloud(true);});
+    window.addEventListener('focus',function(){hvRefreshStudentAssignmentsFromCloud(true);},{passive:true});
+    window.addEventListener('online',function(){hvRefreshStudentAssignmentsFromCloud(true);},{passive:true});
+})();
 
 
 /* 6.2.5.15 — Restore the 6.2.5.13 two-column parser workspace in its own tab. */
