@@ -884,3 +884,102 @@ html.hv-touch-layout #landingPage .landing-nav .floaty{animation:none!important;
   #appShell .glass-card,#appShell .hv-tile,#appShell .hv-hubcard,
   #appShell .btn-primary,#appShell .btn-ghost,.fab-stack .fab-btn{transition-duration:0.01ms!important;}
 }
+
+/* ===== PHYSICS HUB 6.2.5.30 · Dark mode hardening (loaded after responsive overrides) ===== */
+html[data-theme="dark"] #appShell > header,
+html[data-theme="dark"].hv-touch-layout #appShell > header,
+html[data-theme="dark"] #appShell header {
+  background: rgba(15, 23, 42, .92) !important;
+  border-bottom: 1px solid #334155 !important;
+  color: #f1f5f9 !important;
+  -webkit-backdrop-filter: blur(14px);
+  backdrop-filter: blur(14px);
+}
+html[data-theme="dark"] #appShell > header .hero-title,
+html[data-theme="dark"] #appShell > header .hero-title span,
+html[data-theme="dark"] #appShell .sidebar-brand-text .hero-title {
+  color: #f1f5f9 !important;
+  -webkit-text-fill-color: #f1f5f9 !important;
+  background: none !important;
+}
+html[data-theme="dark"] #appShell > header button,
+html[data-theme="dark"] #appShell > header a,
+html[data-theme="dark"] #appShell > header .text-ink-500,
+html[data-theme="dark"] #appShell > header .text-cyan-700,
+html[data-theme="dark"] #appShell > header .text-emerald-600 {
+  color: #cbd5e1 !important;
+}
+html[data-theme="dark"] #appShell > header button:hover,
+html[data-theme="dark"] #appShell > header a:hover {
+  color: #ffffff !important;
+  background-color: rgba(148, 163, 184, .12) !important;
+}
+html[data-theme="dark"] #appShell #hvCrumb,
+html[data-theme="dark"] #appShell .hv-crumb {
+  background: rgba(15, 23, 42, .92) !important;
+  border: 1px solid #334155 !important;
+  color: #cbd5e1 !important;
+  -webkit-backdrop-filter: blur(14px);
+  backdrop-filter: blur(14px);
+}
+html[data-theme="dark"] #appShell #hvCrumb .cur,
+html[data-theme="dark"] #appShell .hv-crumb .cur {
+  color: #f1f5f9 !important;
+}
+html[data-theme="dark"] #appSidebar {
+  background: rgba(15, 23, 42, .96) !important;
+  border-right-color: #334155 !important;
+  color: #f1f5f9 !important;
+}
+html[data-theme="dark"] #mobileNav {
+  background: rgba(15, 23, 42, .96) !important;
+  border-top-color: #334155 !important;
+  color: #cbd5e1 !important;
+}
+html[data-theme="dark"] #tab-settings .btn-ghost,
+html[data-theme="dark"] #tab-settings .sound-toggle {
+  background-color: #273449 !important;
+  border-color: #475569 !important;
+  color: #f1f5f9 !important;
+}
+html[data-theme="dark"] #tab-settings .btn-primary,
+html[data-theme="dark"] #tab-settings .btn-primary * {
+  color: #ffffff !important;
+}
+html[data-theme="dark"] #confirmModal .confirm-box > div:last-child > button:first-child {
+  background: #273449 !important;
+  border: 1px solid #475569 !important;
+  color: #f1f5f9 !important;
+}
+html[data-theme="dark"] #confirmModal .confirm-box > div:last-child > button:first-child:hover {
+  background: #334155 !important;
+  color: #ffffff !important;
+}
+/* Exam and review workspaces intentionally keep their isolated, light exam canvas. */
+html[data-theme="dark"] #hvQuizAttempt {
+  color-scheme: light !important;
+  background: #f3f6f9 !important;
+  color: #173448 !important;
+}
+html[data-theme="dark"] #hvStudentExamReviewModal {
+  color-scheme: light !important;
+  background: #f3f6f9 !important;
+  color: #173448 !important;
+}
+html[data-theme="dark"] #hvQuizAttempt .bg-white,
+html[data-theme="dark"] #hvStudentExamReviewModal .bg-white {
+  background-color: #ffffff !important;
+  color: #173448 !important;
+}
+html[data-theme="dark"] #hvQuizAttempt .text-ink-900,
+html[data-theme="dark"] #hvQuizAttempt .text-ink-800,
+html[data-theme="dark"] #hvStudentExamReviewModal .text-ink-900,
+html[data-theme="dark"] #hvStudentExamReviewModal .text-ink-800 {
+  color: #173448 !important;
+}
+html[data-theme="dark"] #hvQuizAttempt input,
+html[data-theme="dark"] #hvQuizAttempt textarea,
+html[data-theme="dark"] #hvStudentExamReviewModal input,
+html[data-theme="dark"] #hvStudentExamReviewModal textarea {
+  color-scheme: light !important;
+}
