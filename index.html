@@ -20,7 +20,7 @@
 <meta property="og:type" content="website">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="mobile-web-app-capable" content="yes">
-<title>Physics Hub 6.2.5.29 — Hệ thống học tập môn Vật lí</title>
+<title>Physics Hub 6.2.5.30 — Hệ thống học tập môn Vật lí</title>
 <link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'><text y='.9em' font-size='90'>🔬</text></svg>">
 <script src="https://cdn.tailwindcss.com"></script>
 <script defer src="https://cdn.jsdelivr.net/npm/gsap@3.15.1/dist/gsap.min.js"></script>
@@ -56,7 +56,7 @@ tailwind.config = {
 <!-- CSS (thứ tự tải = thứ tự cascade, đừng đảo) -->
 <link rel="stylesheet" href="css/01-base.css?v=24dfa947">
 <link rel="stylesheet" href="css/02-responsive.css?v=f23fb384">
-<link rel="stylesheet" href="css/03-dark-a11y.css?v=fa956701">
+<link rel="stylesheet" href="css/03-dark-a11y.css?v=6e981a31">
 <link rel="stylesheet" href="css/04-community.css?v=df5ee867">
 <link rel="stylesheet" href="css/05-effects.css?v=4535cb8d">
 <link rel="stylesheet" href="css/06-materials.css?v=ec65457f">
@@ -66,9 +66,9 @@ tailwind.config = {
 <link rel="stylesheet" href="css/10-focus-login.css?v=c667d3f4">
 <link rel="stylesheet" href="css/11-perf-modern.css?v=bddbb8d0">
 <link rel="stylesheet" href="css/12-smooth.css?v=a42d02fa">
-<link rel="stylesheet" href="css/13-device-adaptive.css?v=3c969078">
-<meta name="hv-version" content="6.2.5.29">
-<!-- hv-compat: const HV_VERSION='6.2.5.29'; (giữ dòng này để các tab đang mở bản cũ nhận ra có bản mới) -->
+<link rel="stylesheet" href="css/13-device-adaptive.css?v=61bdc412">
+<meta name="hv-version" content="6.2.5.30">
+<!-- hv-compat: const HV_VERSION='6.2.5.30'; (giữ dòng này để các tab đang mở bản cũ nhận ra có bản mới) -->
 
 <script type="speculationrules">{"prefetch":[{"source":"document","where":{"href_matches":"/*"},"eagerness":"moderate"}]}</script>
 <!-- JS (defer: chạy đúng thứ tự như bản 1 tệp) -->
@@ -90,7 +90,7 @@ tailwind.config = {
 <script defer src="js/pages/20-social.js?v=1437c2b3"></script>
 <script defer src="js/pages/21-analytics.js?v=b00f25f2"></script>
 <script defer src="js/pages/22-landing-init.js?v=66e34f91"></script>
-<script defer src="js/features/30-community.js?v=47544c8d"></script>
+<script defer src="js/features/30-community.js?v=8d53b141"></script>
 <script defer src="js/features/31-feedback-pwa.js?v=92633e27"></script>
 <script defer src="js/features/32-effects-landing.js?v=18a0b142"></script>
 <script defer src="js/features/33-accounts-session.js?v=dd4e1e3e"></script>
@@ -108,6 +108,7 @@ tailwind.config = {
 <script defer src="js/features/45-platform-upgrade.js?v=405e172f"></script>
 <script defer src="js/features/46-exam-workflow.js?v=fcc69082"></script>
 <script defer src="js/features/47-assignment-exam-sync.js?v=de54a009"></script>
+<script defer src="js/features/48-import-format-adapters.js?v=a74409c4"></script>
 <script defer src="js/core/99-sw-register.js?v=db93564c"></script>
 </head>
 <body class="h-full antialiased custom-scrollbar">
@@ -165,7 +166,7 @@ tailwind.config = {
             <button onclick="toggleChatWidget()" style="background:rgba(255,255,255,.2); border:none; color:white; width:32px; height:32px; border-radius:10px; cursor:pointer;"><i class="fa-solid fa-xmark"></i></button>
         </div>
         <div class="chat-messages custom-scrollbar" id="chatMessagesWidget">
-            <div class="chat-msg bot">Xin chào! Tôi là trợ lý ảo Physics Hub 6.2.5.29. Bạn cần tìm mục nào? <br>💡 Gợi ý: <b>"chấm bài"</b>, <b>"học bạ"</b>, <b>"khám phá thí nghiệm"</b>, <b>"phòng thi"</b>...</div>
+            <div class="chat-msg bot">Xin chào! Tôi là trợ lý ảo Physics Hub 6.2.5.30. Bạn cần tìm mục nào? <br>💡 Gợi ý: <b>"chấm bài"</b>, <b>"học bạ"</b>, <b>"khám phá thí nghiệm"</b>, <b>"phòng thi"</b>...</div>
         </div>
         <div class="chat-quick" id="chatQuickBtns">
             <button onclick="quickChat('Chấm bài ở đâu?')">Chấm bài</button>
@@ -1140,7 +1141,7 @@ tailwind.config = {
                 <div><label class="block text-[10px] font-bold text-emerald-700 uppercase mb-1">Mô tả hiện tượng / dữ kiện (nếu có — sẽ hiện song song cho HS) <button type="button" class="hv-fmt-btn" onclick="hvFormatField('assignmentReadingPassage')">✨ Chuẩn hóa trình bày đề bài</button></label><textarea id="assignmentReadingPassage" rows="5" placeholder="Nhập mô tả hiện tượng, dữ kiện, bảng số liệu hoặc hình vẽ cần phân tích..." class="input-editorial w-full px-3 py-2 rounded-xl text-xs"></textarea></div>
             </div>
             <div class="rounded-2xl border-2 border-dashed border-emerald-300 bg-emerald-50/70 p-4 space-y-3">
-                <div class="flex flex-wrap items-start justify-between gap-2"><div><h4 class="font-black text-emerald-900 text-sm"><i class="fa-solid fa-wand-magic-sparkles mr-1"></i> TẢI FILE ĐỀ ĐỂ PHYSICS HUB TỰ ĐỌC VÀ TÁCH CÂU HỎI</h4><p class="text-[10px] text-emerald-800 mt-1">Bộ phân tích thuần JavaScript/Regex. Không gọi ChatGPT, Gemini hoặc AI Router; tệp nguồn không tự đính kèm cho học sinh.</p></div><label for="assignmentSourceFiles" class="inline-flex items-center gap-2 rounded-xl bg-emerald-700 px-4 py-3 text-xs font-black text-white cursor-pointer shadow-sm"><i class="fa-solid fa-cloud-arrow-up"></i> Chọn file đề<input type="file" id="assignmentSourceFiles" multiple accept=".pdf,.doc,.docx,.docm,.xlsx,.xls,.xlsm,.csv,.pptx,.odt,.rtf,.txt,.md,.html,.htm,.xml,.json,.png,.jpg,.jpeg,.webp,.bmp,.tif,.tiff" class="hidden" onchange="handleAssignmentSourceSelect(event)"></label></div>
+                <div class="flex flex-wrap items-start justify-between gap-2"><div><h4 class="font-black text-emerald-900 text-sm"><i class="fa-solid fa-wand-magic-sparkles mr-1"></i> TẢI FILE ĐỀ ĐỂ PHYSICS HUB TỰ ĐỌC VÀ TÁCH CÂU HỎI</h4><p class="text-[10px] text-emerald-800 mt-1">Bộ phân tích thuần JavaScript/Regex. Không gọi ChatGPT, Gemini hoặc AI Router; tệp nguồn không tự đính kèm cho học sinh.</p></div><label for="assignmentSourceFiles" class="inline-flex items-center gap-2 rounded-xl bg-emerald-700 px-4 py-3 text-xs font-black text-white cursor-pointer shadow-sm"><i class="fa-solid fa-cloud-arrow-up"></i> Chọn file đề<input type="file" id="assignmentSourceFiles" multiple accept=".pdf,.doc,.docx,.docm,.xlsx,.xls,.xlsm,.csv,.pptx,.odt,.rtf,.tex,.qti,.txt,.md,.html,.htm,.xml,.json,.png,.jpg,.jpeg,.webp,.bmp,.tif,.tiff" class="hidden" onchange="handleAssignmentSourceSelect(event)"></label></div>
                 <div class="grid grid-cols-2 sm:grid-cols-4 gap-2 text-[10px] font-bold text-emerald-900"><span class="rounded-lg bg-white/80 p-2 text-center">PDF / scan</span><span class="rounded-lg bg-white/80 p-2 text-center">Word DOC / DOCX</span><span class="rounded-lg bg-white/80 p-2 text-center">Excel / CSV</span><span class="rounded-lg bg-white/80 p-2 text-center">PPTX / ODT / RTF / OCR ảnh</span></div>
                 <p id="assignmentSourceFileList" class="text-[10px] text-emerald-900" aria-live="polite">Chưa chọn tệp nguồn. Chọn file để bộ đọc cục bộ trích xuất câu hỏi, phương án và bảng đáp án.</p>
             </div>
