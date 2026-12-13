@@ -6,6 +6,7 @@ import { fileURLToPath } from 'node:url';
 
 const here = path.dirname(fileURLToPath(import.meta.url));
 const source = fs.readFileSync(path.join(here, '../js/features/47-assignment-exam-sync.js'), 'utf8');
+const submitPage = fs.readFileSync(path.join(here, '../js/pages/11-student-submit.js'), 'utf8');
 const toastLog = [];
 const form = {
   loginEmail: { value: 'an@example.edu' },
@@ -65,6 +66,8 @@ let nextRealtimeCallback = null;
 let startRealtimeCount = 0;
 let signedIn = false;
 let profileReads = 0;
+let rowMapperInput = null;
+let rowMapperOutput = null;
 const fakeChannel = {
   callbacks: {},
   on(type, filter, callback) { this.callbacks[filter.event] = callback; return this; },
@@ -73,6 +76,13 @@ const fakeChannel = {
 };
 const SupabaseDB = {
   online: true,
+  row: {
+    submissions(submission) {
+      rowMapperInput = Object.assign({}, submission);
+      rowMapperOutput = { student_id: submission.studentId || null, class_id: submission.classId || null };
+      return rowMapperOutput;
+    },
+  },
   client: {
     auth: {
       async signUp() { return { data: null, error: { message: 'User already registered' } }; },
@@ -130,7 +140,7 @@ const window = {
   hvRenderExamMath() { mathRenderCount++; return Promise.resolve(true); },
   hvQuizUpdateSheet() {},
   hvRefreshStudentAssignmentsFromCloud(force) { nextRealtimeCallback = !!force; },
-  handleStudentSubmitHomework: async () => true,
+  handleStudentSubmitHomework: async () => SupabaseDB.row.submissions({ id: 'SUB_TEST', studentId: null, classId: null, studentName: 'Nguyễn Thị An', content: '', mcqAnswers: {} }),
   renderCmStudents() { return true; },
   showToast(message, kind) { toastLog.push({ message, kind }); }, confirm: () => true,
   hideAuth() {}, showApp() {}, setupNavigationByRole() {}, updateUserUI() {},
@@ -255,6 +265,19 @@ assert.equal(profileReads, 3, 'login must verify profile before and after the at
 assert.equal(context.currentUser.studentId, 'HS_IMPORT_018', 'login must set lexical currentUser');
 assert.equal(context.currentClassIdForUser, 'C_12B', 'login must set lexical currentClassIdForUser');
 
+// 3B-1. A real student submission must carry identity into the Supabase row mapper.
+// Simulate a tab where only the window aliases have the refreshed Auth identity.
+context.currentUser = null;
+context.currentClassIdForUser = null;
+window.currentUser = { studentId: 'HS_IMPORT_018', classId: 'C_12B', name: 'Nguyễn Thị An' };
+window.currentClassIdForUser = 'C_12B';
+const mappedSubmission = await window.handleStudentSubmitHomework({ preventDefault() {} });
+assert.equal(rowMapperInput.studentId, 'HS_IMPORT_018', 'runner submission wrapper must fill missing camelCase studentId from window.currentUser');
+assert.equal(rowMapperInput.classId, 'C_12B', 'runner submission wrapper must fill missing camelCase classId from active window class context');
+assert.equal(mappedSubmission.student_id, 'HS_IMPORT_018', 'mapped Supabase payload must never lose the student_id fallback');
+assert.equal(mappedSubmission.class_id, 'C_12B', 'mapped Supabase payload must never lose the class_id fallback');
+assert.match(submitPage, /studentId:\s*\(currentUser\s*\|\|\s*window\.currentUser\)\?\.studentId\s*\|\|\s*null/, 'base student submit object must include studentId before cloud upsert');
+
 // 3C. Production section counts: 18 MCQ + 4 grouped TF cards (4 statements each) + 6 short answers.
 const largeQuestions = [];
 for (let i = 0; i < 18; i++) {
@@ -307,4 +330,4 @@ fakeChannel.callbacks['assignment-published']({ payload: { classId: 'C_12B', id:
 await new Promise((resolve) => setImmediate(resolve));
 assert.equal(nextRealtimeCallback, true);
 
-console.log('PASS assignment/exam-sync suites: lexical + window Auth state; 18 MCQ + 4 grouped TF cards × 4 statements + 6 short cards; image token mapping; KaTeX source spans; four-cell short grid; answer-key stripping; register/login claim verification; roster; Realtime.');
+console.log('PASS assignment/exam-sync suites: student_id/class_id submission RLS fallback; lexical + window Auth state; 18 MCQ + 4 grouped TF cards × 4 statements + 6 short cards; image token mapping; KaTeX source spans; four-cell short grid; answer-key stripping; register/login claim verification; roster; Realtime.');
