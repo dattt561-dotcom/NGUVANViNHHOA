@@ -1,4 +1,4 @@
-/* Physics Hub 6.2.5.20 — assignment Exam Runner, Auth linking and Realtime hardening.
+/* Physics Hub 6.2.5.21 — assignment Exam Runner, Auth linking and Realtime hardening.
    Uses the existing two-column parser, existing quiz UI, current profile/roster RPCs,
    and the existing sanitized student assignment view. No SQL/schema changes. */
 (function (window, document) {
@@ -19,6 +19,11 @@
       try { db.init(); } catch (error) { console.warn('[PhysicsHub] Supabase lazy init failed', error); }
     }
     return db;
+  }
+
+  function hv47CurrentAssignmentId() {
+    try { if (typeof currentAssignmentContext !== 'undefined') return currentAssignmentContext; } catch (_) {}
+    return window.currentAssignmentContext || null;
   }
 
   function hv47NormType(value) {
@@ -52,10 +57,71 @@
     var t = hv47NormType(a && a.type);
     return ['HON_HOP', 'MIXED', 'EXAM_3_PART', 'EXAM3PART', 'EXAM_3_PARTS', 'EXAM_3PART'].includes(t);
   }
-  function hv47Rich(value, assignment) {
-    if (typeof window.hvQuizRichHTML === 'function') return window.hvQuizRichHTML(value || '', assignment);
-    return typeof window.escapeHtml === 'function' ? window.escapeHtml(String(value || '')).replace(/\n/g, '<br>') : String(value || '');
+  var hv47ImageUrlCache = new Map();
+  function hv47Escape(value) { return typeof window.escapeHtml === 'function' ? window.escapeHtml(String(value == null ? '' : value)) : String(value == null ? '' : value).replace(/[&<>\"]/g, function (c) { return ({'&':'&amp;','<':'&lt;','>':'&gt;','\"':'&quot;'}[c]); }); }
+  function hv47SourceImages(assignment) {
+    var a=assignment||{},config=a.examConfig||a.exam_config||{},items=[];
+    [config.sourceImages,a.sourceImages,a.attachments,config.attachments].forEach(function(list){if(Array.isArray(list))items=items.concat(list);});
+    var maps=[a.sourceImageRefs,config.sourceImageRefs];
+    maps.forEach(function(map){if(map&&typeof map==='object'&&!Array.isArray(map))Object.keys(map).forEach(function(id){var value=map[id];items.push(typeof value==='string'?{id:id,parserImageId:id,path:value,bucket:'assessment-files'}:Object.assign({id:id,parserImageId:id,bucket:'assessment-files'},value||{}));});});
+    var byId=new Map();items.forEach(function(im){if(!im)return;var id=String(im.id||im.parserImageId||im.sourceId||'');if(id&&!/\.wmf(?:$|[?#])/i.test(String(im.name||im.path||''))&&!/wmf/i.test(String(im.type||'')))byId.set(id,Object.assign({},byId.get(id)||{},im,{id:id}));});
+    return Array.from(byId.values());
   }
+  function hv47ImageSourceSync(image) {
+    if(!image)return '';
+    var data=String(image.dataUrl||'');if(/^data:image\/(?:png|jpe?g|gif|webp|bmp|tiff?|svg\+xml);base64,/i.test(data))return data;
+    var url=String(image.url||image.src||'');return /^https?:\/\//i.test(url)?url:'';
+  }
+  function hv47RichHTML(value, assignment) {
+    var source=String(value==null?'':value),images=hv47SourceImages(assignment),out='',last=0,match,re=/\[img:\$([^$]+)\$\]/gi;
+    while((match=re.exec(source))){
+      var id=String(match[1]),image=images.find(function(item){return String(item.id||item.parserImageId||'')===id;});
+      out+=(typeof window.hvExamTextRichHTML==='function'?window.hvExamTextRichHTML(source.slice(last,match.index)):hv47Escape(source.slice(last,match.index)).replace(/\n/g,'<br>'));
+      if(image&&image.mathLatex&&typeof window.hvExamMathSourceHTML==='function')out+=window.hvExamMathSourceHTML(image.mathLatex,false);
+      else {
+        var src=hv47ImageSourceSync(image);
+        if(src)out+='<img src="'+hv47Escape(src)+'" alt="Hình trong đề" class="max-w-full rounded-lg my-2" loading="lazy">';
+        else out+='<span class="hv-student-image-pending" data-hv-image-id="'+hv47Escape(id)+'" aria-label="Hình trong đề">Đang tải hình…</span>';
+      }
+      last=re.lastIndex;
+    }
+    out+=(typeof window.hvExamTextRichHTML==='function'?window.hvExamTextRichHTML(source.slice(last)):hv47Escape(source.slice(last)).replace(/\n/g,'<br>'));
+    return out;
+  }
+  window.hvQuizRichHTML=hv47RichHTML;
+  window.hvStudentRenderRichHTML=hv47RichHTML;
+  function hv47ResolveImageUrl(image) {
+    var direct=hv47ImageSourceSync(image);if(direct)return Promise.resolve(direct);
+    if(!image||!image.path)return Promise.resolve('');
+    var bucket=String(image.bucket||'assessment-files'),path=String(image.path),key=bucket+'|'+path;
+    if(hv47ImageUrlCache.has(key))return hv47ImageUrlCache.get(key);
+    var promise=(async function(){
+      var db=hv47GetSupabaseDB(),client=db&&db.client;if(!client||!client.storage)return '';
+      var result=await client.storage.from(bucket).createSignedUrl(path,3600);
+      if(result&&result.error)throw result.error;
+      return String(result&&result.data&&result.data.signedUrl||'');
+    })().catch(function(error){console.warn('[PhysicsHub] Student inline image could not be signed',error);return '';});
+    hv47ImageUrlCache.set(key,promise);return promise;
+  }
+  async function hv47RenderRichMedia(root,assignment) {
+    if(!root)return;
+    // Kick off KaTeX immediately after innerHTML insertion; do not make formulas
+    // wait for private Storage signed-URL requests for images.
+    var initialMath=(typeof window.hvRenderExamMath==='function'?window.hvRenderExamMath(root):Promise.resolve(false));
+    var images=hv47SourceImages(assignment),pending=Array.from(root.querySelectorAll('.hv-student-image-pending[data-hv-image-id]'));
+    await Promise.all(pending.map(async function(node){
+      var id=String(node.getAttribute('data-hv-image-id')||''),image=images.find(function(item){return String(item.id||item.parserImageId||'')===id;});
+      var src=await hv47ResolveImageUrl(image);
+      if(!node.isConnected)return;
+      if(src&&/^https?:\/\//i.test(src)){var img=document.createElement('img');img.src=src;img.alt='Hình trong đề';img.loading='lazy';img.className='max-w-full rounded-lg my-2';img.style.cssText='display:block;max-width:100%;max-height:480px;object-fit:contain;margin:8px auto;border-radius:8px';node.replaceWith(img);}
+      else {node.textContent='Không tải được hình đính kèm';node.classList.add('hv-student-image-error');}
+    }));
+    try{await initialMath;}catch(_){}
+    if(typeof window.hvRenderExamMath==='function')await window.hvRenderExamMath(root);
+    else if(typeof window.renderMathInElement==='function'){try{window.renderMathInElement(root,{delimiters:[{left:'$$',right:'$$',display:true},{left:'\\[',right:'\\]',display:true},{left:'$',right:'$',display:false},{left:'\\(',right:'\\)',display:false}],throwOnError:true,strict:'ignore'});}catch(_){} }
+  }
+  window.hvStudentRenderRichMedia=hv47RenderRichMedia;
+  function hv47Rich(value, assignment) { return hv47RichHTML(value || '', assignment); }
   function hv47BuildQuestionModel(assignment) {
     var a = assignment;
     if (!a || typeof a !== 'object') return [];
@@ -67,6 +133,7 @@
         a.questions = questions;
       }
       var mcqs = [], tfs = [], shorts = [], cards = [];
+      var sectionCounters={mcq:0,tfGroup:0,short:0,essay:0};
       questions.forEach(function (q, qi) {
         if (!q || typeof q !== 'object') return;
         var kind = hv47QuestionKind(q);
@@ -79,7 +146,7 @@
           });
           var index = mcqs.length;
           mcqs.push({ text: String(q.text || q.stem || ''), options: options, multipleCorrect: hv47NormType(q.type) === 'MULTIPLE_CHOICE' || !!q.multipleCorrect, points: points, parserSeq: parserSeq, parserCardKey: q.id || null });
-          cards.push({ kind: 'mcq', index: index, label: 'Câu ' + (qi + 1), text: q.text || '', question: q, parserSeq: parserSeq });
+          cards.push({ kind: 'mcq', section: 'mcq', sectionNumber: ++sectionCounters.mcq, index: index, label: 'Câu ' + sectionCounters.mcq, text: q.text || '', question: q, parserSeq: parserSeq });
         } else if (kind === 'tf') {
           var sourceItems = Array.isArray(q.subitems) ? q.subitems : (Array.isArray(q.statements) ? q.statements : []);
           // Older assignment JSON may have only flattened tfs; match by parserSeq/card key.
@@ -94,13 +161,13 @@
             tfs.push({ text: String(item && (item.content || item.text) || ''), parentText: String(q.text || q.stem || ''), sharedContext: String(q.shared_context || q.sharedContext || q.group_context || ''), statementLabel: String(item && item.label || String.fromCharCode(97 + si)), correct: null, points: points, parserSeq: parserSeq, parserStatementIndex: si, parserCardKey: q.id || null });
             indices.push(idx);
           });
-          cards.push({ kind: 'tfGroup', indices: indices, label: 'Câu ' + (qi + 1), text: q.text || '', question: q, parserSeq: parserSeq });
+          cards.push({ kind: 'tfGroup', section: 'tfGroup', sectionNumber: ++sectionCounters.tfGroup, indices: indices, label: 'Câu ' + sectionCounters.tfGroup, text: q.text || '', question: q, parserSeq: parserSeq });
         } else if (kind === 'short') {
           var si = shorts.length;
           shorts.push({ text: String(q.text || q.stem || ''), sharedContext: String(q.shared_context || q.sharedContext || q.group_context || ''), points: points, correctAnswer: '', parserSeq: parserSeq, parserCardKey: q.id || null });
-          cards.push({ kind: 'short', index: si, label: 'Câu ' + (qi + 1), text: q.text || '', question: q, parserSeq: parserSeq });
+          cards.push({ kind: 'short', section: 'short', sectionNumber: ++sectionCounters.short, index: si, label: 'Câu ' + sectionCounters.short, text: q.text || '', question: q, parserSeq: parserSeq });
         } else if (kind === 'essay') {
-          cards.push({ kind: 'essay', index: cards.filter(function (x) { return x.kind === 'essay'; }).length, label: 'Câu ' + (qi + 1), text: q.text || q.stem || '', question: q, parserSeq: parserSeq });
+          cards.push({ kind: 'essay', section: 'essay', sectionNumber: ++sectionCounters.essay, index: sectionCounters.essay - 1, label: 'Câu ' + sectionCounters.essay, text: q.text || q.stem || '', question: q, parserSeq: parserSeq });
         }
       });
       a.mcqs = mcqs;
@@ -146,99 +213,96 @@
     return grouped;
   };
 
-  var hv47OldInputName = window.hvQuizInputName;
-  window.hvQuizInputName = function (kind, index) {
-    if (kind === 'essay') return 'essay-' + index;
-    return typeof hv47OldInputName === 'function' ? hv47OldInputName(kind, index) : kind + '-' + index;
-  };
-
-  var hv47OldIsAnswered = window.hvQuizIsAnswered;
+  window.hvQuizInputName = function (kind, index) { return (kind==='mcq'?'mcq-':kind==='tf'?'tf-':kind==='essay'?'essay-':kind==='short'?'short-':String(kind)+'-')+index; };
   window.hvQuizIsAnswered = function (ref) {
-    if (ref && ref.kind === 'tfGroup') {
-      return Array.isArray(ref.indices) && ref.indices.length > 0 && ref.indices.every(function (index) {
-        return !!document.querySelector('input[name="tf-' + index + '"]:checked');
-      });
-    }
-    if (ref && ref.kind === 'essay') {
-      var essay = document.querySelector('textarea[name="essay-' + ref.index + '"]');
-      return !!(essay && String(essay.value || '').trim());
-    }
-    return typeof hv47OldIsAnswered === 'function' ? hv47OldIsAnswered(ref) : false;
+    if(!ref)return false;
+    if(ref.kind==='tfGroup')return Array.isArray(ref.indices)&&ref.indices.length>0&&ref.indices.every(function(index){return !!document.querySelector('input[name="tf-'+index+'"]:checked');});
+    if(ref.kind==='essay'){var essay=document.querySelector('textarea[name="essay-'+ref.index+'"]');return !!(essay&&String(essay.value||'').trim());}
+    if(ref.kind==='short')return !!hv47ShortValue(ref.index);
+    if(ref.kind==='mcq')return !!document.querySelector('input[name="mcq-'+ref.index+'"]:checked');
+    return false;
   };
 
   var hv47OldRenderQuestion = window.hvRenderQuizQuestion;
+  function hv47SectionTitle(section){return section==='mcq'?'Phần I. Câu trắc nghiệm nhiều phương án lựa chọn':section==='tfGroup'?'Phần II. Câu trắc nghiệm đúng sai':section==='short'?'Phần III. Câu trắc nghiệm trả lời ngắn':section==='essay'?'Phần IV. Câu hỏi tự luận':'';}
+  function hv47OptionContent(option){return typeof option==='string'?option:String(option&&(option.content||option.text||option.value)||'');}
+  function hv47ShortGridHTML(index){
+    var cells=['','','',''];
+    return '<div class="hv-student-short-grid hv-short-grid" data-hv-short-scope="student" data-hv-short-index="'+index+'" data-hv-short-cells="null">'+
+      '<input type="hidden" data-hv-short-value="1" value="">'+
+      '<div class="hv-student-short-cells">'+cells.map(function(_,col){return '<label class="hv-student-short-cell"><span>Ô '+(col+1)+'</span><input type="text" maxlength="1" inputmode="decimal" autocomplete="off" aria-label="Ký tự '+(col+1)+'" data-hv-short-cell="1" data-col="'+col+'" oninput="hv47ShortCellUpdate('+index+','+col+',this.value)"></label>';}).join('')+'</div><p class="hv-student-short-help">Nhập lần lượt từ ô 1 đến ô 4, từ trái sang phải.</p></div>';
+  }
+  window.hv47ShortCellUpdate=function(index,col,value){
+    if(typeof window.hvShortGridCellInput==='function'){window.hvShortGridCellInput('student',index,col,value);return;}
+    var root=document.querySelector('.hv-short-grid[data-hv-short-scope="student"][data-hv-short-index="'+index+'"]');if(!root)return;
+    var inputs=Array.from(root.querySelectorAll('[data-hv-short-cell]')),chars=inputs.map(function(input){return String(input.value||'').slice(-1);});
+    chars[Number(col)]=String(value||'').slice(-1);var normalized=chars.join('').replace(/[^0-9,\-]/g,'').replace(/\./g,',').replace(/(?!^)-/g,'').slice(0,4);
+    var quick=root.querySelector('[data-hv-short-value]');if(quick)quick.value=normalized;
+    try{root.dataset.hvShortCells=JSON.stringify(chars.map(function(x){return x||' ';}));}catch(_){}
+    if(typeof window.hvQuizUpdateSheet==='function')window.hvQuizUpdateSheet();
+  };
+  var hv47OldShortAnswerValue=window.hvShortAnswerValue;
+  function hv47ShortValue(index){
+    if(typeof hv47OldShortAnswerValue==='function'&&hv47OldShortAnswerValue!==hv47ShortValue){try{return hv47OldShortAnswerValue(index)||'';}catch(_){}}
+    var root=document.querySelector('.hv-short-grid[data-hv-short-scope="student"][data-hv-short-index="'+index+'"]');
+    var quick=root&&root.querySelector('[data-hv-short-value]');if(quick&&quick.value)return String(quick.value).replace(/\./g,',');
+    return root?Array.from(root.querySelectorAll('[data-hv-short-cell]')).map(function(x){return x.value||'';}).join('').replace(/\./g,','):'';
+  }
+  if(typeof window.hvShortAnswerValue!=='function')window.hvShortAnswerValue=hv47ShortValue;
   window.hvRenderQuizQuestion = function (ref, displayIndex) {
-    var assignment = (window.assignmentsData || []).find(function (x) { return String(x.id) === String(window.hvQuizCurrentAssignmentId); });
-    if (!assignment) return '';
-    if (ref && ref.kind === 'tfGroup') {
-      var indices = Array.isArray(ref.indices) ? ref.indices : [];
-      var first = indices.length ? (assignment.tfs || [])[indices[0]] : null;
-      var q = ref.question || null;
-      var parent = String((q && (q.shared_context || q.sharedContext) || first && first.sharedContext) || '').trim();
-      var stem = String((q && (q.text || q.stem) || first && first.parentText || ref.text) || '').trim();
-      var points = Number(q && q.points || first && first.points) || 1;
-      var items = indices.map(function (index) {
-        var item = (assignment.tfs || [])[index] || {};
-        var name = 'tf-' + index;
-        var label = String(item.statementLabel || '');
-        return '<div class="hv-quiz-tf-statement" style="border-top:1px solid rgba(127,127,127,.2);padding:10px 0;display:grid;grid-template-columns:minmax(0,1fr) auto;gap:10px;align-items:start">' +
-          '<div class="hv-quiz-question-text" style="font-size:13px"><b style="color:#087e83;margin-right:5px">' + (window.escapeHtml ? window.escapeHtml(label) : label) + ')</b>' + hv47Rich(item.text || item.content || '', assignment) + '</div>' +
-          '<div class="hv-quiz-options hv-quiz-tf-options" style="display:flex;gap:6px;flex-wrap:wrap"><label class="hv-quiz-option"><input type="radio" name="' + name + '" value="true" onchange="hvQuizUpdateSheet()"><span class="hv-quiz-option-letter">Đ</span><span class="hv-quiz-option-content">Đúng</span><i class="fa-solid fa-check hv-quiz-option-check"></i></label><label class="hv-quiz-option"><input type="radio" name="' + name + '" value="false" onchange="hvQuizUpdateSheet()"><span class="hv-quiz-option-letter">S</span><span class="hv-quiz-option-content">Sai</span><i class="fa-solid fa-check hv-quiz-option-check"></i></label></div></div>';
-      }).join('');
-      return '<article id="hvQuizQuestion-' + displayIndex + '" class="hv-quiz-question-card hv-quiz-question-tf-group"><div class="hv-quiz-question-top"><span class="hv-quiz-question-number">Câu ' + (displayIndex + 1) + ' · Đúng/Sai</span><span class="hv-quiz-points">' + points + ' điểm</span></div>' +
-        (parent ? '<div class="hv-short-context">' + hv47Rich(parent, assignment) + '</div>' : '') +
-        '<div class="hv-quiz-question-text">' + hv47Rich(stem, assignment) + '</div><div class="hv-quiz-tf-statements">' + items + '</div></article>';
+    var assignment=(window.assignmentsData||[]).find(function(x){return String(x.id)===String(window.hvQuizCurrentAssignmentId);});if(!assignment||!ref)return '';
+    var number=Number(ref.sectionNumber)||Number(displayIndex)+1,q=ref.question||{},points=Number(q.points)||1,context=String(q.shared_context||q.sharedContext||q.group_context||'').trim();
+    var top='<div class="hv-runner-card-head"><span class="hv-runner-card-number">Câu '+number+(ref.kind==='tfGroup'?' · Đúng/Sai':ref.kind==='short'?' · Trả lời ngắn':ref.kind==='essay'?' · Tự luận':'')+'</span><span class="hv-runner-points">'+points+' điểm</span></div>';
+    if(ref.kind==='mcq'){
+      var mcq=(assignment.mcqs||[])[ref.index]||{},name='mcq-'+ref.index,options=(mcq.options||[]).map(hv47OptionContent);
+      return '<article id="hvQuizQuestion-'+displayIndex+'" class="hv-quiz-question-card" data-hv-runner-kind="mcq">'+top+(context?'<div class="hv-runner-context">'+hv47Rich(context,assignment)+'</div>':'')+'<div class="hv-runner-question-text">'+hv47Rich(mcq.text||ref.text||'',assignment)+'</div><div class="hv-runner-options">'+options.map(function(option,i){return '<label class="hv-runner-option"><input type="'+(mcq.multipleCorrect?'checkbox':'radio')+'" name="'+name+'" value="'+i+'" onchange="hvQuizUpdateSheet()"><span class="hv-runner-option-letter">'+String.fromCharCode(65+i)+'.</span><span class="hv-runner-option-text">'+hv47Rich(option,assignment)+'</span><i class="fa-solid fa-check hv-runner-option-check"></i></label>';}).join('')+'</div></article>';
     }
-    if (ref && ref.kind === 'essay') {
-      var essayQ = ref.question || {};
-      var context = String(essayQ.shared_context || essayQ.sharedContext || '').trim();
-      return '<article id="hvQuizQuestion-' + displayIndex + '" class="hv-quiz-question-card hv-quiz-essay-card"><div class="hv-quiz-question-top"><span class="hv-quiz-question-number">Câu ' + (displayIndex + 1) + ' · Tự luận</span><span class="hv-quiz-points">' + (Number(essayQ.points) || 1) + ' điểm</span></div>' +
-        (context ? '<div class="hv-short-context">' + hv47Rich(context, assignment) + '</div>' : '') +
-        '<div class="hv-quiz-question-text">' + hv47Rich(ref.text || '', assignment) + '</div><textarea name="essay-' + ref.index + '" data-hv-essay-index="' + ref.index + '" rows="5" class="input-editorial w-full rounded-xl p-3 mt-3" placeholder="Trình bày câu trả lời…" oninput="hvQuizUpdateSheet()"></textarea></article>';
+    if(ref.kind==='tfGroup'){
+      var indices=Array.isArray(ref.indices)?ref.indices:[],first=indices.length?(assignment.tfs||[])[indices[0]]:null,stem=String(q.text||q.stem||first&&first.parentText||ref.text||'');
+      var statements=indices.map(function(index,si){var item=(assignment.tfs||[])[index]||{},label=String(item.statementLabel||String.fromCharCode(97+si)).replace(/[.)]$/,'');return '<div class="hv-runner-tf-row"><div class="hv-runner-tf-statement"><b>'+hv47Escape(label)+')</b><span>'+hv47Rich(item.text||item.content||'',assignment)+'</span></div><div class="hv-runner-tf-choice"><label><input type="radio" name="tf-'+index+'" value="true" onchange="hvQuizUpdateSheet()"><span>Đúng</span></label><label><input type="radio" name="tf-'+index+'" value="false" onchange="hvQuizUpdateSheet()"><span>Sai</span></label></div></div>';}).join('');
+      return '<article id="hvQuizQuestion-'+displayIndex+'" class="hv-quiz-question-card hv-runner-tf-card" data-hv-runner-kind="tfGroup">'+top+(context?'<div class="hv-runner-context">'+hv47Rich(context,assignment)+'</div>':'')+'<div class="hv-runner-question-text">'+hv47Rich(stem,assignment)+'</div><div class="hv-runner-tf-list">'+statements+'</div></article>';
     }
-    return typeof hv47OldRenderQuestion === 'function' ? hv47OldRenderQuestion(ref, displayIndex) : '';
+    if(ref.kind==='short'){
+      var shortQ=(assignment.shortAnswers||[])[ref.index]||{};
+      return '<article id="hvQuizQuestion-'+displayIndex+'" class="hv-quiz-question-card hv-runner-short-card" data-hv-runner-kind="short">'+top+(context?'<div class="hv-runner-context">'+hv47Rich(context,assignment)+'</div>':'')+'<div class="hv-runner-question-text">'+hv47Rich(shortQ.text||ref.text||'',assignment)+'</div>'+hv47ShortGridHTML(ref.index)+'</article>';
+    }
+    if(ref.kind==='essay'){
+      return '<article id="hvQuizQuestion-'+displayIndex+'" class="hv-quiz-question-card hv-runner-essay-card" data-hv-runner-kind="essay">'+top+(context?'<div class="hv-runner-context">'+hv47Rich(context,assignment)+'</div>':'')+'<div class="hv-runner-question-text">'+hv47Rich(ref.text||q.text||q.stem||'',assignment)+'</div><textarea name="essay-'+ref.index+'" data-hv-essay-index="'+ref.index+'" rows="5" class="hv-runner-essay-input" placeholder="Nhập câu trả lời của em…" oninput="hvQuizUpdateSheet()"></textarea></article>';
+    }
+    return typeof hv47OldRenderQuestion==='function'?hv47OldRenderQuestion(ref,displayIndex):'';
   };
 
-  // Preserve essay answers in the legacy submission column without touching the RPC contract.
+
+  // Persist every student-runner answer through the existing submission path; no teacher parser or split logic is changed.
   var hv47OldSubmit = window.handleStudentSubmitHomework;
   if (typeof hv47OldSubmit === 'function') {
     window.handleStudentSubmitHomework = async function (event) {
-      var assignment = (window.assignmentsData || []).find(function (x) { return String(x.id) === String(window.currentAssignmentContext); });
-      var essayValues = {}, essayLines = [];
-      ((assignment && assignment.__hvRunnerQuestionRefs) || []).forEach(function (ref) {
-        if (ref.kind !== 'essay') return;
-        var field = document.querySelector('textarea[name="essay-' + ref.index + '"]');
-        var answer = field ? String(field.value || '').trim() : '';
-        essayValues['essay_' + ref.index] = answer || null;
-        if (answer) essayLines.push(ref.label + ':\n' + answer);
-      });
-      var essayText = essayLines.join('\n\n');
-      var db = hv47GetSupabaseDB(), originalRow = db && db.row && db.row.submissions, originalRpc = db && db.client && db.client.rpc;
-      try {
-        if (originalRow) db.row.submissions = function (submission) {
-          var content = [String(submission.content || '').trim(), essayText].filter(Boolean).join('\n\n');
-          var next = Object.assign({}, submission, { content: content, mcqAnswers: Object.assign({}, submission.mcqAnswers || {}, essayValues) });
-          return originalRow.call(this, next);
-        };
-        if (originalRpc) db.client.rpc = function (name, args) {
-          if (name === 'hv_student_submit' && args && args.p_payload) {
-            args.p_payload.mcqAnswers = Object.assign({}, args.p_payload.mcqAnswers || {}, essayValues);
-            args.p_payload.content = [String(args.p_payload.content || '').trim(), essayText].filter(Boolean).join('\n\n');
-          }
-          return originalRpc.apply(this, arguments);
-        };
-        var result = await hv47OldSubmit.call(this, event);
-        if (essayText && window.submissionsData) {
-          var latest = window.submissionsData.find(function (item) { return String(item.assignmentId || '') === String(assignment && assignment.id || '') && String(item.studentId || '') === String(window.currentUser && window.currentUser.studentId || ''); });
-          if (latest) { latest.content = [String(latest.content || '').trim(), essayText].filter(Boolean).join('\n\n'); latest.mcqAnswers = Object.assign({}, latest.mcqAnswers || {}, essayValues); window.saveLocalData && window.saveLocalData(); }
-        }
+      var assignment=(window.assignmentsData||[]).find(function(x){return String(x.id)===String(hv47CurrentAssignmentId()||'');});
+      var runnerAnswers={},essayLines=[];
+      if(assignment){
+        (assignment.mcqs||[]).forEach(function(q,i){var nodes=Array.from(document.querySelectorAll('input[name="mcq-'+i+'"]:checked'));runnerAnswers[i]=q&&q.multipleCorrect?nodes.map(function(n){return Number(n.value);}).filter(Number.isInteger):(nodes.length?Number(nodes[0].value):null);});
+        (assignment.tfs||[]).forEach(function(q,i){var selected=document.querySelector('input[name="tf-'+i+'"]:checked');runnerAnswers['tf_'+i]=selected?(selected.value==='true'):null;});
+        (assignment.shortAnswers||[]).forEach(function(q,i){runnerAnswers['short_'+i]=hv47ShortValue(i)||null;});
+        ((assignment.__hvRunnerQuestionRefs)||[]).forEach(function(ref){if(ref.kind!=='essay')return;var field=document.querySelector('textarea[name="essay-'+ref.index+'"]');var answer=field?String(field.value||'').trim():'';runnerAnswers['essay_'+ref.index]=answer||null;if(answer)essayLines.push(ref.label+':\n'+answer);});
+      }
+      var essayText=essayLines.join('\n\n'),db=hv47GetSupabaseDB(),originalRow=db&&db.row&&db.row.submissions,originalRpc=db&&db.client&&db.client.rpc;
+      var body=document.getElementById('submitContentNormal'),oldBody=body?body.value:'';
+      if(body&&essayText)body.value=essayText;
+      var oldForce=window.__hvForceSubmit;window.__hvForceSubmit=true;
+      try{
+        if(originalRow)db.row.submissions=function(submission){var content=[String(submission.content||'').trim(),essayText].filter(Boolean).join('\n\n');return originalRow.call(this,Object.assign({},submission,{content:content,mcqAnswers:Object.assign({},submission.mcqAnswers||{},runnerAnswers)}));};
+        if(originalRpc)db.client.rpc=function(name,args){if(name==='hv_student_submit'&&args&&args.p_payload){args.p_payload.mcqAnswers=Object.assign({},args.p_payload.mcqAnswers||{},runnerAnswers);args.p_payload.content=[String(args.p_payload.content||'').trim(),essayText].filter(Boolean).join('\n\n');}return originalRpc.apply(this,arguments);};
+        var result=await hv47OldSubmit.call(this,event);
+        if(assignment&&window.submissionsData){var latest=window.submissionsData.find(function(item){return String(item.assignmentId||'')===String(assignment.id)&&((String(item.studentId||'')===String((window.currentUser||{}).studentId||''))||item.studentName===(window.currentUser||{}).name);});if(latest){latest.mcqAnswers=Object.assign({},latest.mcqAnswers||{},runnerAnswers);if(essayText)latest.content=[String(latest.content||'').trim(),essayText].filter(Boolean).join('\n\n');window.saveLocalData&&window.saveLocalData();}}
         return result;
-      } finally {
-        if (originalRow) db.row.submissions = originalRow;
-        if (originalRpc) db.client.rpc = originalRpc;
+      }finally{
+        if(originalRow)db.row.submissions=originalRow;if(originalRpc)db.client.rpc=originalRpc;
+        if(body&&hv47CurrentAssignmentId())body.value=oldBody;
+        window.__hvForceSubmit=oldForce;
       }
     };
   }
+
 
   // Handle the duplicate Auth account case: sign in, then let the existing secure RPC
   // link auth.uid()/email to the exact roster row matched by class code + full name.
@@ -288,9 +352,10 @@
           || String(profileCheck.data.email || '').toLowerCase() !== String(user.email || email).toLowerCase()) {
         throw new Error('RPC đã trả về nhưng hồ sơ profiles trên Supabase chưa xác nhận đúng liên kết học sinh.');
       }
-      window.currentUser = { name: row.student_name || name, email: user.email || email, role: 'student', classId: row.class_id, studentId: row.student_id, authId: user.id, teacherCode: '', teachers: Array.isArray(row.teachers) ? row.teachers : [] };
+      var nextStudentUser = { name: row.student_name || name, email: user.email || email, role: 'student', classId: row.class_id, studentId: row.student_id, authId: user.id, teacherCode: '', teachers: Array.isArray(row.teachers) ? row.teachers : [] };
+      try { currentUser = nextStudentUser; } catch (_) {} window.currentUser = nextStudentUser;
+      try { currentClassIdForUser = row.class_id; } catch (_) {} window.currentClassIdForUser = row.class_id;
       db.authUser = user;
-      window.currentClassIdForUser = row.class_id;
       try { window.safeSetItem && window.safeSetItem('hv_session_token', ''); } catch (_) {}
       try { window.safeSessionSet && window.safeSessionSet('hv_current_user', JSON.stringify(window.currentUser)); } catch (_) {}
       await db.syncFromCloud();
@@ -408,8 +473,9 @@
           || String(profileAfter.data.email || '').toLowerCase() !== String(user.email).toLowerCase()) {
         throw new Error('Không xác minh được liên kết học sinh trong profiles sau RPC.');
       }
-      window.currentUser = { name: row.student_name || profileAfter.data.full_name || fullName, email: user.email, role: 'student', classId: row.class_id, studentId: row.student_id, authId: user.id, teacherCode: '', teachers: Array.isArray(row.teachers) ? row.teachers : [] };
-      window.currentClassIdForUser = row.class_id;
+      var nextStudentUser = { name: row.student_name || profileAfter.data.full_name || fullName, email: user.email, role: 'student', classId: row.class_id, studentId: row.student_id, authId: user.id, teacherCode: '', teachers: Array.isArray(row.teachers) ? row.teachers : [] };
+      try { currentUser = nextStudentUser; } catch (_) {} window.currentUser = nextStudentUser;
+      try { currentClassIdForUser = row.class_id; } catch (_) {} window.currentClassIdForUser = row.class_id;
       db.authUser = user;
       try { window.safeSetItem && window.safeSetItem('hv_session_token', ''); } catch (_) {}
       try { window.safeSessionSet && window.safeSessionSet('hv_current_user', JSON.stringify(window.currentUser)); } catch (_) {}
@@ -428,6 +494,102 @@
       window.showToast && window.showToast('Không thể kích hoạt tài khoản học sinh trên Cloud: ' + String(error && error.message || error).slice(0, 220), 'error');
     }
   };
+
+  // ---------------------------------------------------------------------------
+  // Student Exam Runner 6.2.5.21 — independent presentation layer. The teacher
+  // parser/question-splitting code in page 12 remains untouched.
+  // ---------------------------------------------------------------------------
+  var hv47RunnerRefs=[],hv47RunnerAssignment=null,hv47RunnerTimer=null,hv47RunnerEndAt=0,hv47RunnerSubmitting=false;
+  var hv47OldStartSubmit=window.startSubmitFromAssignment;
+  function hv47RunnerHideLegacy(){
+    ['splitView','normalView','hvFocusBar','mcqArea','tfArea','assignmentBriefPanel','currentAssignmentBanner'].forEach(function(id){var el=document.getElementById(id);if(el){el.classList.add('hidden');el.setAttribute('aria-hidden','true');}});
+    var oldTitle=document.getElementById('submitHeaderTitle');if(oldTitle)oldTitle.classList.add('hidden');
+  }
+  function hv47RunnerRestoreLegacy(){
+    var root=document.getElementById('hvQuizAttempt');if(root){root.classList.add('hidden');root.innerHTML='';}
+    ['splitView','normalView','hvFocusBar'].forEach(function(id){var el=document.getElementById(id);if(el){el.classList.remove('hidden');el.removeAttribute('aria-hidden');}});
+    var title=document.getElementById('submitHeaderTitle');if(title)title.classList.remove('hidden');
+    document.body.classList.remove('hv-runner-open');
+    if(hv47RunnerTimer){clearInterval(hv47RunnerTimer);hv47RunnerTimer=null;}
+    hv47RunnerEndAt=0;hv47RunnerSubmitting=false;hv47RunnerRefs=[];hv47RunnerAssignment=null;
+  }
+  function hv47RenderRunner(){
+    var root=document.getElementById('hvQuizAttempt');if(!root||!hv47RunnerAssignment)return;
+    var a=hv47RunnerAssignment,refs=hv47RunnerRefs;
+    var nav=refs.map(function(ref,i){return '<button type="button" class="hv-runner-nav-item" data-hv-nav-index="'+i+'" onclick="hvQuizJumpTo('+i+')" aria-label="Đến '+hv47Escape(ref.label||('Câu '+(i+1)))+'">'+(i+1)+'</button>';}).join('');
+    var list='',lastSection='';
+    refs.forEach(function(ref,i){
+      var section=ref.section||(ref.kind==='tfGroup'?'tfGroup':ref.kind==='short'?'short':ref.kind==='essay'?'essay':'mcq');
+      if(section!==lastSection){list+='<section class="hv-runner-section"><h3 class="hv-runner-section-title">'+hv47SectionTitle(section)+'</h3>';lastSection=section;}
+      list+=window.hvRenderQuizQuestion(ref,i);
+      var next=refs[i+1],nextSection=next&&(next.section||(next.kind==='tfGroup'?'tfGroup':next.kind==='short'?'short':next.kind==='essay'?'essay':'mcq'));
+      if(!next||nextSection!==section)list+='</section>';
+    });
+    var globalContext=String(a.readingPassage||a.reading_passage||a.sharedContext||a.shared_context||'').trim();
+    root.innerHTML='<div class="hv-runner-shell"><header class="hv-runner-topbar"><button type="button" class="hv-runner-exit" onclick="hvExitQuizRunner()" aria-label="Quay lại danh sách bài"><i class="fa-solid fa-arrow-left"></i><span>Thoát</span></button><nav id="hvQuizTopNavigator" class="hv-runner-top-navigator" aria-label="Chuyển nhanh câu hỏi">'+nav+'</nav><div class="hv-runner-time" id="hvQuizTimer">--:--</div><button type="button" class="hv-runner-submit" onclick="hvConfirmQuizSubmit()"><i class="fa-solid fa-paper-plane"></i><span>Nộp bài</span></button></header><main class="hv-runner-scroll"><div class="hv-runner-intro"><span>PHYSICS HUB · PHÒNG LÀM BÀI</span><h2>'+hv47Escape(a.title||a.topic||'Bài kiểm tra')+'</h2><p>'+hv47Escape(a.topic||'')+' · '+refs.length+' câu hỏi</p><small id="hvQuizAnsweredCount">0/'+refs.length+' câu đã trả lời</small><small id="hvQuizRemainingText">Còn '+refs.length+' câu chưa trả lời</small>'+(globalContext?'<div class="hv-runner-global-context">'+hv47Rich(globalContext,a)+'</div>':'')+'</div><div id="hvQuizQuestionList" class="hv-runner-question-list">'+list+'</div></main></div>';
+    root.classList.remove('hidden');root.setAttribute('aria-hidden','false');
+    var questionRoot=root.querySelector('#hvQuizQuestionList');
+    hv47RenderRichMedia(questionRoot,a).then(function(){window.hvQuizUpdateSheet&&window.hvQuizUpdateSheet();});
+    window.hvQuizUpdateSheet();
+  }
+  window.hvQuizJumpTo=function(index){var next=Number(index),target=document.getElementById('hvQuizQuestion-'+next);document.querySelectorAll('[data-hv-nav-index]').forEach(function(button){button.classList.toggle('is-current',Number(button.dataset.hvNavIndex)===next);});if(target)target.scrollIntoView({behavior:'smooth',block:'start'});};
+  window.hvQuizUpdateSheet=function(){
+    var refs=hv47RunnerRefs,answered=0;
+    refs.forEach(function(ref,i){var yes=!!window.hvQuizIsAnswered(ref);if(yes)answered++;var button=document.querySelector('[data-hv-nav-index="'+i+'"]');if(button){button.classList.toggle('is-answered',yes);button.classList.toggle('is-current',false);button.setAttribute('aria-pressed',yes?'true':'false');}});
+    var count=document.getElementById('hvQuizAnsweredCount');if(count)count.textContent=answered+'/'+refs.length+' câu đã trả lời';
+    var remaining=document.getElementById('hvQuizRemainingText');if(remaining)remaining.textContent='Còn '+(refs.length-answered)+' câu chưa trả lời';
+    return {answered:answered,total:refs.length,remaining:refs.length-answered};
+  };
+  function hv47RenderTimer(){var node=document.getElementById('hvQuizTimer');if(!node)return;if(!hv47RunnerEndAt){node.classList.add('hidden');node.textContent='';return;}var seconds=Math.max(0,Math.ceil((hv47RunnerEndAt-Date.now())/1000)),mm=String(Math.floor(seconds/60)).padStart(2,'0'),ss=String(seconds%60).padStart(2,'0');node.classList.remove('hidden');node.textContent=mm+':'+ss;node.classList.toggle('is-warning',seconds<=300);if(seconds<=0){if(hv47RunnerTimer){clearInterval(hv47RunnerTimer);hv47RunnerTimer=null;}window.hvConfirmQuizSubmit(true);}}
+  function hv47StartTimer(a){if(hv47RunnerTimer){clearInterval(hv47RunnerTimer);hv47RunnerTimer=null;}var config=a.examConfig||a.exam_config||{},minutes=Math.max(0,Number(a.timeLimit||config.timeLimit||config.time_limit)||0);hv47RunnerEndAt=minutes>0?Date.now()+minutes*60000:0;hv47RenderTimer();if(hv47RunnerEndAt)hv47RunnerTimer=setInterval(hv47RenderTimer,1000);}
+  window.hvConfirmQuizSubmit=function(auto){
+    if(hv47RunnerSubmitting)return;
+    var state=window.hvQuizUpdateSheet(),message=auto?'Đã hết thời gian. Hệ thống sẽ nộp bài ngay.':'Em đã trả lời '+state.answered+'/'+state.total+' câu. Còn '+state.remaining+' câu chưa trả lời. Em có chắc chắn muốn nộp bài?';
+    var submit=function(){hv47SubmitRunner();};
+    if(auto){submit();return;}
+    if(typeof window.showConfirm==='function')window.showConfirm('Xác nhận nộp bài',message,submit);
+    else if(typeof window.confirm!=='function'||window.confirm(message))submit();
+  };
+  async function hv47SubmitRunner(){
+    if(hv47RunnerSubmitting)return;hv47RunnerSubmitting=true;
+    try{
+      if(typeof window.handleStudentSubmitHomework!=='function')throw new Error('Không tìm thấy hàm lưu bài nộp.');
+      await window.handleStudentSubmitHomework({preventDefault:function(){}});
+      if(!hv47CurrentAssignmentId()){hv47RunnerRestoreLegacy();if(typeof window.switchTab==='function')window.switchTab('assignments');}
+      else hv47RunnerSubmitting=false;
+    }catch(error){hv47RunnerSubmitting=false;window.showToast&&window.showToast('Nộp bài chưa thành công: '+String(error&&error.message||error).slice(0,180),'error');}
+  }
+  window.hvExitQuizRunner=function(){
+    var close=function(){try{if(typeof window.cancelAssignmentContext==='function')window.cancelAssignmentContext();}catch(_){}hv47RunnerRestoreLegacy();if(typeof window.switchTab==='function')window.switchTab('assignments');};
+    if(typeof window.showConfirm==='function')window.showConfirm('Thoát phòng làm bài?','Các đáp án chưa nộp sẽ không được gửi. Em có muốn thoát không?',close);else if(window.confirm('Thoát phòng làm bài? Các đáp án chưa nộp sẽ không được gửi.'))close();
+  };
+  window.hvStartQuizRunner=function(id){
+    try { currentAssignmentContext = id; } catch (_) {} window.currentAssignmentContext = id;
+    var a=(window.assignmentsData||[]).find(function(x){return String(x.id)===String(id);});if(!a)return false;
+    var refs=window.hvQuizQuestionRefs(a)||[];if(!refs.length)return false;
+    if(typeof hv47OldStartSubmit==='function')hv47OldStartSubmit.call(window,id);else{window.currentAssignmentContext=id;window.switchTab&&window.switchTab('submit');}
+    hv47RunnerAssignment=a;hv47RunnerRefs=refs;window.hvQuizCurrentAssignmentId=a.id;window.hvQuizCurrentQuestionRefs=refs;
+    hv47RunnerHideLegacy();document.body.classList.add('hv-runner-open');
+    hv47RenderRunner();hv47StartTimer(a);
+    return true;
+  };
+  if(typeof hv47OldStartSubmit==='function')window.startSubmitFromAssignment=function(id){if(window.hvIsQuizAssignment&&window.hvIsQuizAssignment((window.assignmentsData||[]).find(function(x){return String(x.id)===String(id);}))){if(window.hvStartQuizRunner(id))return;}return hv47OldStartSubmit.apply(this,arguments);};
+  (function hv47InstallRunnerStyle(){if(!document||!document.getElementById||!document.createElement||!document.head||document.getElementById('hv-student-runner-style'))return;var style=document.createElement('style');style.id='hv-student-runner-style';style.textContent=`
+    #hvQuizAttempt{position:fixed!important;inset:0!important;z-index:100060!important;padding:0!important;margin:0!important;background:#f3f6f9!important;display:flex!important;overflow:hidden!important;color:#173448!important}
+    #hvQuizAttempt.hidden{display:none!important}.hv-runner-shell{width:100%;height:100dvh;display:flex;flex-direction:column;min-height:0;background:#f3f6f9}
+    .hv-runner-topbar{position:relative;z-index:5;display:flex;align-items:center;gap:10px;padding:9px 13px;background:#fff;border-bottom:1px solid #dce5ea;box-shadow:0 2px 12px rgba(20,49,66,.07);flex:none;min-height:66px}
+    .hv-runner-exit{flex:none;display:inline-flex;align-items:center;gap:7px;border:1px solid #d6e0e6;border-radius:10px;padding:9px 11px;background:#fff;color:#405b6a;font-size:12px;font-weight:800}
+    .hv-runner-intro small{display:inline-block;margin:8px 12px 0 0;font-size:10px;color:#708592;font-weight:800}
+    .hv-runner-top-navigator{flex:1;min-width:80px;display:flex;gap:5px;overflow-x:auto;overscroll-behavior-x:contain;scrollbar-width:thin;padding:4px 1px}.hv-runner-nav-item{flex:none;width:31px;height:31px;border:1px solid #cbd8df;border-radius:8px;background:#fff;color:#4b6573;font-size:11px;font-weight:900}.hv-runner-nav-item.is-answered{background:#e2f6ed;border-color:#50b98b;color:#08754d}.hv-runner-nav-item.is-current{outline:2px solid #0793a8;outline-offset:1px}
+    .hv-runner-time{flex:none;min-width:66px;text-align:center;border-radius:9px;background:#eef4f7;padding:9px 8px;color:#264b60;font:900 15px/1 ui-monospace,monospace}.hv-runner-time.is-warning{background:#fff0e9;color:#c2410c}.hv-runner-submit{flex:none;border:0;border-radius:10px;padding:11px 15px;background:#087f95;color:#fff;font-size:12px;font-weight:900;box-shadow:0 4px 12px rgba(8,127,149,.2);display:inline-flex;align-items:center;justify-content:center;gap:7px}.hv-runner-submit:active{transform:translateY(1px)}
+    .hv-runner-scroll{flex:1;min-height:0;overflow-y:auto;overscroll-behavior:contain;-webkit-overflow-scrolling:touch;padding:18px max(12px,calc((100% - 920px)/2)) 40px}.hv-runner-intro{max-width:900px;margin:0 auto 16px}.hv-runner-intro>span{font-size:9px;letter-spacing:.13em;font-weight:900;color:#07869a}.hv-runner-intro h2{font-size:clamp(19px,3vw,26px);font-weight:900;color:#153b50;margin:4px 0}.hv-runner-intro p{font-size:11px;color:#748894;margin:0}.hv-runner-global-context{margin-top:12px;padding:13px 15px;background:#fff;border:1px solid #dfe8ed;border-radius:12px;color:#405d6b;font-size:12px;line-height:1.75;box-shadow:0 2px 8px rgba(26,58,73,.035)}
+    .hv-runner-question-list{max-width:900px;margin:0 auto;display:grid;gap:13px}.hv-runner-section{display:grid;gap:12px}.hv-runner-section-title{margin:9px 0 1px;padding:11px 14px;border-left:4px solid #07869a;border-radius:8px;background:#e8f2f5;color:#24495b;font-size:13px;font-weight:900;line-height:1.35}.hv-quiz-question-card{background:#fff;border:1px solid #e0e8ed;border-radius:14px;padding:16px;box-shadow:0 2px 8px rgba(26,58,73,.045);scroll-margin-top:14px;display:grid;gap:12px}.hv-runner-card-head{display:flex;align-items:center;justify-content:space-between;gap:8px}.hv-runner-card-number{font-size:11px;font-weight:900;color:#087d91;background:#e7f5f7;border-radius:7px;padding:6px 9px}.hv-runner-points{font-size:10px;color:#83939c;font-weight:800}.hv-runner-context{padding:10px 12px;background:#f2f7fa;border-left:3px solid #8fb9c5;border-radius:8px;color:#486372;font-size:12px;line-height:1.7}.hv-runner-question-text{font-size:14px;line-height:1.75;font-weight:650;color:#233d4d;overflow-wrap:anywhere}.hv-runner-options{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}.hv-runner-option{display:flex;align-items:flex-start;gap:9px;min-width:0;border:1px solid #dfe8ed;border-radius:10px;padding:11px;background:#fff;cursor:pointer;transition:border-color .15s,background .15s}.hv-runner-option:has(input:checked){border-color:#159c7b;background:#edf9f3;box-shadow:inset 0 0 0 1px #159c7b}.hv-runner-option input{margin-top:3px;accent-color:#078b6b;flex:none}.hv-runner-option-letter{font-size:12px;font-weight:900;color:#16819a;flex:none}.hv-runner-option-text{font-size:12px;line-height:1.65;color:#314d5b;min-width:0;overflow-wrap:anywhere}.hv-runner-option-check{margin-left:auto;align-self:center;color:#078b6b;opacity:0}.hv-runner-option:has(input:checked) .hv-runner-option-check{opacity:1}
+    .hv-runner-tf-list{display:grid;gap:0}.hv-runner-tf-row{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:12px;align-items:center;padding:12px 0;border-top:1px solid #e8eef2}.hv-runner-tf-statement{display:flex;align-items:flex-start;gap:8px;font-size:13px;line-height:1.7;color:#314b5b}.hv-runner-tf-statement b{color:#087f95;flex:none}.hv-runner-tf-choice{display:flex;gap:6px}.hv-runner-tf-choice label{display:inline-flex;align-items:center;gap:5px;min-width:68px;padding:8px 9px;border:1px solid #dce6eb;border-radius:9px;background:#fff;color:#45616e;font-size:11px;font-weight:800;cursor:pointer}.hv-runner-tf-choice label:has(input:checked){background:#e9f7f1;border-color:#35a77d;color:#08754d}.hv-runner-tf-choice input{accent-color:#087f68}
+    .hv-student-short-grid{padding:12px;border:1px solid #dce8ed;border-radius:11px;background:#f7fafb;max-width:480px}.hv-student-short-cells{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:10px}.hv-student-short-cell{display:grid;gap:5px;text-align:center}.hv-student-short-cell span{font-size:10px;color:#708590;font-weight:900}.hv-student-short-cell input{width:100%;height:52px;text-align:center;border:2px solid #b7ccd5;border-radius:10px;background:#fff;color:#183f50;font-size:22px;font-weight:900}.hv-student-short-cell input:focus{outline:2px solid #8dd3d9;border-color:#07869a}.hv-student-short-help{font-size:10px;color:#718590;margin:8px 0 0}.hv-runner-essay-input{width:100%;min-height:130px;resize:vertical;border:1px solid #d6e2e8;border-radius:11px;background:#fbfdfe;padding:12px;font-size:13px;line-height:1.7;color:#263f4d}.hv-runner-bottom-submit{display:flex;justify-content:space-between;align-items:center;gap:12px;max-width:900px;margin:18px auto 0;padding:13px;border:1px solid #e0e8ed;border-radius:12px;background:#fff;color:#647d89;font-size:11px;font-weight:800}
+    .hv-student-image-pending{display:inline-block;padding:7px 10px;margin:5px 0;border-radius:7px;background:#f1f5f7;color:#738591;font-size:11px}.hv-student-image-error{background:#fff3ef;color:#b45309}.hv-runner-question-text .hv-exam-math-source,.hv-runner-context .hv-exam-math-source{display:inline-block;max-width:100%;overflow-x:auto}.hv-runner-question-text img,.hv-runner-option-text img,.hv-runner-context img{height:auto}
+    body.hv-runner-open{overflow:hidden!important}body.hv-runner-open #appShell{overflow:hidden!important}
+    @media(max-width:760px){.hv-runner-topbar{display:grid;grid-template-columns:auto minmax(0,1fr) auto;gap:6px;padding:7px 8px;min-height:58px}.hv-runner-exit{padding:9px 10px}.hv-runner-exit span{display:none}.hv-runner-top-navigator{grid-column:1/-1;grid-row:2;min-width:0;width:100%;padding:3px 0 2px}.hv-runner-nav-item{width:29px;height:29px}.hv-runner-time{grid-column:2;grid-row:1;min-width:59px;padding:9px 5px;font-size:13px}.hv-runner-submit{grid-column:3;grid-row:1;padding:10px 11px;font-size:11px}.hv-runner-submit span{display:inline}.hv-runner-scroll{padding:12px 10px 30px}.hv-runner-intro{margin:0 2px 12px}.hv-quiz-question-card{padding:13px;gap:10px}.hv-runner-options{grid-template-columns:1fr}.hv-runner-tf-row{grid-template-columns:minmax(0,1fr);gap:8px}.hv-runner-tf-choice label{flex:1;justify-content:center}.hv-student-short-grid{max-width:100%}.hv-student-short-cells{gap:7px}.hv-student-short-cell input{height:48px}.hv-runner-section-title{font-size:12px}.hv-runner-question-text{font-size:13px}}
+  `;document.head.appendChild(style);})();
 
   // A small authenticated-client Broadcast channel complements Postgres Changes and
   // the seven-second safe-view refresh fallback. No student data is broadcast.
