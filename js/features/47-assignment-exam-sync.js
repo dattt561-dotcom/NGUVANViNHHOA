@@ -326,7 +326,26 @@
       if(body&&essayText)body.value=essayText;
       var oldForce=window.__hvForceSubmit;window.__hvForceSubmit=true;
       try{
-        if(originalRow)db.row.submissions=function(submission){var content=[String(submission.content||'').trim(),essayText].filter(Boolean).join('\n\n');return originalRow.call(this,Object.assign({},submission,{content:content,mcqAnswers:Object.assign({},submission.mcqAnswers||{},runnerAnswers)}));};
+        if(originalRow)db.row.submissions=function(submission){
+          var actor=null,lexicalClassId=null;
+          try{actor=(typeof currentUser!=='undefined'&&currentUser)||window.currentUser||null;}catch(_){actor=window.currentUser||null;}
+          try{lexicalClassId=(typeof currentClassIdForUser!=='undefined'&&currentClassIdForUser)||null;}catch(_){}
+          var studentId=(submission&&(submission.studentId||submission.student_id))||(actor&&(actor.studentId||actor.student_id))||null;
+          var classId=(submission&&(submission.classId||submission.class_id))||lexicalClassId||window.currentClassIdForUser||(actor&&(actor.classId||actor.class_id))||null;
+          var nextSubmission=Object.assign({},submission,{
+            studentId:studentId,
+            classId:classId,
+            content:[String(submission.content||'').trim(),essayText].filter(Boolean).join('\n\n'),
+            mcqAnswers:Object.assign({},submission.mcqAnswers||{},runnerAnswers)
+          });
+          var mapped=originalRow.call(this,nextSubmission);
+          // Defend the database payload even if a legacy row mapper emits only camelCase fields.
+          if(mapped&&typeof mapped==='object'){
+            if(!mapped.student_id&&studentId)mapped.student_id=studentId;
+            if(!mapped.class_id&&classId)mapped.class_id=classId;
+          }
+          return mapped;
+        };
         if(originalRpc)db.client.rpc=function(name,args){if(name==='hv_student_submit'&&args&&args.p_payload){args.p_payload.mcqAnswers=Object.assign({},args.p_payload.mcqAnswers||{},runnerAnswers);args.p_payload.content=[String(args.p_payload.content||'').trim(),essayText].filter(Boolean).join('\n\n');}return originalRpc.apply(this,arguments);};
         var result=await hv47OldSubmit.call(this,event);
         if(assignment){var learnerSubmissions=hv47GetSubmissions(),latest=learnerSubmissions.find(function(item){return String(item.assignmentId||'')===String(assignment.id)&&((String(item.studentId||'')===String((window.currentUser||{}).studentId||''))||item.studentName===(window.currentUser||{}).name);});if(latest){latest.mcqAnswers=Object.assign({},latest.mcqAnswers||{},runnerAnswers);if(essayText)latest.content=[String(latest.content||'').trim(),essayText].filter(Boolean).join('\n\n');window.saveLocalData&&window.saveLocalData();}}
