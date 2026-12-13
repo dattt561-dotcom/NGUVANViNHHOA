@@ -20,7 +20,7 @@
 <meta property="og:type" content="website">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="mobile-web-app-capable" content="yes">
-<title>Physics Hub 6.2.5.28 — Hệ thống học tập môn Vật lí</title>
+<title>Physics Hub 6.2.5.29 — Hệ thống học tập môn Vật lí</title>
 <link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'><text y='.9em' font-size='90'>🔬</text></svg>">
 <script src="https://cdn.tailwindcss.com"></script>
 <script defer src="https://cdn.jsdelivr.net/npm/gsap@3.15.1/dist/gsap.min.js"></script>
@@ -54,7 +54,7 @@ tailwind.config = {
 }
 </script>
 <!-- CSS (thứ tự tải = thứ tự cascade, đừng đảo) -->
-<link rel="stylesheet" href="css/01-base.css?v=877058cc">
+<link rel="stylesheet" href="css/01-base.css?v=24dfa947">
 <link rel="stylesheet" href="css/02-responsive.css?v=f23fb384">
 <link rel="stylesheet" href="css/03-dark-a11y.css?v=fa956701">
 <link rel="stylesheet" href="css/04-community.css?v=df5ee867">
@@ -67,18 +67,18 @@ tailwind.config = {
 <link rel="stylesheet" href="css/11-perf-modern.css?v=bddbb8d0">
 <link rel="stylesheet" href="css/12-smooth.css?v=a42d02fa">
 <link rel="stylesheet" href="css/13-device-adaptive.css?v=3c969078">
-<meta name="hv-version" content="6.2.5.28">
-<!-- hv-compat: const HV_VERSION='6.2.5.28'; (giữ dòng này để các tab đang mở bản cũ nhận ra có bản mới) -->
+<meta name="hv-version" content="6.2.5.29">
+<!-- hv-compat: const HV_VERSION='6.2.5.29'; (giữ dòng này để các tab đang mở bản cũ nhận ra có bản mới) -->
 
 <script type="speculationrules">{"prefetch":[{"source":"document","where":{"href_matches":"/*"},"eagerness":"moderate"}]}</script>
 <!-- JS (defer: chạy đúng thứ tự như bản 1 tệp) -->
 <script defer src="js/core/01-boot.js?v=204d9dfa"></script>
-<script defer src="js/core/02-storage-sound-theme.js?v=e0e4c592"></script>
+<script defer src="js/core/02-storage-sound-theme.js?v=691c941b"></script>
 <script defer src="js/core/03-supabase.js?v=a139ddc4"></script>
 <script defer src="js/core/04-ai-auth.js?v=bea353f1"></script>
 <script defer src="js/core/05-ui-realtime-intro.js?v=f2184599"></script>
-<script defer src="js/pages/10-nav-tabs.js?v=0f6cfb9f"></script>
-<script defer src="js/pages/11-student-submit.js?v=41e1eee9"></script>
+<script defer src="js/pages/10-nav-tabs.js?v=69604aad"></script>
+<script defer src="js/pages/11-student-submit.js?v=5826cc01"></script>
 <script defer src="js/pages/12-teacher-assignments.js?v=4925d9ca"></script>
 <script defer src="js/pages/13-classes-accounts.js?v=bb0efc59"></script>
 <script defer src="js/pages/14-grading.js?v=5eb6d7f0"></script>
@@ -90,7 +90,7 @@ tailwind.config = {
 <script defer src="js/pages/20-social.js?v=1437c2b3"></script>
 <script defer src="js/pages/21-analytics.js?v=b00f25f2"></script>
 <script defer src="js/pages/22-landing-init.js?v=66e34f91"></script>
-<script defer src="js/features/30-community.js?v=98d0341a"></script>
+<script defer src="js/features/30-community.js?v=47544c8d"></script>
 <script defer src="js/features/31-feedback-pwa.js?v=92633e27"></script>
 <script defer src="js/features/32-effects-landing.js?v=18a0b142"></script>
 <script defer src="js/features/33-accounts-session.js?v=dd4e1e3e"></script>
@@ -106,8 +106,8 @@ tailwind.config = {
 <script defer src="js/features/43-device-runtime.js?v=7c00fc85"></script>
 <script defer src="js/features/44-motion-system.js?v=4d7b382f"></script>
 <script defer src="js/features/45-platform-upgrade.js?v=405e172f"></script>
-<script defer src="js/features/46-exam-workflow.js?v=4a60e2f7"></script>
-<script defer src="js/features/47-assignment-exam-sync.js?v=96fb4572"></script>
+<script defer src="js/features/46-exam-workflow.js?v=fcc69082"></script>
+<script defer src="js/features/47-assignment-exam-sync.js?v=de54a009"></script>
 <script defer src="js/core/99-sw-register.js?v=db93564c"></script>
 </head>
 <body class="h-full antialiased custom-scrollbar">
@@ -152,12 +152,7 @@ tailwind.config = {
     <div class="grid-mesh"></div>
 </div>
 
-<!-- FAB STACK -->
-<div class="fab-stack no-print">
-    <button class="fab-btn fab-music" id="musicFab" onclick="toggleMusic()" title="Nhạc nền"><i class="fa-solid fa-music"></i></button>
-    <button class="fab-btn fab-theme" onclick="toggleTheme()" title="Sáng/Tối"><i class="fa-solid fa-moon moon-icon"></i><i class="fa-solid fa-sun sun-icon"></i></button>
-    <button class="fab-btn fab-feedback" onclick="openFeedback()" title="Đánh giá / Báo lỗi" aria-label="Đánh giá và báo lỗi"><i class="fa-solid fa-star"></i></button>
-</div>
+<!-- Global floating controls removed: Music, theme and feedback now live in Settings. -->
 
 <!-- FLOATING CHAT WIDGET -->
 <div class="chat-widget no-print">
@@ -170,7 +165,7 @@ tailwind.config = {
             <button onclick="toggleChatWidget()" style="background:rgba(255,255,255,.2); border:none; color:white; width:32px; height:32px; border-radius:10px; cursor:pointer;"><i class="fa-solid fa-xmark"></i></button>
         </div>
         <div class="chat-messages custom-scrollbar" id="chatMessagesWidget">
-            <div class="chat-msg bot">Xin chào! Tôi là trợ lý ảo Physics Hub 6.2.5.28. Bạn cần tìm mục nào? <br>💡 Gợi ý: <b>"chấm bài"</b>, <b>"học bạ"</b>, <b>"khám phá thí nghiệm"</b>, <b>"phòng thi"</b>...</div>
+            <div class="chat-msg bot">Xin chào! Tôi là trợ lý ảo Physics Hub 6.2.5.29. Bạn cần tìm mục nào? <br>💡 Gợi ý: <b>"chấm bài"</b>, <b>"học bạ"</b>, <b>"khám phá thí nghiệm"</b>, <b>"phòng thi"</b>...</div>
         </div>
         <div class="chat-quick" id="chatQuickBtns">
             <button onclick="quickChat('Chấm bài ở đâu?')">Chấm bài</button>
@@ -924,6 +919,8 @@ tailwind.config = {
             <div class="space-y-3">
                 <div class="flex items-center justify-between p-3 bg-paper-50 rounded-xl border border-ink-100"><div><p class="text-xs font-bold">Âm thanh tương tác</p></div><button onclick="toggleSound(event)" id="soundToggleSettings" class="sound-toggle" style="padding:8px 12px;"><div class="sound-icon"><i class="fa-solid fa-volume-high text-sm" id="soundIconSettings"></i></div></button></div>
                 <div class="flex items-center justify-between p-3 bg-paper-50 rounded-xl border border-ink-100"><div><p class="text-xs font-bold">Nhạc nền (tự động bật)</p></div><button onclick="toggleMusic()" id="musicToggleSettings" class="sound-toggle" style="padding:8px 12px;"><div class="sound-icon"><i class="fa-solid fa-music text-sm" id="musicIconSettings"></i></div></button></div>
+                <div class="flex items-center justify-between p-3 bg-paper-50 rounded-xl border border-ink-100"><div><p class="text-xs font-bold">Giao diện Sáng / Tối</p><p class="text-[10px] text-ink-400">Áp dụng cho toàn bộ thiết bị này</p></div><button type="button" onclick="toggleTheme()" id="themeToggleSettings" class="sound-toggle" style="padding:8px 12px;" aria-label="Đổi giao diện"><div class="sound-icon"><i class="fa-solid fa-moon text-sm" id="themeIconSettings"></i></div></button></div>
+                <div class="flex items-center justify-between p-3 bg-paper-50 rounded-xl border border-ink-100"><div><p class="text-xs font-bold">Đánh giá / Báo lỗi</p><p class="text-[10px] text-ink-400">Gửi góp ý để cải thiện Physics Hub</p></div><button type="button" onclick="openFeedback()" class="btn-ghost text-xs font-bold px-4 py-2 rounded-xl"><i class="fa-solid fa-star text-amber-500 mr-1"></i> Gửi góp ý</button></div>
                 <div class="flex items-center justify-between p-3 bg-paper-50 rounded-xl border border-ink-100"><div><p class="text-xs font-bold">Âm gõ phím</p></div><input type="checkbox" id="typingSoundToggle" class="w-5 h-5 accent-red-600" onchange="toggleTypingSound(this)"></div>
                 <div class="flex items-center justify-between p-3 bg-paper-50 rounded-xl border border-ink-100"><div><p class="text-xs font-bold">Âm lượng</p></div><input type="range" id="soundVolume" min="0" max="100" value="85" class="w-32" oninput="changeVolume(this.value)"></div>
             </div>
@@ -960,6 +957,12 @@ tailwind.config = {
         </div>
         <div class="space-y-4"><div class="glass-card rounded-3xl p-5"><h3 class="font-bold text-xs uppercase mb-3"><i class="fa-solid fa-right-from-bracket text-ink-500 mr-1"></i> Phiên</h3><button onclick="handleLogout()" class="w-full bg-gradient-to-r from-rose-500 to-red-600 text-white font-bold text-xs py-2.5 px-3 rounded-xl"><i class="fa-solid fa-power-off mr-1"></i>Đăng xuất</button></div></div>
     </div>
+</section>
+
+<!-- STUDENT ATTEMPT HISTORY / RESULTS -->
+<section id="tab-student-results" class="tab-content hidden space-y-6">
+    <div class="pb-4 border-b border-ink-100 flex flex-col sm:flex-row sm:items-end sm:justify-between gap-3"><div><h2 class="hero-title text-2xl md:text-3xl font-black flex items-center gap-2"><i class="fa-solid fa-clock-rotate-left text-cyan-700"></i> Lịch sử / Kết quả</h2><p class="text-xs text-ink-500 mt-1">Xem các lượt đã nộp và mở lại kết quả chi tiết của từng lần làm bài.</p></div><button type="button" onclick="renderStudentAttemptHistory()" class="btn-ghost text-xs font-bold px-4 py-2 rounded-xl"><i class="fa-solid fa-rotate mr-1"></i> Làm mới</button></div>
+    <div id="studentAttemptHistoryList" class="space-y-3"></div>
 </section>
 
 <!-- MINDMAP -->

@@ -1,10 +1,10 @@
-/* Physics Hub – Service Worker 6.2.5.28 (giới hạn cache, hạn dùng TTL, Navigation Preload, Background Sync) */
-const VERSION = 'hv-6.2.5.28';
+/* Physics Hub – Service Worker 6.2.5.29 (giới hạn cache, hạn dùng TTL, Navigation Preload, Background Sync) */
+const VERSION = 'hv-6.2.5.29';
 const SHELL_CACHE = 'hv-shell-' + VERSION;
 const ASSET_CACHE = 'hv-assets-' + VERSION;
 const SHELL = [
   './', './index.html',
-  './css/01-base.css?v=877058cc',
+  './css/01-base.css?v=24dfa947',
   './css/02-responsive.css?v=f23fb384',
   './css/03-dark-a11y.css?v=fa956701',
   './css/04-community.css?v=df5ee867',
@@ -18,12 +18,12 @@ const SHELL = [
   './css/12-smooth.css?v=a42d02fa',
   './css/13-device-adaptive.css?v=3c969078',
   './js/core/01-boot.js?v=204d9dfa',
-  './js/core/02-storage-sound-theme.js?v=e0e4c592',
+  './js/core/02-storage-sound-theme.js?v=691c941b',
   './js/core/03-supabase.js?v=a139ddc4',
   './js/core/04-ai-auth.js?v=bea353f1',
   './js/core/05-ui-realtime-intro.js?v=f2184599',
-  './js/pages/10-nav-tabs.js?v=0f6cfb9f',
-  './js/pages/11-student-submit.js?v=41e1eee9',
+  './js/pages/10-nav-tabs.js?v=69604aad',
+  './js/pages/11-student-submit.js?v=5826cc01',
   './js/pages/12-teacher-assignments.js?v=4925d9ca',
   './js/pages/13-classes-accounts.js?v=bb0efc59',
   './js/pages/14-grading.js?v=5eb6d7f0',
@@ -35,7 +35,7 @@ const SHELL = [
   './js/pages/20-social.js?v=1437c2b3',
   './js/pages/21-analytics.js?v=b00f25f2',
   './js/pages/22-landing-init.js?v=66e34f91',
-  './js/features/30-community.js?v=98d0341a',
+  './js/features/30-community.js?v=47544c8d',
   './js/features/31-feedback-pwa.js?v=92633e27',
   './js/features/32-effects-landing.js?v=18a0b142',
   './js/features/33-accounts-session.js?v=dd4e1e3e',
@@ -51,8 +51,8 @@ const SHELL = [
   './js/features/43-device-runtime.js?v=7c00fc85',
   './js/features/44-motion-system.js?v=4d7b382f',
   './js/features/45-platform-upgrade.js?v=405e172f',
-  './js/features/46-exam-workflow.js?v=4a60e2f7',
-  './js/features/47-assignment-exam-sync.js?v=96fb4572',
+  './js/features/46-exam-workflow.js?v=fcc69082',
+  './js/features/47-assignment-exam-sync.js?v=de54a009',
   './js/core/99-sw-register.js?v=db93564c'
 ];
 const MAX_ASSETS = 80;                    // số tệp tối đa trong cache tài nguyên
