@@ -70,7 +70,7 @@ async function handleStudentSubmitHomework(e){
         if(a?.mcqs)a.mcqs.forEach((q,i)=>{const el=document.querySelector(`input[name="mcq-${i}"]:checked`);mcqAnswers[i]=el?parseInt(el.value):null;});
         if(a?.tfs)a.tfs.forEach((q,i)=>{const el=document.querySelector(`input[name="tf-${i}"]:checked`);mcqAnswers['tf_'+i]=el?(el.value==='true'):null;});
     }
-    const newSub={id:'SUB_'+Date.now(),studentName:name,classId,type,topic,content,attachments:pendingAttachments.slice(),mcqAnswers,time:nowStr(),status:'UNGRADED',score:null,comment:'',assignmentId:currentAssignmentContext,isLate:false,parentViewScore:false};
+    const newSub={id:'SUB_'+Date.now(),studentId:(currentUser || window.currentUser)?.studentId || null,studentName:name,classId,type,topic,content,attachments:pendingAttachments.slice(),mcqAnswers,time:nowStr(),status:'UNGRADED',score:null,comment:'',assignmentId:currentAssignmentContext,isLate:false,parentViewScore:false};
     if (typeof submitActivityLog!=='undefined') { submitActivityLog.endTime=Date.now(); newSub.antiCheatLog=JSON.parse(JSON.stringify(submitActivityLog)); newSub.plagiarism=checkPlagiarism(newSub); }
     const okSub = await SupabaseDB.commit(async function(){
         if(currentUser?.sessionToken){
