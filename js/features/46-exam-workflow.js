@@ -1,4 +1,4 @@
-/* Physics Hub 6.2.5.27 — secure exam configuration, teacher regrade and CTT tools.
+/* Physics Hub 6.2.5.28 — secure exam configuration, teacher regrade and CTT tools.
  * Additive module. It does not replace or modify the teacher's parser / question splitter.
  */
 (function (window, document) {
@@ -256,12 +256,24 @@
       var stats = window.hvComputeExamCTT(rows);
       if (!stats.length) { window.showToast && window.showToast('Bài thi chưa có dữ liệu phân tích câu hỏi.', 'info'); return false; }
       var csvRows = [['Câu hỏi', 'Số lượt', 'Độ khó p-value', 'Độ phân biệt', 'Số trả lời đúng']].concat(stats.map(function (s) { return [s.question, s.attempts, s.p_value, s.discrimination, s.correct_count]; }));
+      var baseName = 'PHYSICS_HUB_CTT_' + String(assignmentId || selectedAssignmentId()).replace(/[^a-z0-9_-]/gi, '_');
+      if (!window.XLSX && typeof hvEnsure === 'function') { try { await hvEnsure('xlsx'); } catch (_) {} }
+      if (window.XLSX && window.XLSX.utils && typeof window.XLSX.writeFile === 'function') {
+        var wb = window.XLSX.utils.book_new();
+        var ws = window.XLSX.utils.aoa_to_sheet(csvRows);
+        ws['!cols'] = [{ wch: 18 }, { wch: 12 }, { wch: 18 }, { wch: 18 }, { wch: 18 }];
+        if (stats.length) ws['!autofilter'] = { ref: window.XLSX.utils.encode_range({ s: { r: 0, c: 0 }, e: { r: stats.length, c: 4 } }) };
+        window.XLSX.utils.book_append_sheet(wb, ws, 'Thong_ke_CTT');
+        window.XLSX.writeFile(wb, baseName + '.xlsx', { compression: true });
+        window.showToast && window.showToast('Đã xuất Excel CTT cho ' + stats.length + ' câu.', 'success');
+        return stats;
+      }
       var csv = '\uFEFF' + csvRows.map(function (row) { return row.map(function (value) { return '"' + String(value == null ? '' : value).replace(/"/g, '""') + '"'; }).join(','); }).join('\r\n');
       var blob = new Blob([csv], { type: 'text/csv;charset=utf-8' });
       var url = URL.createObjectURL(blob), link = document.createElement('a');
-      link.href = url; link.download = 'PHYSICS_HUB_CTT_' + String(assignmentId || selectedAssignmentId()).replace(/[^a-z0-9_-]/gi, '_') + '.csv';
+      link.href = url; link.download = baseName + '.csv';
       document.body.appendChild(link); link.click(); link.remove(); URL.revokeObjectURL(url);
-      window.showToast && window.showToast('Đã xuất thống kê CTT cho ' + stats.length + ' câu.', 'success');
+      window.showToast && window.showToast('Đã xuất CSV CTT cho ' + stats.length + ' câu (Excel engine chưa khả dụng).', 'success');
       return stats;
     } catch (error) {
       window.showToast && window.showToast('Không xuất được CTT: ' + String(error.message || error).slice(0, 180), 'error');
