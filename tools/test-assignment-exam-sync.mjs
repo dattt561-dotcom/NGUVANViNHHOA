@@ -37,6 +37,7 @@ const document = {
   },
 };
 const essayFields = {};
+let mathRenderCount = 0;
 let studentBroadcast = null;
 let linkedRpc = null;
 let activeClassId = 'C_12B';
@@ -104,6 +105,8 @@ const window = {
   hvQuizQuestionRefs: (a) => [...(a.mcqs || []).map((q, i) => ({ kind: 'mcq', index: i, label: 'Câu ' + (i + 1), text: q.text })), ...(a.tfs || []).map((q, i) => ({ kind: 'tf', index: i, label: 'Ý ' + (i + 1), text: q.text }))],
   hvRenderQuizQuestion(ref) { return 'legacy-' + ref.kind + '-' + ref.index; },
   hvQuizRichHTML(value) { return '<span>' + String(value || '') + '</span>'; },
+  hvExamTextRichHTML(value) { return String(value || '').replace(/\$([^$]+)\$/g, '<span class="hv-exam-math-source">$' + '$1' + '$</span>'); },
+  hvRenderExamMath() { mathRenderCount++; return Promise.resolve(true); },
   hvQuizUpdateSheet() {},
   hvRefreshStudentAssignmentsFromCloud(force) { nextRealtimeCallback = !!force; },
   handleStudentSubmitHomework: async () => true,
@@ -118,6 +121,8 @@ const context = {
   window, document, console, SupabaseDB, Map, Set, Promise, Array, Object, String, Number, RegExp, JSON, Math, Date,
   setTimeout: (fn) => { fn(); return 1; },
   setInterval: () => 1,
+  currentUser: null,
+  currentClassIdForUser: null,
 };
 vm.runInNewContext(source, context, { filename: '47-assignment-exam-sync.js' });
 
@@ -173,6 +178,8 @@ assert.equal(linkedRpc.p_email, 'an@example.edu');
 assert.equal(profileReads, 1, 'registration must re-read the cloud profile after claim');
 assert.equal(window.currentUser.studentId, 'HS_IMPORT_018');
 assert.equal(window.currentUser.classId, 'C_12B');
+assert.equal(context.currentUser.name, 'Nguyễn Thị An', 'register must set the lexical currentUser binding as well as window.currentUser');
+assert.equal(context.currentClassIdForUser, 'C_12B', 'register must set the lexical class binding as well as window.currentClassIdForUser');
 window.cmClassId = 'C_12B';
 window.renderCmStudents();
 assert.ok(toastLog.some((x) => /đã tồn tại/.test(x.message)));
@@ -189,6 +196,48 @@ assert.equal(linkedRpc.p_full_name, 'Nguyễn Thị An');
 assert.equal(linkedRpc.p_class_code, 'LOP-12B-G8F5');
 assert.equal(linkedRpc.p_email, 'an@example.edu');
 assert.equal(profileReads, 3, 'login must verify profile before and after the atomic claim');
+assert.equal(context.currentUser.studentId, 'HS_IMPORT_018', 'login must set lexical currentUser');
+assert.equal(context.currentClassIdForUser, 'C_12B', 'login must set lexical currentClassIdForUser');
+
+// 3C. Production section counts: 18 MCQ + 4 grouped TF cards (4 statements each) + 6 short answers.
+const largeQuestions = [];
+for (let i = 0; i < 18; i++) {
+  largeQuestions.push({ id: 'mcq-' + i, type: 'SINGLE_CHOICE', text: i === 0 ? 'Tính [img:$src1_rId1$] $v=10$' : 'Câu MCQ ' + (i + 1), points: 1, options: [{ content: '$F=ma$' }, { content: '12' }, { content: '13' }, { content: '14' }] });
+}
+for (let g = 0; g < 4; g++) {
+  largeQuestions.push({ id: 'tf-' + g, type: 'TRUE_FALSE', text: 'Nhóm Đúng/Sai ' + (g + 1), points: 1, subitems: ['a', 'b', 'c', 'd'].map((label) => ({ label, content: 'Mệnh đề ' + label + ' $x=2$' })) });
+}
+for (let i = 0; i < 6; i++) {
+  largeQuestions.push({ id: 'short-' + i, type: 'SHORT_ANSWER', text: 'Trả lời ngắn ' + (i + 1) + ' $m=2$' });
+}
+const largeExam = {
+  id: 'ASG_18_4_6', title: 'Đề cấu trúc 18-4-6', type: 'Trắc nghiệm',
+  readingPassage: 'Ngữ cảnh chung $v=12$ [img:$src1_rId1$]',
+  examConfig: { sourceImages: [{ id: 'src1_rId1', parserImageId: 'src1_rId1', url: 'https://images.example.test/source-1.png' }] },
+  questions: largeQuestions,
+};
+window.assignmentsData.push(largeExam);
+window.hvQuizCurrentAssignmentId = largeExam.id;
+const largeRefs = window.hvQuizQuestionRefs(largeExam);
+assert.equal(largeRefs.length, 28, '18 MCQ + 4 TF groups + 6 short answers must render as 28 cards');
+assert.equal(largeRefs.filter((r) => r.kind === 'mcq').length, 18);
+const tfRefs = largeRefs.filter((r) => r.kind === 'tfGroup');
+assert.equal(tfRefs.length, 4, 'four parent TRUE_FALSE questions must stay four cards');
+assert.ok(tfRefs.every((r) => r.indices.length === 4), 'each TF card must contain statements a, b, c, d');
+assert.equal(largeRefs.filter((r) => r.kind === 'short').length, 6);
+assert.equal(largeRefs.filter((r) => r.kind === 'essay').length, 0, 'no ESSAY item means no essay card');
+const mcqCard = window.hvRenderQuizQuestion(largeRefs[0], 0);
+assert.match(mcqCard, /<img src="https:\/\/images\.example\.test\/source-1\.png"[^>]*class="max-w-full rounded-lg my-2"/);
+assert.match(mcqCard, /hv-exam-math-source/, 'question body and A/B/C/D options must preserve sanitized math nodes for KaTeX');
+assert.doesNotMatch(mcqCard, /\[img:\$src1_rId1\$\]/, 'raw inline image tokens must never reach student HTML');
+const tfCard = window.hvRenderQuizQuestion(tfRefs[0], 18);
+assert.match(tfCard, /Mệnh đề a[\s\S]*Mệnh đề b[\s\S]*Mệnh đề c[\s\S]*Mệnh đề d/);
+assert.equal((tfCard.match(/class="hv-runner-tf-row"/g) || []).length, 4, 'one TF parent card must render exactly four statement rows');
+const shortCard = window.hvRenderQuizQuestion(largeRefs[22], 22);
+assert.equal((shortCard.match(/data-hv-short-cell="1"/g) || []).length, 4, 'short answer must contain four left-to-right character inputs');
+assert.match(shortCard, /Ô 1[\s\S]*Ô 2[\s\S]*Ô 3[\s\S]*Ô 4/);
+assert.match(window.hvQuizRichHTML('Ngữ cảnh $v=12$ [img:$src1_rId1$]', largeExam), /<img src="https:\/\/images\.example\.test\/source-1\.png"/);
+assert.doesNotMatch(window.hvQuizRichHTML('[img:$missing$]', largeExam), /\[img:/, 'unresolved image markers are replaced by a loading element, not printed as raw text');
 
 // 4. The Realtime sender uses the dedicated low-payload broadcast channel.
 const sent = await window.hvSendAssignmentRealtime('assignment-published', { id: 'ASG_MIXED', classId: 'C_12B' });
@@ -198,4 +247,4 @@ fakeChannel.callbacks['assignment-published']({ payload: { classId: 'C_12B', id:
 await new Promise((resolve) => setImmediate(resolve));
 assert.equal(nextRealtimeCallback, true);
 
-console.log('PASS 6 assignment/exam-sync suites: defensive classTeachersData; canonical mixed Exam Runner + 4-item TF grouping + answer-key stripping; duplicate Auth registration + claim_student_account/email/profile verification; Auth-backed roster status; student password login claim/profile verification; Realtime assignment broadcast and safe-view refresh.');
+console.log('PASS assignment/exam-sync suites: lexical + window Auth state; 18 MCQ + 4 grouped TF cards × 4 statements + 6 short cards; image token mapping; KaTeX source spans; four-cell short grid; answer-key stripping; register/login claim verification; roster; Realtime.');

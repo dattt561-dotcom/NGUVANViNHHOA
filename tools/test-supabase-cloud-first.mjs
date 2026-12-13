@@ -116,11 +116,14 @@ assert.equal(localWrites, 0, 'failed cloud writes must not trigger any local per
 const mapped = db.row.assignments({
   id: 'ASG1', title: 'Exam', type: 'MIXED', classId: 'C_12B',
   questions: [{ type: 'MCQ', text: 'Question', options: ['A', 'B'] }],
-  examConfig: { timeLimit: 45, allowLate: false },
+  examConfig: { timeLimit: 45, allowLate: false, sourceImages: [{ id: 'src1_rId1', parserImageId: 'src1_rId1', bucket: 'assessment-files', path: 'C_12B/ASG1/source.png' }] },
+  sourceImageRefs: { src1_rId1: 'C_12B/ASG1/source.png' },
 });
 assert.equal(mapped.assignment_type, 'MIXED');
 assert.equal(mapped.questions.length, 1);
 assert.equal(mapped.exam_config.timeLimit, 45);
+assert.equal(mapped.exam_config.sourceImages[0].id, 'src1_rId1', 'assignment row mapper must persist inline source image metadata in exam_config');
+assert.equal(mapped.exam_config.sourceImageRefs.src1_rId1, 'C_12B/ASG1/source.png');
 
 // Static safety assertions for the SQL and student UI states.
 assert.match(migration, /CREATE POLICY assignments_teacher_update_62519[\s\S]*?USING[\s\S]*?WITH CHECK/i);
@@ -137,6 +140,9 @@ assert.match(migration, /CREATE OR REPLACE FUNCTION public\.claim_student_accoun
 assert.match(migration, /REVOKE ALL ON FUNCTION public\.claim_student_account\(text, text, text\) FROM PUBLIC, anon/i);
 assert.match(migration, /s\.user_id IS NOT NULL[\s\S]*?profiles AS p/i);
 assert.match(page, /loadStudentAssignments\(classId\)/);
+assert.match(page, /examConfig:\{timeLimit:[\s\S]*sourceImages:sourceImages[\s\S]*sourceImageRefs:sourceImageRefs/);
+assert.match(page, /mcqImageText[\s\S]*sharedContext[\s\S]*shared_context/);
+assert.match(page, /savedInline[\s\S]*sourceImageRefs[\s\S]*existingSourceImages/);
 assert.match(page, /Không tải được bài tập trên Cloud/);
 assert.match(page, /Đang tải bài tập từ Supabase/);
 assert.doesNotMatch(page, /localStorage/);
