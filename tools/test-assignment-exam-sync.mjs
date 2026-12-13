@@ -190,7 +190,10 @@ assert.equal(runnerRoot.classList.contains('hidden'), false, 'Quiz assignments m
 assert.equal(document.body.classList.contains('hv-runner-open'), true);
 assert.equal(runnerRoot.parentElement, document.body, 'Exam Runner must be mounted directly under document.body, outside #tab-submit.');
 assert.equal(runnerRoot.style.display, 'flex');
-assert.equal(runnerRoot.style.zIndex, '2147483000');
+assert.equal(runnerRoot.style.zIndex, '9500', 'Exam Runner must stay below system confirmation/toast overlays.');
+assert.ok(!source.includes('2147483000'), 'Runner must not retain the old near-maximum z-index.');
+assert.match(source, /body\.hv-runner-open #confirmModal[\s\S]*?z-index:2147483600!important/);
+assert.match(source, /body\.hv-runner-open #toastContainer[\s\S]*?z-index:2147483600!important/);
 assert.equal(document.body.classList.contains('hv-focus'), false, 'opening the runner must disable body Focus Mode.');
 assert.equal(document.documentElement.classList.contains('hv-focus-mode'), false, 'opening the runner must disable documentElement Focus Mode.');
 assert.equal(focusBar.classList.contains('hidden'), true);
