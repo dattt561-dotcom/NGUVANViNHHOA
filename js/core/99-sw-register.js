@@ -1,4 +1,4 @@
-/* Physics Hub — silent Service Worker registration.
+/* KHTN HUB — silent Service Worker registration.
    User-facing update messages are handled only by hvCheckUpdate(), which compares HTML versions. */
 (function(){
     if(!('serviceWorker' in navigator)||!/^https?:$/.test(location.protocol))return;

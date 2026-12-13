@@ -477,7 +477,7 @@ const SupabaseDB = {
             classId:s.class_id, content:s.content, type:s.type, topic:s.topic, score:s.score,
             comment:s.comment, gradedBy:s.graded_by, gradedAt:s.graded_at,
             attachments:s.attachments || [],
-            status:(s.status==='GRADED' || (s.score!==null && s.score!==undefined)) ? 'GRADED' : 'UNGRADED',
+            status:s.status || ((s.score!==null && s.score!==undefined) ? 'GRADED' : 'UNGRADED'),
             createdAt:s.created_at,
             time:(s.data && s.data.time) || (s.created_at ? new Date(s.created_at).toLocaleString('vi-VN') : '')
         }); }).sort(function(a,b){ return String(b.createdAt||'').localeCompare(String(a.createdAt||'')); });
