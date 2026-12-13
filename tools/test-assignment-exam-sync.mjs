@@ -31,16 +31,22 @@ const classListFor = (initial = []) => {
   return { add: (...items) => items.forEach(x => values.add(x)), remove: (...items) => items.forEach(x => values.delete(x)), toggle: (item, force) => { if (force === undefined ? !values.has(item) : force) values.add(item); else values.delete(item); return values.has(item); }, contains: item => values.has(item) };
 };
 const runnerQuestionRoot = { querySelectorAll() { return []; } };
+const tabSubmit = { id: 'tab-submit', children: [] };
 const runnerRoot = {
-  classList: classListFor(['hidden']), attributes: {}, innerHTML: '',
+  id: 'hvQuizAttempt', parentElement: tabSubmit,
+  classList: classListFor(['hidden']), attributes: {}, innerHTML: '', style: {},
   setAttribute(name, value) { this.attributes[name] = value; },
+  removeAttribute(name) { delete this.attributes[name]; },
   querySelector(selector) { return selector === '#hvQuizQuestionList' ? runnerQuestionRoot : null; },
 };
+const deferredWindowTimers = [];
+const focusBar = { id: 'hvFocusBar', classList: classListFor(), style: { display: 'block' }, attributes: {}, setAttribute(name, value) { this.attributes[name] = value; }, removeAttribute(name) { delete this.attributes[name]; } };
 const document = {
-  body: { classList: classListFor() },
+  body: { classList: classListFor(['hv-focus']), children: [], appendChild(node) { node.parentElement = this; this.children.push(node); return node; } },
+  documentElement: { classList: classListFor(['hv-focus-mode']) },
   head: { appendChild() {} },
-  createElement() { return { id: '', textContent: '', className: '', style: {}, setAttribute() {}, classList: classListFor() }; },
-  getElementById(id) { return id === 'hvQuizAttempt' ? runnerRoot : id === 'cmStudentsView' ? host : (form[id] || null); },
+  createElement(tag) { return { tagName: String(tag || 'div').toUpperCase(), id: '', textContent: '', className: '', style: {}, attributes: {}, setAttribute(name, value) { this.attributes[name] = value; }, classList: classListFor() }; },
+  getElementById(id) { return id === 'hvQuizAttempt' ? runnerRoot : id === 'hvFocusBar' ? focusBar : id === 'cmStudentsView' ? host : (form[id] || null); },
   querySelectorAll() { return []; },
   querySelector(selector) {
     const m = selector.match(/name="tf-(\d+)"/);
@@ -106,6 +112,7 @@ const SupabaseDB = {
 };
 const window = {
   classTeachersData: undefined,
+  startSubmitFromAssignment() { window.setTimeout(() => { document.body.classList.add('hv-focus'); document.documentElement.classList.add('hv-focus-mode'); focusBar.classList.remove('hidden'); focusBar.style.display = 'block'; }, 0); },
   assignmentsData: [],
   currentUser: null,
   currentClassIdForUser: null,
@@ -125,16 +132,17 @@ const window = {
   hvRefreshStudentAssignmentsFromCloud(force) { nextRealtimeCallback = !!force; },
   handleStudentSubmitHomework: async () => true,
   renderCmStudents() { return true; },
-  showToast(message, kind) { toastLog.push({ message, kind }); },
+  showToast(message, kind) { toastLog.push({ message, kind }); }, confirm: () => true,
   hideAuth() {}, showApp() {}, setupNavigationByRole() {}, updateUserUI() {},
   safeSetItem() {}, safeSessionSet() {}, isStudentRole: () => true, isTeacherRole: () => false,
-  setTimeout(fn) { fn(); return 1; },
+  setTimeout(fn) { deferredWindowTimers.push(fn); return deferredWindowTimers.length; },
 };
 window.document = document;
 const context = {
   window, document, console, SupabaseDB, Map, Set, Promise, Array, Object, String, Number, RegExp, JSON, Math, Date,
   setTimeout: (fn) => { fn(); return 1; },
   setInterval: () => 1,
+  clearInterval: () => {},
   currentUser: null,
   currentClassIdForUser: null,
   assignmentsData: [],
@@ -177,10 +185,33 @@ assert.match(window.hvRenderQuizQuestion(refs[1], 1), /name="tf-3"/);
 assert.match(window.hvRenderQuizQuestion(refs[3], 3), /textarea name="essay-0"/);
 assert.equal(window.hvQuizIsAnswered(refs[1]), true);
 window.startSubmitFromAssignment('ASG_MIXED');
+while (deferredWindowTimers.length) deferredWindowTimers.shift()();
 assert.equal(runnerRoot.classList.contains('hidden'), false, 'Quiz assignments must open #hvQuizAttempt using lexical assignmentsData even when window.assignmentsData is empty.');
 assert.equal(document.body.classList.contains('hv-runner-open'), true);
+assert.equal(runnerRoot.parentElement, document.body, 'Exam Runner must be mounted directly under document.body, outside #tab-submit.');
+assert.equal(runnerRoot.style.display, 'flex');
+assert.equal(runnerRoot.style.zIndex, '2147483000');
+assert.equal(document.body.classList.contains('hv-focus'), false, 'opening the runner must disable body Focus Mode.');
+assert.equal(document.documentElement.classList.contains('hv-focus-mode'), false, 'opening the runner must disable documentElement Focus Mode.');
+assert.equal(focusBar.classList.contains('hidden'), true);
+assert.equal(focusBar.style.display, 'none');
 assert.equal(context.currentAssignmentContext, 'ASG_MIXED');
 assert.equal(window.currentAssignmentContext, 'ASG_MIXED');
+window.hvExitQuizRunner();
+assert.equal(focusBar.classList.contains('hidden'), false, 'leaving the runner must restore Focus Bar visibility.');
+assert.equal(focusBar.style.display, '', 'leaving the runner must clear the inline display override.');
+assert.equal(runnerRoot.classList.contains('hidden'), true);
+assert.equal(runnerRoot.style.display, 'none');
+// Rendering failures must restore the old submit UI and surface a toast instead of leaving a blank page.
+const originalRenderQuestion = window.hvRenderQuizQuestion;
+window.hvRenderQuizQuestion = function () { throw new Error('simulated renderer failure'); };
+assert.equal(window.hvStartQuizRunner('ASG_MIXED'), false);
+assert.equal(runnerRoot.classList.contains('hidden'), true, 'render failure must close the partially mounted runner.');
+assert.ok(toastLog.some(x => /simulated renderer failure/.test(x.message)), 'render failure must show a recoverable error toast.');
+while (deferredWindowTimers.length) deferredWindowTimers.shift()();
+assert.equal(document.body.classList.contains('hv-focus'), false, 'late Focus Mode callback must not re-hide the restored UI after a render error.');
+assert.equal(focusBar.style.display, '');
+window.hvRenderQuizQuestion = originalRenderQuestion;
 selected.delete('tf-2');
 assert.equal(window.hvQuizIsAnswered(refs[1]), false);
 selected.add('tf-2');
