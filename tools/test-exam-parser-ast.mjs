@@ -464,6 +464,12 @@ const publishBody=full.slice(full.indexOf('async function handleSaveAssignment')
 assert(publishBody.includes("await SupabaseDB.upsert('assignments',cloudRow)"),'Publishing must write the prepared payload to Supabase before changing local data.');
 assert(publishBody.includes('Assignment publish failed')&&publishBody.includes('Giao bài thất bại'),'Supabase write errors must be logged and shown to the teacher.');
 assert(publishBody.indexOf("await SupabaseDB.upsert('assignments',cloudRow)")<publishBody.indexOf('assignmentsData.unshift'),'Local state must update only after Supabase upsert succeeds.');
+assert(publishBody.includes('questions:hvExamBuildAssignmentQuestions()'),'Publishing a parser-built exam must persist its canonical questions array.');
+assert(full.includes('function hvExamBuildAssignmentQuestions()')&&full.includes('return hvExamStripStudentAnswerKeys(questions)'),'The stored questions array must have student answer keys stripped before reaching the learner view.');
+assert(full.includes('var classTeachersData ='),'The assignment page must defensively declare classTeachersData before any class/Realtime callback can run.');
+const indexHtml=fs.readFileSync(path.resolve(here,'../index.html'),'utf8'),serviceWorker=fs.readFileSync(path.resolve(here,'../sw.js'),'utf8');
+assert(indexHtml.includes('js/features/47-assignment-exam-sync.js?v=')&&serviceWorker.includes('47-assignment-exam-sync.js?v='),'The new Exam Runner/Auth/Realtime bridge must be loaded and precached.');
+assert(indexHtml.includes('content="6.2.5.18"')&&serviceWorker.includes("hv-6.2.5.18"),'The service-worker cache version must be bumped for the teacher and student clients.');
 assert(full.includes("await SupabaseDB.syncTable('assignments')")&&full.includes('},10000);'),'Student assignments must be refreshed periodically from the same secured Supabase view fallback.');
 // Suite 25 — Student visibility must distinguish an empty class from a legacy/stale Auth session.
 const accessCheckStart=full.indexOf('async function hvCheckStudentAssignmentAccess');

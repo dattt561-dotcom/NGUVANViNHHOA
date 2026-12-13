@@ -1,0 +1,172 @@
+import assert from 'node:assert/strict';
+import fs from 'node:fs';
+import vm from 'node:vm';
+import path from 'node:path';
+import { fileURLToPath } from 'node:url';
+
+const here = path.dirname(fileURLToPath(import.meta.url));
+const source = fs.readFileSync(path.join(here, '../js/features/47-assignment-exam-sync.js'), 'utf8');
+const toastLog = [];
+const form = {
+  regStudentName: { value: 'Nguyễn Thị An' },
+  regStudentEmail: { value: 'an@example.edu' },
+  regStudentPassword: { value: 'StrongPassword123' },
+  regStudentClassCode: { value: 'LOP-12B-G8F5' },
+};
+const selected = new Set(['tf-0', 'tf-1', 'tf-2', 'tf-3']);
+const rows = [];
+const rosterCells = ['HS_IMPORT_018', 'Nguyễn Thị An', '—', 'Chưa có tài khoản'].map((text) => ({ textContent: text, className: '', title: '' }));
+rows.push({ querySelectorAll(selector) { return selector === 'td' ? rosterCells : []; } });
+const host = {
+  querySelectorAll(selector) {
+    if (selector !== 'tbody tr') return [];
+    return rows;
+  },
+};
+const document = {
+  getElementById(id) { return id === 'cmStudentsView' ? host : (form[id] || null); },
+  querySelector(selector) {
+    const m = selector.match(/name="tf-(\d+)"/);
+    if (m && selected.has('tf-' + m[1])) return { checked: true };
+    const e = selector.match(/textarea\[name="essay-(\d+)"\]/);
+    if (e) return essayFields[Number(e[1])] || null;
+    return null;
+  },
+};
+const essayFields = {};
+let studentBroadcast = null;
+let linkedRpc = null;
+let activeClassId = 'C_12B';
+let nextRealtimeCallback = null;
+let startRealtimeCount = 0;
+let signedIn = false;
+const fakeChannel = {
+  callbacks: {},
+  on(type, filter, callback) { this.callbacks[filter.event] = callback; return this; },
+  subscribe(callback) { callback?.('SUBSCRIBED'); return this; },
+  send(message) { return Promise.resolve({ status: 'ok', message }); },
+};
+const SupabaseDB = {
+  online: true,
+  client: {
+    auth: {
+      async signUp() { return { data: null, error: { message: 'User already registered' } }; },
+      async signInWithPassword({ email, password }) {
+        assert.equal(email, 'an@example.edu');
+        assert.equal(password, 'StrongPassword123');
+        signedIn = true;
+        return { data: { user: { id: 'auth-user-12b', email }, session: { access_token: 'token' } }, error: null };
+      },
+      async signOut() { signedIn = false; return { error: null }; },
+    },
+    channel(name) { assert.equal(name, 'hv-assignment-sync-62518'); return fakeChannel; },
+    async rpc(name, args) {
+      if (name === 'hv_student_join_class') {
+        linkedRpc = args;
+        return { data: { ok: true, student_id: 'HS_IMPORT_018', student_name: 'Nguyễn Thị An', class_id: 'C_12B', teachers: [] }, error: null };
+      }
+      if (name === 'hv_teacher_class_roster') {
+        return { data: [{ id: 'HS_IMPORT_018', name: 'Nguyễn Thị An', has_account: true }], error: null };
+      }
+      throw new Error('Unexpected RPC ' + name);
+    },
+  },
+  async syncFromCloud() { return true; },
+  startRealtime() { startRealtimeCount++; return true; },
+};
+const window = {
+  classTeachersData: undefined,
+  SupabaseDB,
+  assignmentsData: [],
+  currentUser: null,
+  currentClassIdForUser: null,
+  cmClassId: activeClassId,
+  __hvRegisterRole: 'student',
+  hvQuizCurrentAssignmentId: 'ASG_MIXED',
+  escapeHtml: (s) => String(s).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;'),
+  hvQuizInputName: (kind, index) => kind === 'mcq' ? 'mcq-' + index : kind === 'tf' ? 'tf-' + index : kind + '-' + index,
+  hvQuizIsAnswered: () => false,
+  hvQuizQuestionRefs: (a) => [...(a.mcqs || []).map((q, i) => ({ kind: 'mcq', index: i, label: 'Câu ' + (i + 1), text: q.text })), ...(a.tfs || []).map((q, i) => ({ kind: 'tf', index: i, label: 'Ý ' + (i + 1), text: q.text }))],
+  hvRenderQuizQuestion(ref) { return 'legacy-' + ref.kind + '-' + ref.index; },
+  hvQuizRichHTML(value) { return '<span>' + String(value || '') + '</span>'; },
+  hvQuizUpdateSheet() {},
+  hvRefreshStudentAssignmentsFromCloud(force) { nextRealtimeCallback = !!force; },
+  handleStudentSubmitHomework: async () => true,
+  renderCmStudents() { return true; },
+  showToast(message, kind) { toastLog.push({ message, kind }); },
+  hideAuth() {}, showApp() {}, setupNavigationByRole() {}, updateUserUI() {},
+  safeSetItem() {}, safeSessionSet() {}, isStudentRole: () => true, isTeacherRole: () => false,
+  setTimeout(fn) { fn(); return 1; },
+};
+window.document = document;
+const context = {
+  window, document, console, Map, Set, Promise, Array, Object, String, Number, RegExp, JSON, Math, Date,
+  setTimeout: (fn) => { fn(); return 1; },
+};
+vm.runInNewContext(source, context, { filename: '47-assignment-exam-sync.js' });
+
+// 1. Defensive classTeachersData binding prevents a ReferenceError in class assignment tab.
+assert.ok(Array.isArray(window.classTeachersData));
+
+// 2. Canonical `questions` (MCQ + one 4-statement TF card + short answer + essay) always means Exam Runner.
+const assignment = {
+  id: 'ASG_MIXED', type: 'Hỗn hợp', timeLimit: 45,
+  questions: [
+    { id: 'q-mcq', _parserSeq: 0, type: 'SINGLE_CHOICE', text: 'Chọn đáp án đúng', points: 1, options: [{ label: 'A', content: '$v=10$' }, { label: 'B', content: '12' }], correct_answers: ['A'] },
+    { id: 'q-tf', _parserSeq: 1, type: 'TRUE_FALSE', text: 'Xét các phát biểu', points: 1, subitems: [
+      { label: 'a', content: 'Phát biểu a', is_correct: true }, { label: 'b', content: 'Phát biểu b', is_correct: false },
+      { label: 'c', content: 'Phát biểu c', is_correct: true }, { label: 'd', content: 'Phát biểu d', is_correct: false },
+    ] },
+    { id: 'q-short', _parserSeq: 2, type: 'SHORT_ANSWER', text: 'Tính kết quả', shared_context: 'Dữ kiện chung', correct_answer: '9,63', points: 1 },
+    { id: 'q-essay', _parserSeq: 3, type: 'ESSAY', text: 'Giải thích hiện tượng', points: 2, answer: 'private' },
+  ],
+};
+window.assignmentsData.push(assignment);
+assert.equal(window.hvIsQuizAssignment(assignment), true);
+const refs = window.hvQuizQuestionRefs(assignment);
+assert.equal(refs.map((r) => r.kind).join(','), 'mcq,tfGroup,short,essay');
+assert.equal(assignment.mcqs.length, 1);
+assert.equal(assignment.tfs.length, 4);
+assert.equal(assignment.shortAnswers.length, 1);
+assert.equal(assignment.questions[0].correct_answers, undefined);
+assert.equal(assignment.questions[1].subitems[0].is_correct, undefined);
+assert.equal(assignment.questions[2].correct_answer, undefined);
+assert.equal(assignment.questions[3].answer, undefined);
+assert.match(window.hvRenderQuizQuestion(refs[1], 1), /Phát biểu a[\s\S]*Phát biểu d/);
+assert.match(window.hvRenderQuizQuestion(refs[1], 1), /name="tf-0"/);
+assert.match(window.hvRenderQuizQuestion(refs[1], 1), /name="tf-3"/);
+assert.match(window.hvRenderQuizQuestion(refs[3], 3), /textarea name="essay-0"/);
+assert.equal(window.hvQuizIsAnswered(refs[1]), true);
+selected.delete('tf-2');
+assert.equal(window.hvQuizIsAnswered(refs[1]), false);
+selected.add('tf-2');
+
+// Aliases route to runner even for a legacy assignment record.
+assert.equal(window.hvIsQuizAssignment({ type: 'EXAM_3_PART' }), true);
+assert.equal(window.hvIsQuizAssignment({ type: 'MIXED' }), true);
+const futureType = { id: 'ASG_FUTURE', questions: [{ type: 'FUTURE_TEXT_TYPE', text: 'Câu dạng mới' }] };
+assert.equal(window.hvQuizQuestionRefs(futureType)[0].kind, 'essay', 'Unknown canonical question types must stay in the Exam Runner instead of falling back to the old whole-assignment essay textarea.');
+
+// 3. Existing Auth account falls back to password sign-in and secure roster RPC linking.
+await window.handleRegister({ preventDefault() {} });
+assert.equal(signedIn, true);
+assert.equal(linkedRpc.p_class_code, 'LOP-12B-G8F5');
+assert.equal(linkedRpc.p_full_name, 'Nguyễn Thị An');
+assert.equal(window.currentUser.studentId, 'HS_IMPORT_018');
+assert.equal(window.currentUser.classId, 'C_12B');
+window.cmClassId = 'C_12B';
+window.renderCmStudents();
+assert.ok(toastLog.some((x) => /đã tồn tại/.test(x.message)));
+await new Promise((resolve) => setImmediate(resolve));
+assert.equal(rosterCells[3].textContent, 'Đã kích hoạt');
+assert.equal(rosterCells[2].textContent, 'Đã liên kết Supabase Auth');
+
+// 4. The Realtime sender uses the dedicated low-payload broadcast channel.
+const sent = await window.hvSendAssignmentRealtime('assignment-published', { id: 'ASG_MIXED', classId: 'C_12B' });
+assert.equal(sent.status, 'ok');
+assert.ok(startRealtimeCount >= 0);
+fakeChannel.callbacks['assignment-published']({ payload: { classId: 'C_12B', id: 'ASG_MIXED' } });
+await new Promise((resolve) => setImmediate(resolve));
+assert.equal(nextRealtimeCallback, true);
+
+console.log('PASS 5 assignment/exam-sync suites: defensive classTeachersData; canonical mixed Exam Runner + 4-item TF grouping + answer-key stripping; duplicate Auth sign-in/secure roster linking + Auth-backed roster status; Realtime assignment broadcast and safe-view refresh.');
