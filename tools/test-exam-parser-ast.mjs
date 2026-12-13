@@ -469,8 +469,8 @@ assert(full.includes('function hvExamBuildAssignmentQuestions()')&&full.includes
 assert(full.includes('var classTeachersData ='),'The assignment page must defensively declare classTeachersData before any class/Realtime callback can run.');
 const indexHtml=fs.readFileSync(path.resolve(here,'../index.html'),'utf8'),serviceWorker=fs.readFileSync(path.resolve(here,'../sw.js'),'utf8');
 assert(indexHtml.includes('js/features/47-assignment-exam-sync.js?v=')&&serviceWorker.includes('47-assignment-exam-sync.js?v='),'The new Exam Runner/Auth/Realtime bridge must be loaded and precached.');
-assert(indexHtml.includes('content="6.2.5.18"')&&serviceWorker.includes("hv-6.2.5.18"),'The service-worker cache version must be bumped for the teacher and student clients.');
-assert(full.includes("await SupabaseDB.syncTable('assignments')")&&full.includes('},10000);'),'Student assignments must be refreshed periodically from the same secured Supabase view fallback.');
+assert(indexHtml.includes('content="6.2.5.19"')&&serviceWorker.includes("hv-6.2.5.19"),'The service-worker cache version must be bumped for the teacher and student clients.');
+assert(full.includes('loadStudentAssignments(classId)')&&full.includes('},10000);'),'Student assignments must be refreshed periodically from the same secured Supabase view fallback.');
 // Suite 25 — Student visibility must distinguish an empty class from a legacy/stale Auth session.
 const accessCheckStart=full.indexOf('async function hvCheckStudentAssignmentAccess');
 const accessCheckEnd=full.indexOf('function hvRenderStudentAssignmentAccessNotice',accessCheckStart);
@@ -496,7 +496,7 @@ assert((await makeAccessCheckContext({profileClass:'C_OLD_CLASS'}).__check(true)
 assert((await makeAccessCheckContext({role:'parent'}).__check(true)).includes('hồ sơ học sinh'),'A non-student profile cannot use the student assignment view.');
 const refreshBody=full.slice(full.indexOf('async function hvRefreshStudentAssignmentsFromCloud'),full.indexOf('(function hvInstallStudentAssignmentRefresh',full.indexOf('async function hvRefreshStudentAssignmentsFromCloud')));
 assert(refreshBody.includes('await hvCheckStudentAssignmentAccess(!!force)'),'Student refresh must verify Auth/profile/class binding before querying.');
-assert(refreshBody.includes("await SupabaseDB.syncTable('assignments')"),'Student refresh must use the secured assignments view through SupabaseDB.');
+assert(refreshBody.includes('await SupabaseDB.loadStudentAssignments(classId)'),'Student refresh must SELECT the secured class-filtered view directly from Supabase.');
 assert(!/\.from\(['"]assignments['"]\)/.test(refreshBody),'Student refresh must never read the teacher-only assignments table directly.');
 console.log('PASS 25 AST/UI suites: parser and two-column workspace preserved; assignment upsert/error handling; canonical class IDs; MIXED aliases; lean payload; secure student refresh and stale-auth diagnostics; 28 answer keys; KaTeX.'+(hvGridBundleTested?' Short-answer grid runtime also verified.':' Short-answer grid asset unchanged; runtime test skipped because that existing asset is not included in this patch workspace.'));
 

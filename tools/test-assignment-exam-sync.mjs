@@ -8,6 +8,9 @@ const here = path.dirname(fileURLToPath(import.meta.url));
 const source = fs.readFileSync(path.join(here, '../js/features/47-assignment-exam-sync.js'), 'utf8');
 const toastLog = [];
 const form = {
+  loginEmail: { value: 'an@example.edu' },
+  loginPassword: { value: 'StrongPassword123' },
+  loginRoleCode: { value: 'LOP-12B-G8F5' },
   regStudentName: { value: 'Nguyễn Thị An' },
   regStudentEmail: { value: 'an@example.edu' },
   regStudentPassword: { value: 'StrongPassword123' },
@@ -40,6 +43,7 @@ let activeClassId = 'C_12B';
 let nextRealtimeCallback = null;
 let startRealtimeCount = 0;
 let signedIn = false;
+let profileReads = 0;
 const fakeChannel = {
   callbacks: {},
   on(type, filter, callback) { this.callbacks[filter.event] = callback; return this; },
@@ -59,9 +63,20 @@ const SupabaseDB = {
       },
       async signOut() { signedIn = false; return { error: null }; },
     },
-    channel(name) { assert.equal(name, 'hv-assignment-sync-62518'); return fakeChannel; },
+    from(table) {
+      assert.equal(table, 'profiles');
+      return {
+        select() { return this; },
+        eq(column, value) { assert.equal(column, 'id'); assert.equal(value, 'auth-user-12b'); return this; },
+        async maybeSingle() {
+          profileReads++;
+          return { data: { id: 'auth-user-12b', role: 'student', email: 'an@example.edu', student_id: 'HS_IMPORT_018', class_id: 'C_12B', full_name: 'Nguyễn Thị An' }, error: null };
+        },
+      };
+    },
+    channel(name) { assert.equal(name, 'hv-assignment-sync-62519'); return fakeChannel; },
     async rpc(name, args) {
-      if (name === 'hv_student_join_class') {
+      if (name === 'claim_student_account') {
         linkedRpc = args;
         return { data: { ok: true, student_id: 'HS_IMPORT_018', student_name: 'Nguyễn Thị An', class_id: 'C_12B', teachers: [] }, error: null };
       }
@@ -82,6 +97,7 @@ const window = {
   currentClassIdForUser: null,
   cmClassId: activeClassId,
   __hvRegisterRole: 'student',
+  __hvLoginRole: 'student',
   hvQuizCurrentAssignmentId: 'ASG_MIXED',
   escapeHtml: (s) => String(s).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;'),
   hvQuizInputName: (kind, index) => kind === 'mcq' ? 'mcq-' + index : kind === 'tf' ? 'tf-' + index : kind + '-' + index,
@@ -102,6 +118,7 @@ window.document = document;
 const context = {
   window, document, console, Map, Set, Promise, Array, Object, String, Number, RegExp, JSON, Math, Date,
   setTimeout: (fn) => { fn(); return 1; },
+  setInterval: () => 1,
 };
 vm.runInNewContext(source, context, { filename: '47-assignment-exam-sync.js' });
 
@@ -152,6 +169,8 @@ await window.handleRegister({ preventDefault() {} });
 assert.equal(signedIn, true);
 assert.equal(linkedRpc.p_class_code, 'LOP-12B-G8F5');
 assert.equal(linkedRpc.p_full_name, 'Nguyễn Thị An');
+assert.equal(linkedRpc.p_email, 'an@example.edu');
+assert.equal(profileReads, 1, 'registration must re-read the cloud profile after claim');
 assert.equal(window.currentUser.studentId, 'HS_IMPORT_018');
 assert.equal(window.currentUser.classId, 'C_12B');
 window.cmClassId = 'C_12B';
@@ -161,6 +180,16 @@ await new Promise((resolve) => setImmediate(resolve));
 assert.equal(rosterCells[3].textContent, 'Đã kích hoạt');
 assert.equal(rosterCells[2].textContent, 'Đã liên kết Supabase Auth');
 
+
+// 3B. Existing student sign-in also claims the account and verifies profiles from Supabase.
+linkedRpc = null;
+profileReads = 1;
+await window.handleLogin({ preventDefault() {} });
+assert.equal(linkedRpc.p_full_name, 'Nguyễn Thị An');
+assert.equal(linkedRpc.p_class_code, 'LOP-12B-G8F5');
+assert.equal(linkedRpc.p_email, 'an@example.edu');
+assert.equal(profileReads, 3, 'login must verify profile before and after the atomic claim');
+
 // 4. The Realtime sender uses the dedicated low-payload broadcast channel.
 const sent = await window.hvSendAssignmentRealtime('assignment-published', { id: 'ASG_MIXED', classId: 'C_12B' });
 assert.equal(sent.status, 'ok');
@@ -169,4 +198,4 @@ fakeChannel.callbacks['assignment-published']({ payload: { classId: 'C_12B', id:
 await new Promise((resolve) => setImmediate(resolve));
 assert.equal(nextRealtimeCallback, true);
 
-console.log('PASS 5 assignment/exam-sync suites: defensive classTeachersData; canonical mixed Exam Runner + 4-item TF grouping + answer-key stripping; duplicate Auth sign-in/secure roster linking + Auth-backed roster status; Realtime assignment broadcast and safe-view refresh.');
+console.log('PASS 6 assignment/exam-sync suites: defensive classTeachersData; canonical mixed Exam Runner + 4-item TF grouping + answer-key stripping; duplicate Auth registration + claim_student_account/email/profile verification; Auth-backed roster status; student password login claim/profile verification; Realtime assignment broadcast and safe-view refresh.');
