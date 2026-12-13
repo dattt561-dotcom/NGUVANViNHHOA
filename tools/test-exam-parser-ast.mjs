@@ -42,7 +42,7 @@ vm.runInContext(parserSource+`\nglobalThis.__api={
   hvPdfColorHex,hvPdfDetectGridTables,hvPdfComposeScriptRuns,hvExamParseAnswerKey,hvExamToTF,
   hvExamExportGoogleFormsQuiz,hvExamMixVariants,hvExamExportRunner,hvOMMLNodeToLatex,hvExamStyles,
   hvExamSplitInlineOptions,hvExamTableLooksLikeAnswer,hvResolveZipPath,
-  hvCfbReadStream,hvMtefToLatex,hvMtefLegacyToLatex,hvExtractMtefLatex,hvExamRichHTML,hvExamStripStyle,hvExamSplitDocxParagraph,hvExamDisplayText
+  hvCfbReadStream,hvMtefToLatex,hvMtefLegacyToLatex,hvExtractMtefLatex,hvExamRichHTML,hvExamPreviewStemHTML,hvExamStripStyle,hvExamSplitDocxParagraph,hvExamDisplayText,hvExamTextRichHTML,hvRenderExamMath,hvExamQuestionStart,hvExamQuestionStartMatch,hvExamPostFlattenBlocks,hvExamMathSourceHTML
 };`,context);
 const api=context.__api;
 
@@ -209,7 +209,7 @@ assert.equal(api.hvMtefToLatex(Uint8Array.from([5,1,1,5,0,...cstrBytes('MathType
 // Suite 12 — No fake formula placeholders; real image tags render as real media, decoded OLE as math.
 assert.equal(api.hvExamStripStyle('[!m:$MathType_1$]'),'[img:$MathType_1$]');
 const formulaHtml=api.hvExamRichHTML('Công thức [img:$ole1$]',[{id:'ole1',mathLatex:'\\frac{x}{y}'}]);
-assert(formulaHtml.includes('<span class="hv-exam-math">$\\frac{x}{y}$</span>'));
+assert(formulaHtml.includes('<span class="hv-exam-math hv-exam-math-source" data-hv-display="0">$\\frac{x}{y}$</span>'));
 const imageHtml=api.hvExamRichHTML('[img:$img1$]',[{id:'img1',dataUrl:'data:image/png;base64,AAAA'}]);
 assert(imageHtml.includes('<img src="data:image/png;base64,AAAA"'));
 assert(!imageHtml.includes('Thiếu hình')&&!imageHtml.includes('Đối tượng nhúng'));
@@ -282,4 +282,82 @@ assert(orderedPdfParsed.answerMap.records.some(r=>r.number===1&&r.token==='B'),'
 const again=api.hvExamDeterministicParse(docx.text,{ast:docx.ast,tables:docx.tables});
 assert.deepEqual(Array.from(again.questions,q=>q.id),Array.from(parsed.questions,q=>q.id));
 assert(!/HVAIRouter|ai-orchestrator|fetch\s*\(/i.test(parserSource));
-console.log('PASS 15 AST suites: ordered DOCX/XML/OMML/vertAlign/textbox/anchors; MTEF v3/v4/v5/Equation Native; real image and formula rendering; hierarchical groups/TF cards; multi-source answers/conflicts; vertical/multi-code keys; PDF geometry; invariant auditor; canonical exporters; deterministic execution.');
+// Suite 16 — KaTeX source wrapping + renderToString on every dynamic question/option preview node.
+const mathRich=api.hvExamRichHTML('Từ thông $\\Phi=BScos\\alpha.$ và cảm ứng $\\dfrac{F}{I\\ell}$',[]);
+assert((mathRich.match(/hv-exam-math-source/g)||[]).length===2,'All inline dollar-delimited formulas in rich preview text must become renderable KaTeX nodes.');
+let katexCalls=[];context.window.katex={renderToString:(tex,opts)=>{katexCalls.push({tex,opts});return '<span class="katex">'+tex+'</span>';}};
+const renderNode={textContent:'$\\Phi=BScos\\alpha.$',dataset:{hvDisplay:'0'},innerHTML:'',classList:{remove(){},add(){}}};
+const renderRoot={textContent:'$\\Phi=BScos\\alpha.$',querySelector:()=>renderNode,querySelectorAll:()=>[renderNode]};
+assert.equal(await api.hvRenderExamMath(renderRoot),true,'Preview math rendering should run even when auto-render is not available.');
+assert.equal(katexCalls.length,1);assert.equal(katexCalls[0].tex,'\\Phi=BScos\\alpha.');assert(renderNode.innerHTML.includes('katex'));assert.equal(renderNode.dataset.hvRendered,'1');
+
+// Suite 17 — Lower-case prose mentioning "câu 18" is never a question boundary; question labels are case-sensitive.
+const examInstruction='PHẦN I. Thí sinh trả lời từ câu 1 đến câu 18. Mỗi câu hỏi thí sinh chỉ chọn một phương án.';
+assert.equal(api.hvExamQuestionStart(examInstruction),null,'Lower-case "câu 18" inside section instructions must not be classified as a question.');
+assert.equal(api.hvExamQuestionStartMatch(examInstruction),null);
+assert(api.hvExamQuestionStartMatch('Câu 18: Câu hỏi cuối')!==null);
+assert.equal(api.hvExamQuestionStartMatch('câu 18: chữ thường'),null,'Only uppercase Câu/Bài/Question starts are recognized.');
+
+// Suite 18 — Post-flatten splitting and floating picture transfer into Câu 12/Câu 13.
+const splitParagraph=api.hvExamSplitDocxParagraph('Câu 11: Thân câu 11. [img:$image12$]Câu 12: Thân câu 12.\n[img:$image13$]\nCâu 13: Thân câu 13.');
+
+assert(splitParagraph.some(x=>x.startsWith('Câu 11:'))&&splitParagraph.some(x=>x.startsWith('[img:$image12$] Câu 12:'))&&splitParagraph.some(x=>x.startsWith('[img:$image13$] Câu 13:')),'Images adjacent to the new question label must move forward with the new stem.');
+const movedImages=api.hvExamPostFlattenBlocks([{type:'paragraph',id:'q11',text:'Câu 11: Thân câu 11.'},{type:'paragraph',id:'img12',text:'[img:$image12$]'},{type:'paragraph',id:'q12',text:'Câu 12: Thân câu 12.'}]);
+assert.equal(movedImages.length,2);assert(movedImages[1].text.startsWith('[img:$image12$] Câu 12:'),'An anchor stored in a separate w:p must be attached to the next question.');
+
+// Suite 19 — Shared context is a separate QuestionGroup, not appended to the previous prompt.
+const sharedText='PHẦN I\nCâu 4: Câu trước.\nSử dụng thông tin sau cho Câu 5 và Câu 6:\n[img:$context$] Dữ liệu dùng chung.\nCâu 5: Câu năm.\nCâu 6: Câu sáu.';
+const sharedParsed=api.hvExamDeterministicParse(sharedText,{});
+const q4=sharedParsed.questions.find(q=>q.questionIndex===4),q5=sharedParsed.questions.find(q=>q.questionIndex===5),q6=sharedParsed.questions.find(q=>q.questionIndex===6);
+assert(!q4.text.includes('Sử dụng thông tin'),'Shared context must not leak into the previous question.');
+assert(q5.shared_context?.includes('Dữ liệu dùng chung')&&q6.shared_context?.includes('Dữ liệu dùng chung'),'Shared context must attach to both explicitly named questions.');
+assert(q5.shared_context.includes('[img:$context$]'),'Images preceding shared context must stay in that context.');
+
+// Suite 20 — Full 3-part/28-answer DOCX fixture; both answer tables immediately after ĐÁP ÁN are captured and resolved.
+const xmlEsc=s=>String(s).replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;');
+const pXml=t=>'<w:p><w:r><w:t>'+xmlEsc(t)+'</w:t></w:r></w:p>';
+const tblXml=rows=>'<w:tbl>'+rows.map(row=>'<w:tr>'+row.map(cell=>'<w:tc>'+pXml(cell)+'</w:tc>').join('')+'</w:tr>').join('')+'</w:tbl>';
+const mcqPairs=Array.from({length:18},(_,i)=>[String(i+1),String.fromCharCode(65+(i%4))]).flat();
+const tfKeys=['SĐĐS','ĐSSĐ','ĐSĐS','SSĐĐ'];
+const tfPairs=tfKeys.flatMap((v,i)=>[String(i+1),v]);
+const shortValues=['9,63','2,4','2,08','0,01','0,5','311'];
+const shortPairs=shortValues.flatMap((v,i)=>[String(i+1),v]);
+let fullXml='<w:document xmlns:w="w" xmlns:wp="wp" xmlns:a="a" xmlns:r="r"><w:body>'+pXml(examInstruction);
+for(let n=1;n<=18;n++){
+  if(n===12)fullXml+='<w:p><w:r><w:drawing><wp:anchor><wp:positionH><wp:posOffset>54565558318500</wp:posOffset></wp:positionH><a:blip r:embed="rIdQ12"/></wp:anchor></w:drawing></w:r><w:r><w:t>Câu 12: Thân câu 12.</w:t></w:r></w:p>';
+  else if(n===13)fullXml+='<w:p><w:r><w:drawing><wp:anchor><a:blip r:embed="rIdQ13"/></wp:anchor></w:drawing></w:r><w:r><w:t>Câu 13: Thân câu 13.</w:t></w:r></w:p>';
+  else fullXml+=pXml('Câu '+n+': Thân câu '+n+'.');
+  fullXml+=pXml('A. Alpha B. Beta C. Gamma D. Delta');
+}
+fullXml+=pXml('PHẦN II. Đúng sai')+pXml('Sử dụng thông tin sau cho Câu 1 và Câu 2:')+pXml('[Hình dùng chung]');
+for(let n=1;n<=4;n++)fullXml+=pXml('Câu '+n+': Đánh giá bốn nhận định.')+pXml('a) Mệnh đề a b) Mệnh đề b c) Mệnh đề c d) Mệnh đề d');
+fullXml+=pXml('PHẦN III. Trả lời ngắn')+pXml('Câu 1: Tính giá trị 1.')+pXml('Câu 2: Tính giá trị 2.')+pXml('Câu 3: Tính giá trị 3.')+pXml('Sử dụng thông tin sau cho Câu 4 và Câu 5:')+pXml('Dữ liệu chung cho phần III.')+pXml('Câu 4: Tính giá trị 4.')+pXml('Câu 5: Tính giá trị 5.')+pXml('Câu 6: Tính giá trị 6.')+pXml('HẾT')+pXml('ĐÁP ÁN')+tblXml([mcqPairs,tfPairs])+tblXml([shortPairs])+'</w:body></w:document>';
+const fullDocx=api.hvDocxXmlToBlocks(fullXml);
+assert.equal(fullDocx.tablesAfterDapAn.length,2,'Both w:tbl nodes after ĐÁP ÁN must be captured in body order.');
+const fullParsed=api.hvExamDeterministicParse(fullDocx.text,{ast:fullDocx.ast,tables:fullDocx.tables});
+assert.equal(fullParsed.questions.length,28,'Parser must keep 18 + 4 + 6 distinct questions.');
+assert.equal(fullParsed.questions.filter(q=>q.section_index===1&&['SINGLE_CHOICE','MULTIPLE_CHOICE'].includes(q.type)).length,18);
+assert.equal(fullParsed.questions.filter(q=>q.section_index===2&&q.type==='TRUE_FALSE').length,4);
+assert.equal(fullParsed.questions.filter(q=>q.section_index===3&&q.type==='SHORT_ANSWER').length,6);
+assert.equal(fullParsed.answerMap.records.length,28,'Two answer tables must resolve all 28 keys.');
+assert(fullParsed.questions.filter(q=>q.section_index===1).every(q=>q.correct_answers.length===1&&q.options.some(o=>o.is_correct)),'Every Part I card must have its matching option pre-ticked.');
+assert(fullParsed.questions.filter(q=>q.section_index===2).every(q=>q.subitems.length===4&&q.subitems.every(x=>typeof x.is_correct==='boolean')),'Every Part II card must tick all four a/b/c/d statements.');
+assert.deepEqual(Array.from(fullParsed.questions.filter(q=>q.section_index===3),q=>q.correct_answer),['9.63','2.4','2.08','0.01','0.5','311']);
+assert.equal(fullParsed.tableDiagnostics.answerTableCount,2);
+assert(!fullParsed.questions.find(q=>q.section_index===1&&q.questionIndex===11).text.includes('Câu 12'),'Question 11 must not consume Question 12.');
+assert(fullParsed.questions.some(q=>q.section_index===1&&q.questionIndex===12&&q.text.includes('[img:$rIdQ12$]')),'The image immediately before Câu 12 must be attached to Câu 12.');
+assert(!fullParsed.questions.find(q=>q.section_index===3&&q.questionIndex===3).text.includes('Sử dụng thông tin'),'Part III shared context must not remain attached to Câu 3.');
+assert(fullParsed.questions.find(q=>q.section_index===3&&q.questionIndex===4).shared_context?.includes('Dữ liệu chung'),'Part III shared context must attach to Câu 4 and Câu 5.');
+
+// Suite 21 — Shared context is displayed above each question stem in the left Preview and builder.
+const contextFirstHtml=api.hvExamPreviewStemHTML({text:'Câu 5: Bài toán dùng chung.',shared_context:'Sử dụng thông tin sau cho Câu 5 và Câu 6: [img:$shared$] Dữ liệu vật lí.'},[{id:'shared',dataUrl:'data:image/png;base64,AAAA'}]);
+assert(contextFirstHtml.indexOf('Sử dụng thông tin sau')>=0&&contextFirstHtml.indexOf('Sử dụng thông tin sau')<contextFirstHtml.indexOf('Câu 5:'),'Shared context must appear before the target question stem in the preview card.');
+assert(contextFirstHtml.includes('<img src="data:image/png;base64,AAAA"'),'Images embedded in shared context must render as real images.');
+assert.equal((full.match(/hvExamPreviewStemHTML\(q,hvAssignmentSourceImages\)/g)||[]).length,2,'Both MCQ/short-answer preview cards and TRUE_FALSE card overrides must use the same context-first renderer.');
+const mcqBuilderAt=full.indexOf('function renderMCQBuilder');
+const mcqBuilderEnd=full.indexOf('function renderTFBuilder',mcqBuilderAt);
+const mcqBuilderSource=full.slice(mcqBuilderAt,mcqBuilderEnd);
+assert(mcqBuilderSource.indexOf('q.sharedContext?')<mcqBuilderSource.indexOf('<div class="flex items-start gap-2">'),'The MCQ builder must show shared context before the question editor.');
+assert(full.includes('hvRenderExamMath(root);'),'The dynamically created Preview must trigger KaTeX rendering after cards are inserted.');
+
+console.log('PASS 21 AST/UI suites: ordered DOCX/XML/OMML/vertAlign/textbox/anchors; MTEF v3/v4/v5/Equation Native; real image and KaTeX rendering; question splitting and context-first cards; 28 answer keys; hierarchical groups/TF cards; PDF geometry; invariant auditor; canonical exporters; deterministic execution.');
