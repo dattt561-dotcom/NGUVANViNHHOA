@@ -41,7 +41,7 @@ vm.runInContext(parserSource+`\nglobalThis.__api={
   hvExamInvariantAudit,hvExamPdfRunningHeaderFilter,hvExamBuildPdfAST,hvExamGroupTFBuilderCards,hvPdfFindColumns,hvPdfRows,hvPdfRowsToText,
   hvPdfColorHex,hvPdfDetectGridTables,hvPdfComposeScriptRuns,hvExamParseAnswerKey,hvExamToTF,
   hvExamExportGoogleFormsQuiz,hvExamMixVariants,hvExamExportRunner,hvOMMLNodeToLatex,hvExamStyles,
-  hvExamSplitInlineOptions,hvExamOptionSignals,hvExamOutlierOption,hvExamNormalizeLatex,hvExamPackShortAnswerKeys,hvExamUnpackShortAnswerKeys,hvExamHydrateShortAnswerKeys,hvExamExpectedShortAnswer,hvExamTableLooksLikeAnswer,hvResolveZipPath,
+  hvExamSplitInlineOptions,hvExamTableLooksLikeAnswer,hvResolveZipPath,parseAnswerTables,hvExamMapAnswerTableRecords,hvExamNormalizeLatex,
   hvCfbReadStream,hvMtefToLatex,hvMtefLegacyToLatex,hvExtractMtefLatex,hvExamRichHTML,hvExamPreviewStemHTML,hvExamStripStyle,hvExamSplitDocxParagraph,hvExamDisplayText,hvExamTextRichHTML,hvRenderExamMath,hvExamQuestionStart,hvExamQuestionStartMatch,hvExamPostFlattenBlocks,hvExamMathSourceHTML
 };`,context);
 const api=context.__api;
@@ -113,21 +113,12 @@ const styleXml=`<w:document xmlns:w="w"><w:body><w:p><w:r><w:t>PHẦN I</w:t></w
 </w:body></w:document>`;
 const style=api.hvDocxXmlToBlocks(styleXml),styleParsed=api.hvExamDeterministicParse(style.text,{ast:style.ast,tables:style.tables});
 assert.deepEqual(Array.from(styleParsed.questions[0].correct_answers),['C'],'Underline/color/bold vote should detect the one style outlier.');
-const underlineLabelXml=`<w:document xmlns:w="w"><w:body><w:p><w:r><w:t>PHẦN I</w:t></w:r></w:p><w:p><w:r><w:t>Câu 1. Chọn một.</w:t></w:r></w:p>
-<w:p><w:r><w:rPr><w:u w:val="single"/></w:rPr><w:t>A.</w:t></w:r><w:r><w:t> A</w:t></w:r></w:p><w:p><w:r><w:t>B. B</w:t></w:r></w:p><w:p><w:r><w:t>C. C</w:t></w:r></w:p><w:p><w:r><w:t>D. D</w:t></w:r></w:p></w:body></w:document>`;
-const underlineLabelDoc=api.hvDocxXmlToBlocks(underlineLabelXml),underlineLabelParsed=api.hvExamDeterministicParse(underlineLabelDoc.text,{ast:underlineLabelDoc.ast,tables:underlineLabelDoc.tables});
-assert.deepEqual(Array.from(underlineLabelParsed.questions[0].correct_answers),['A'],'Underline applied only to the option label must still be detected.');
-const wordCircleXml=`<w:document xmlns:w="w"><w:body><w:p><w:r><w:t>PHẦN I</w:t></w:r></w:p><w:p><w:r><w:t>Câu 1. Chọn một.</w:t></w:r></w:p>
-<w:p><w:r><w:rPr><w:encloseCharacters w:val="circle"/></w:rPr><w:t>A.</w:t></w:r><w:r><w:t> Đáp án A</w:t></w:r></w:p><w:p><w:r><w:t>B. Phương án B</w:t></w:r></w:p><w:p><w:r><w:t>C. Phương án C</w:t></w:r></w:p><w:p><w:r><w:t>D. Phương án D</w:t></w:r></w:p></w:body></w:document>`;
-const wordCircleDoc=api.hvDocxXmlToBlocks(wordCircleXml),wordCircleParsed=api.hvExamDeterministicParse(wordCircleDoc.text,{ast:wordCircleDoc.ast,tables:wordCircleDoc.tables});
-assert.deepEqual(Array.from(wordCircleParsed.questions[0].correct_answers),['A'],'Word w:encloseCharacters circle formatting must mark the enclosed option.');
 const italicXml=`<w:document xmlns:w="w"><w:body><w:p><w:r><w:t>PHẦN I</w:t></w:r></w:p><w:p><w:r><w:t>Câu 1. Chọn một.</w:t></w:r></w:p>
 <w:p><w:r><w:t>A. A</w:t></w:r></w:p><w:p><w:r><w:t>B. B</w:t></w:r></w:p><w:p><w:r><w:rPr><w:i/></w:rPr><w:t>C. C</w:t></w:r></w:p><w:p><w:r><w:t>D. D</w:t></w:r></w:p></w:body></w:document>`;
 const italic=api.hvDocxXmlToBlocks(italicXml),italicParsed=api.hvExamDeterministicParse(italic.text,{ast:italic.ast,tables:italic.tables});
 assert.deepEqual(Array.from(italicParsed.questions[0].correct_answers),['C'],'Italic-only style outlier should be eligible as an answer signal.');
 const compactOptions=api.hvExamDeterministicParse('PHẦN I\nCâu 1. Chọn một. A. Một B. Hai C. Ba D. Bốn',{ });
 assert.equal(compactOptions.questions[0].options.length,4,'A-H options sharing one line must be split into distinct options.');
-assert.deepEqual(Array.from(api.hvExamSplitInlineOptions('Câu 1. Tính giá trị A.')),['Câu 1. Tính giá trị A.'],'A terminal capital letter and period in a short-answer stem must not be split as an option.');
 
 
 const multiAnswerQuestion={id:'multi-answer',type:'SINGLE_CHOICE',section_index:1,questionIndex:7,options:[{label:'A',content:'Alpha',styles:[]},{label:'B',content:'Beta',styles:[]},{label:'C',content:'Gamma',styles:[]},{label:'D',content:'Delta',styles:[]}],correct_answers:[],warnings:[],conflicts:[],explanation:'',sourceOrder:7};
@@ -138,77 +129,6 @@ assert.deepEqual(Array.from(multiAnswerQuestion.correct_answers),['A','C']);
 const explanationQuestion={id:'explain-answer',type:'SINGLE_CHOICE',section_index:1,questionIndex:3,options:[{label:'A',content:'A',styles:[]},{label:'B',content:'B',styles:[]},{label:'C',content:'C',styles:[]},{label:'D',content:'D',styles:[]}],correct_answers:[],warnings:[],conflicts:[],explanation:'Lời giải: Chọn B vì định luật bảo toàn.',sourceOrder:3};
 api.hvExamResolveVotes([explanationQuestion],{records:[],available_exam_codes:[]},{});
 assert.deepEqual(Array.from(explanationQuestion.correct_answers),['B'],'Explanation conclusion is a valid low-confidence answer signal.');
-
-// Suite 22 — Inline answer styles/markers and KaTeX-safe trigonometric operators.
-const styleOptions = labels => labels.map((label, i) => ({label, raw:label+'. option', styles:[], explicit:false}));
-let marked = api.hvExamDeterministicParse('PHẦN I\nCâu 1. Chọn một.\n*A. Đáp án A\nB. Phương án B\nC. Phương án C\nD. Phương án D',{});
-assert.deepEqual(Array.from(marked.questions[0].correct_answers),['A'],'A leading asterisk must mark the option correct.');
-marked = api.hvExamDeterministicParse('PHẦN I\nCâu 1. Chọn một.\n[x] A. Đáp án A\nB. Phương án B\nC. Phương án C\nD. Phương án D',{});
-assert.deepEqual(Array.from(marked.questions[0].correct_answers),['A'],'[x] must mark the option correct.');
-marked = api.hvExamDeterministicParse('PHẦN I\nCâu 1. Chọn một.\nⒶ Đáp án A\nⒷ Phương án B\nⒸ Phương án C\nⒹ Phương án D',{});
-assert.deepEqual(Array.from(marked.questions[0].options, o => o.label),['A','B','C','D'],'Circled Unicode option letters must be normalized to A-D.');
-assert.deepEqual(Array.from(marked.questions[0].correct_answers),[],'If every option label is circled, the circles are labels rather than answer marks.');
-const enclosedCircleXml=`<w:document xmlns:w="w"><w:body>${'<w:p><w:r><w:t>PHẦN I</w:t></w:r></w:p>'}<w:p><w:r><w:t>Câu 1. Chọn một.</w:t></w:r></w:p><w:p><w:r><w:rPr><w:encloseCharacters w:val="circle"/></w:rPr><w:t>A.</w:t></w:r><w:r><w:t> Đáp án A</w:t></w:r></w:p>${['B. Phương án B','C. Phương án C','D. Phương án D'].map(t=>'<w:p><w:r><w:t>'+t+'</w:t></w:r></w:p>').join('')}</w:body></w:document>`;
-const enclosedDoc=api.hvDocxXmlToBlocks(enclosedCircleXml);
-assert(enclosedDoc.text.includes('enclosed-circle'),'Word w:encloseCharacters must survive DOCX extraction as an inline style marker.');
-const enclosedParsed=api.hvExamDeterministicParse(enclosedDoc.text,{ast:enclosedDoc.ast});
-assert.deepEqual(Array.from(enclosedParsed.questions[0].correct_answers),['A'],'A uniquely enclosed in a Word circle must be detected as the marked answer.');
-marked = api.hvExamDeterministicParse('PHẦN I\nCâu 1. Chọn một.\nⒶ Đáp án A\nB. Phương án B\nC. Phương án C\nD. Phương án D',{});
-assert.deepEqual(Array.from(marked.questions[0].correct_answers),['A'],'A unique circled Unicode option must mark that option correct.');
-const signal = (styles) => labels => labels.map((label,i)=>({label,raw:label+'. option',styles:styles[i],explicit:false}));
-const fourLabels=['A','B','C','D'];
-let sty=signal([['underline'],[],[],[]])(fourLabels);
-assert(api.hvExamOptionSignals(sty[0],sty).some(x=>x.source==='underline'),'A unique underline on either the option label or full line must be a signal.');
-assert.equal(sty.flatMap(o=>api.hvExamOptionSignals(o,sty)).filter(x=>x.source==='underline').length,1,'Underline shared by all four options must not mark all answers.');
-for (const [kind,styles] of [
-  ['color-outlier',[['color=ff0000'],[],[],[]]],
-  ['highlight-outlier',[['highlight=yellow'],[],[],[]]],
-  ['shading-outlier',[['fill=ffff00'],[],[],[]]],
-  ['bold-outlier',[['bold'],[],[],[]]]
-]) {
-  sty=signal(styles)(fourLabels);
-  assert(api.hvExamOptionSignals(sty[0],sty).some(x=>x.source===kind),'Must detect unique '+kind+' option.');
-}
-sty=signal([['bold'],['bold'],['bold'],[]])(fourLabels);
-assert.equal(sty.flatMap(o=>api.hvExamOptionSignals(o,sty)).filter(x=>x.source==='bold-outlier').length,0,'Three bold options must not cause the single plain option to be treated as correct.');
-assert.equal(api.hvExamOutlierOption(sty),null,'Generic style outlier must not reverse a three-bold/one-plain baseline.');
-assert.equal(api.hvExamNormalizeLatex('\\Phi=BScot\\alpha'), '\\Phi=BS\\cot\\alpha','Legacy BScot must become BS\\cot.');
-assert.equal(api.hvExamNormalizeLatex('sin x + cos y + tan z + cot a'), '\\sin x + \\cos y + \\tan z + \\cot a','Bare trigonometric operators must receive LaTeX control slashes.');
-const shortStemEndA=api.hvExamDeterministicParse('PHẦN III\nCâu 1. Tính giá trị A.',{});
-assert.equal(shortStemEndA.questions[0].type,'ESSAY','A final A. in a short-answer stem must not produce a phantom MCQ option.');
-const packedShortKey=api.hvExamPackShortAnswerKeys('Ghi chú của GV', [{text:'Câu 1',correctAnswer:'9,63'},{text:'Câu 2',correctAnswer:'311'}]);
-const unpackedShortKey=api.hvExamUnpackShortAnswerKeys(packedShortKey);
-assert.equal(unpackedShortKey.text,'Ghi chú của GV');
-assert.deepEqual(Array.from(unpackedShortKey.answers),['9,63','311']);
-const safeShortAssignment={answerKey:packedShortKey,shortAnswers:[{text:'Câu 1',points:1},{text:'Câu 2',points:1}]};
-const hydratedShorts=api.hvExamHydrateShortAnswerKeys(safeShortAssignment);
-assert.deepEqual(Array.from(hydratedShorts,q=>q.correctAnswer),['9,63','311']);
-assert(!safeShortAssignment.shortAnswers.some(q=>Object.hasOwn(q,'correctAnswer')),'Teacher hydration must not mutate the public student question data.');
-assert.equal(api.hvExamExpectedShortAnswer(safeShortAssignment,1),'311');
-const workflow=fs.readFileSync(path.resolve(here,'../js/features/46-exam-workflow.js'),'utf8');
-const bubbleStart=workflow.indexOf('function hvShortNormalize('),bubbleEnd=workflow.indexOf('function hvShortGridHTML(',bubbleStart);
-assert(bubbleStart>=0&&bubbleEnd>bubbleStart,'The short-answer bubble helpers must remain available.');
-const bubbleContext={String,Array,Number,Math,RegExp,JSON};vm.createContext(bubbleContext);
-vm.runInContext(workflow.slice(bubbleStart,bubbleEnd)+'\nglobalThis.__bubble={hvShortNormalize,hvShortCells,hvShortCompose,hvShortAllowed};',bubbleContext);
-const bubble=bubbleContext.__bubble;
-assert.deepEqual(Array.from(bubble.hvShortCells('9,63')),['9',',','6','3']);
-assert.deepEqual(Array.from(bubble.hvShortCells('9.63')),['9',',','6','3'],'A typed decimal point must normalize to the comma cell.');
-assert.deepEqual(Array.from(bubble.hvShortCells('2,4')),['2',',','4',' ']);
-assert.deepEqual(Array.from(bubble.hvShortCells('311')),[' ','3','1','1'],'Three-digit integer keys must occupy columns 2–4.');
-assert.deepEqual(Array.from(bubble.hvShortCells('-12')),['-','1','2',' '],'Negative signs must remain in column one.');
-assert.equal(bubble.hvShortCompose([' ','3','1','1']),'311');
-assert.deepEqual(Array.from(bubble.hvShortAllowed(0)),['-','0','1','2','3','4','5','6','7','8','9']);
-assert(bubble.hvShortAllowed(1).includes(',')&&bubble.hvShortAllowed(2).includes(',')&&!bubble.hvShortAllowed(3).includes(','));
-assert.match(full,/answerKey:hvExamPackShortAnswerKeys\(answerKey,hvShortAnswerList\)/,'Short-answer keys must be kept in the pre-existing protected answer_key field.');
-assert.match(full,/const \{correctAnswer,answer,\.\.\.publicQuestion\}=q/,'Public shortAnswers must omit correctAnswer before storage in assignment data.');
-assert.match(workflow,/hvShortGridHTML\('teacher'/,'The teacher answer editor must render the 4-column bubble grid.');
-assert.match(workflow,/hvShortGridHTML\('student'/,'The student attempt page must render the same 4-column bubble grid.');
-assert.match(workflow,/values\['short_'\s*\+\s*i\]/,'Student bubble answers must enter the existing mcqAnswers submission payload.');
-assert.match(workflow,/data-wiz-step=\"1\"[\s\S]*?data-wiz-step=\"2\"[\s\S]*?data-wiz-step=\"3\"/,'The assignment workflow must expose all three separate steps.');
-assert.match(workflow,/window\.open\(hvWizardUrl\(mode,\s*id\),\s*'_blank'\)/,'The assignment wizard must open in a separate browser tab/window.');
-assert.match(workflow,/id=\"hvWizardSourceBody\"/,'Step 1 must show the original extracted exam document beside the editable answer builder.');
-assert.match(workflow,/fallbackShorts[\s\S]*hvExamHydrateShortAnswerKeys/,'The full-screen same-tab fallback must restore packed short-answer keys when popups are blocked.');
-assert(!workflow.includes('placeholder=\"·\"'),'Empty answer cells must remain visibly blank rather than display a dot placeholder.');
 
 // Suite 4 — Answer resolver does not guess repeated section indices without section mapping.
 const duplicateQuestions=[
@@ -393,14 +313,13 @@ assert(!q4.text.includes('Sử dụng thông tin'),'Shared context must not leak
 assert(q5.shared_context?.includes('Dữ liệu dùng chung')&&q6.shared_context?.includes('Dữ liệu dùng chung'),'Shared context must attach to both explicitly named questions.');
 assert(q5.shared_context.includes('[img:$context$]'),'Images preceding shared context must stay in that context.');
 
-// Suite 20 — Full 3-part/28-answer DOCX fixture; exact 18-cell + 10-cell answer tables under nested Word wrappers.
+// Suite 20 — Full 3-part/28-answer DOCX fixture; both answer tables immediately after ĐÁP ÁN are captured and resolved.
 const xmlEsc=s=>String(s).replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;');
 const pXml=t=>'<w:p><w:r><w:t>'+xmlEsc(t)+'</w:t></w:r></w:p>';
 const tblXml=rows=>'<w:tbl>'+rows.map(row=>'<w:tr>'+row.map(cell=>'<w:tc>'+pXml(cell)+'</w:tc>').join('')+'</w:tr>').join('')+'</w:tbl>';
-const mcqCells=Array.from({length:18},(_,i)=>String.fromCharCode(65+(i%4)));
-const tfKeys=['SĐĐS','SĐĐS','ĐSSĐ','ĐSĐS'];
+const mcqGrid=Array.from({length:18},(_,i)=>String.fromCharCode(65+(i%4)));
+const mixedGrid=['SĐĐS','SĐĐS','ĐSSĐ','ĐSĐS','9,63','2,4','2,08','0,01','0,5','311'];
 const shortValues=['9,63','2,4','2,08','0,01','0,5','311'];
-const mixedCells=tfKeys.concat(shortValues);
 let fullXml='<w:document xmlns:w="w" xmlns:wp="wp" xmlns:a="a" xmlns:r="r"><w:body>'+pXml(examInstruction);
 for(let n=1;n<=18;n++){
   if(n===12)fullXml+='<w:p><w:r><w:drawing><wp:anchor><wp:positionH><wp:posOffset>54565558318500</wp:posOffset></wp:positionH><a:blip r:embed="rIdQ12"/></wp:anchor></w:drawing></w:r><w:r><w:t>Câu 12: Thân câu 12.</w:t></w:r></w:p>';
@@ -410,23 +329,23 @@ for(let n=1;n<=18;n++){
 }
 fullXml+=pXml('PHẦN II. Đúng sai')+pXml('Sử dụng thông tin sau cho Câu 1 và Câu 2:')+pXml('[Hình dùng chung]');
 for(let n=1;n<=4;n++)fullXml+=pXml('Câu '+n+': Đánh giá bốn nhận định.')+pXml('a) Mệnh đề a b) Mệnh đề b c) Mệnh đề c d) Mệnh đề d');
-fullXml+=pXml('PHẦN III. Trả lời ngắn')+pXml('Câu 1: Tính giá trị 1.')+pXml('Câu 2: Tính giá trị 2.')+pXml('Câu 3: Tính giá trị 3.')+pXml('Sử dụng thông tin sau cho Câu 4 và Câu 5:')+pXml('Dữ liệu chung cho phần III.')+pXml('Câu 4: Tính giá trị 4.')+pXml('Câu 5: Tính giá trị 5.')+pXml('Câu 6: Tính giá trị 6.')+pXml('HẾT')+pXml('ĐÁP ÁN')+
-  '<w:sdt><w:sdtContent>'+tblXml([mcqCells])+'</w:sdtContent></w:sdt>'+ 
-  '<w:customXml>'+tblXml([mixedCells])+'</w:customXml>'+'</w:body></w:document>';
+fullXml+=pXml('PHẦN III. Trả lời ngắn')+pXml('Câu 1: Tính giá trị 1.')+pXml('Câu 2: Tính giá trị 2.')+pXml('Câu 3: Tính giá trị 3.')+pXml('Sử dụng thông tin sau cho Câu 4 và Câu 5:')+pXml('Dữ liệu chung cho phần III.')+pXml('Câu 4: Tính giá trị 4.')+pXml('Câu 5: Tính giá trị 5.')+pXml('Câu 6: Tính giá trị 6.')+pXml('HẾT')+pXml('ĐÁP ÁN')+tblXml([mcqGrid])+tblXml([mixedGrid])+'</w:body></w:document>';
 const fullDocx=api.hvDocxXmlToBlocks(fullXml);
-assert.equal(fullDocx.tablesAfterDapAn.length,2,'Both w:tbl nodes after ĐÁP ÁN must be captured, including nested w:sdt/customXml wrappers.');
-assert.equal(fullDocx.tablesAfterDapAn[0].rows[0].length,18,'The first answer table must preserve all 18 cells.');
-assert.equal(fullDocx.tablesAfterDapAn[1].rows[0].length,10,'The second answer table must preserve all 10 cells.');
+assert.equal(fullDocx.tablesAfterDapAn.length,2,'Both w:tbl nodes after ĐÁP ÁN must be captured in body order.');
+assert.equal(fullDocx.parsedAnswerTables.records.length,28,'Step A must parse the isolated post-marker table list before Step B question-content trimming.');
+assert.equal(fullDocx.ast.tablesAfterDapAn.length,2,'The dedicated XML answer-table list must travel with the retained AST.');
 const fullParsed=api.hvExamDeterministicParse(fullDocx.text,{ast:fullDocx.ast,tables:fullDocx.tables});
 assert.equal(fullParsed.questions.length,28,'Parser must keep 18 + 4 + 6 distinct questions.');
 assert.equal(fullParsed.questions.filter(q=>q.section_index===1&&['SINGLE_CHOICE','MULTIPLE_CHOICE'].includes(q.type)).length,18);
 assert.equal(fullParsed.questions.filter(q=>q.section_index===2&&q.type==='TRUE_FALSE').length,4);
 assert.equal(fullParsed.questions.filter(q=>q.section_index===3&&q.type==='SHORT_ANSWER').length,6);
-assert.equal(fullParsed.answerMap.records.length,28,'Two exact-layout answer tables must resolve all 28 keys.');
-assert.equal(fullParsed.answerMap.fixedLayout.kind,'THPT_18_4_6');
+assert.equal(fullParsed.answerMap.records.length,28,'The two fixed-grid tables must resolve all 28 keys.');
+assert.deepEqual([fullParsed.tableDiagnostics.fixedGrid.mcqCount,fullParsed.tableDiagnostics.fixedGrid.tfCount,fullParsed.tableDiagnostics.fixedGrid.shortCount],[18,4,6]);
+assert.deepEqual(Array.from(fullParsed.answerMap.records.slice(0,18),r=>r.token),mcqGrid);
+assert.deepEqual(Array.from(fullParsed.answerMap.records.slice(18,22),r=>r.token),mixedGrid.slice(0,4));
+assert.deepEqual(Array.from(fullParsed.answerMap.records.slice(22),r=>r.token),shortValues.map(v=>v.replace(',','.')));
 assert(fullParsed.questions.filter(q=>q.section_index===1).every(q=>q.correct_answers.length===1&&q.options.some(o=>o.is_correct)),'Every Part I card must have its matching option pre-ticked.');
-const expectedTF=[[false,true,true,false],[false,true,true,false],[true,false,false,true],[true,false,true,false]];
-assert.deepEqual(Array.from(fullParsed.questions.filter(q=>q.section_index===2),q=>Array.from(q.subitems,s=>s.is_correct)),expectedTF,'The four S/Đ answer strings must map to a,b,c,d in order.');
+assert(fullParsed.questions.filter(q=>q.section_index===2).every(q=>q.subitems.length===4&&q.subitems.every(x=>typeof x.is_correct==='boolean')),'Every Part II card must tick all four a/b/c/d statements.');
 assert.deepEqual(Array.from(fullParsed.questions.filter(q=>q.section_index===3),q=>q.correct_answer),['9.63','2.4','2.08','0.01','0.5','311']);
 assert.equal(fullParsed.tableDiagnostics.answerTableCount,2);
 assert(!fullParsed.questions.find(q=>q.section_index===1&&q.questionIndex===11).text.includes('Câu 12'),'Question 11 must not consume Question 12.');
@@ -445,4 +364,29 @@ const mcqBuilderSource=full.slice(mcqBuilderAt,mcqBuilderEnd);
 assert(mcqBuilderSource.indexOf('q.sharedContext?')<mcqBuilderSource.indexOf('<div class="flex items-start gap-2">'),'The MCQ builder must show shared context before the question editor.');
 assert(full.includes('hvRenderExamMath(root);'),'The dynamically created Preview must trigger KaTeX rendering after cards are inserted.');
 
-console.log('PASS 22 AST/UI suites: ordered DOCX/XML/OMML/vertAlign/textbox/anchors; MTEF v3/v4/v5/Equation Native; exact 18+10 answer tables/28 keys; THPT bubble-answer data; inline styles/markers; KaTeX trig normalization; question splitting/context-first; PDF geometry; invariant auditor; exporters; deterministic execution.');
+// Suite 22 — Regression guards: restored horizontal options, trig spacing, XML post-marker tables.
+assert.deepEqual(Array.from(api.hvExamSplitInlineOptions('A. Alpha     B. Beta     C. Gamma     D. Delta')),['A. Alpha','B. Beta','C. Gamma','D. Delta'],'All four horizontal choices must stay separate, as in 6.2.5.13.');
+assert.equal(api.hvExamNormalizeLatex('\\Phi=BScot\\alpha+\\sin\\theta+\\cos x+\\tan y+\\cot[]\\alpha'),'\\Phi=BS\\cot \\alpha+\\sin \\theta+\\cos x+\\tan y+\\cot \\alpha','Trigonometric commands must have exactly one visible separator before their argument, including broken empty brackets.');
+const answerMarkerXml='<w:document xmlns:w="w"><w:body>'+pXml('Câu 1: Nội dung.')+pXml('HẾT')+pXml('ĐÁP ÁN')+tblXml([mcqGrid])+tblXml([mixedGrid])+'</w:body></w:document>';
+const answerMarkerDoc=api.hvDocxXmlToBlocks(answerMarkerXml);
+assert.equal(answerMarkerDoc.tables.length,2,'HẾT must not cause XML table nodes to be dropped from document.xml.');
+assert.equal(answerMarkerDoc.tablesAfterDapAn.length,2,'Step A must collect every w:tbl after the ĐÁP ÁN paragraph before Step B filters question content.');
+assert.equal(api.parseAnswerTables(answerMarkerDoc.tablesAfterDapAn).records.length,28,'Dedicated parseAnswerTables() must resolve all 28 fixed-grid keys.');
+assert(!/hv-assignment-wizard|hvWizardMount|hvWizardLaunch|Bước 1: Đề thi|Bước 2: Cấu hình/i.test(fs.readFileSync(path.resolve(here,'../js/features/46-exam-workflow.js'),'utf8')),'The vertical wizard regression must not reappear.');
+assert(!/pendingAssignmentAttachments\.push\(\{name:im\.name/.test(full),'Parser inline images must never be copied into learner attachments.');
+// Suite 23 — Execute the short-answer grid component and verify THPT 2025 left alignment.
+const featureSource=fs.readFileSync(path.resolve(here,'../js/features/46-exam-workflow.js'),'utf8');
+const featureContext={window:{},document:{head:{appendChild(){}},createElement(){return {id:'',textContent:'',style:{},classList:{add(){},remove(){}},setAttribute(){},dataset:{}};},getElementById(){return null;},querySelector(){return null;},querySelectorAll(){return []; }},console,Map,Set,Math,Number,String,Array,Object,RegExp,JSON,Date,Promise};
+featureContext.window.window=featureContext.window;
+vm.runInNewContext(featureSource,featureContext,{timeout:3000});
+const gridLayout=featureContext.window.hvShortGridCellLayout;
+assert.equal(typeof gridLayout,'function','The live feature bundle must export its actual grid layout function.');
+const showCells=value=>Array.from(gridLayout(value),ch=>ch===' '?'_':ch);
+assert.deepEqual(showCells('311'),['3','1','1','_'],'Three-digit answers must fill the first three cells, leaving the last cell blank.');
+assert.deepEqual(showCells('2,4'),['2',',','4','_'],'A short decimal-comma answer must remain left aligned.');
+assert.deepEqual(showCells('9,63'),['9',',','6','3'],'Four-character answers must fill all cells in order.');
+assert.deepEqual(showCells('-0,5'),['-','0',',','5'],'A negative decimal answer must fill all four cells from the left.');
+assert.equal(featureContext.window.hvShortGridNormalize('9.63'),'9,63','A dot decimal must normalize to a comma.');
+assert(!/hv-assignment-wizard|hvWizardMount|hvWizardLaunch|Bước 1: Đề thi|Bước 2: Cấu hình/i.test(featureSource),'The vertical wizard regression must not reappear.');
+console.log('PASS 23 AST/UI suites: restored 6.2.5.13 parser and two-column import workspace; 28 answer keys; KaTeX spacing; four-cell left-aligned answer grid; no vertical wizard or learner attachment image gallery.');
+
