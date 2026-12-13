@@ -22,10 +22,11 @@ function saveGeminiConfig(){ const k=document.getElementById('geminiApiKeyInput'
 async function testGeminiConfig(){ const st=document.getElementById('geminiStatus'); st.innerHTML='<span class="text-cyan-700"><i class="fa-solid fa-circle-notch fa-spin"></i> Đang test...</span>'; try{ const r=await GeminiAI.generate({prompt:'Trả lời đúng 1 từ: OK',temperature:0,maxTokens:5}); st.innerHTML=`<span class="text-emerald-700 font-bold"><i class="fa-solid fa-check-circle"></i> OK! "${escapeHtml(r.substring(0,30))}"</span>`; SoundEngine.play('success'); }catch(e){ st.innerHTML=`<span class="text-rose-600 font-bold">${escapeHtml(e.message)}</span>`; SoundEngine.play('error'); } }
 
 /* ========== AUTH HELPERS ========== */
-function isSuperAdmin(){return currentUser&&currentUser.role==='superadmin';}
-function isTeacherRole(){return currentUser&&(currentUser.role==='teacher'||currentUser.role==='superadmin');}
-function isStudentRole(){return currentUser&&currentUser.role==='student';}
-function isParentRole(){return currentUser&&currentUser.role==='parent';}
+function hvAuthCurrentUser(){return (typeof currentUser!=='undefined'&&currentUser)||window.currentUser||null;}
+function isSuperAdmin(){const u=hvAuthCurrentUser();return !!(u&&u.role==='superadmin');}
+function isTeacherRole(){const u=hvAuthCurrentUser();return !!(u&&(u.role==='teacher'||u.role==='superadmin'));}
+function isStudentRole(){const u=hvAuthCurrentUser();return !!(u&&u.role==='student');}
+function isParentRole(){const u=hvAuthCurrentUser();return !!(u&&u.role==='parent');}
 function parseTeacherCode(code){code=String(code||'').toLowerCase().trim();if(!code)return{valid:false};if(code===SUPER_ADMIN_CODE)return{valid:true,role:'superadmin',teacherCode:'bogiaoduc'};const m=code.match(/^bogiaoduc(\d+)$/);if(m)return{valid:true,role:'teacher',teacherCode:code};return{valid:false};}
 function getTeacherByCode(code){if(!code)return null;const r=getTeacherRegistry();return r[code]||DEFAULT_TEACHERS[code]||null;}
 function getTeacherName(code){const t=getTeacherByCode(code);return t?t.name:'Giáo viên';}

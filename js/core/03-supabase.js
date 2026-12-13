@@ -304,8 +304,15 @@ const SupabaseDB = {
         }; },
         assignments(a){
             const rest = Object.assign({}, a);
-            ['id','title','topic','type','classId','teacherCode','answerKey','rubricGuide','deadline','attachments','createdBy','createdAt','questions','examConfig','assignmentType','assignment_type','exam_config'].forEach(function(k){ delete rest[k]; });
-            const examConfig=a.examConfig || a.exam_config || {timeLimit:Number(a.timeLimit)||0,allowLate:!!a.allowLate};
+            ['id','title','topic','type','classId','teacherCode','answerKey','rubricGuide','deadline','attachments','createdBy','createdAt','questions','examConfig','assignmentType','assignment_type','exam_config','sourceImages','sourceImageRefs'].forEach(function(k){ delete rest[k]; });
+            const baseConfig=a.examConfig || a.exam_config || {};
+            const sourceImageRefs=Object.assign({},baseConfig.sourceImageRefs||{},a.sourceImageRefs||{});
+            let sourceImages=Array.isArray(baseConfig.sourceImages)?baseConfig.sourceImages.slice(): (Array.isArray(a.sourceImages)?a.sourceImages.slice():[]);
+            if(!sourceImages.length&&Object.keys(sourceImageRefs).length){
+                sourceImages=Object.keys(sourceImageRefs).map(function(id){const value=sourceImageRefs[id];return typeof value==='string'?{id:String(id),parserImageId:String(id),path:value,bucket:'assessment-files'}:Object.assign({id:String(id),parserImageId:String(id),bucket:'assessment-files'},value||{});});
+            }
+            const safeSourceImages=sourceImages.filter(function(im){return im&&String(im.id||im.parserImageId||'')&&String(im.path||im.url||im.src||im.dataUrl||'')&&!/\.wmf(?:$|[?#])/i.test(String(im.name||im.path||''))&&!/wmf/i.test(String(im.type||''));}).map(function(im){return {id:String(im.id||im.parserImageId),parserImageId:String(im.parserImageId||im.id),bucket:String(im.bucket||'assessment-files'),path:im.path?String(im.path):undefined,url:im.url?String(im.url):undefined,src:im.src?String(im.src):undefined,name:String(im.name||''),type:String(im.type||''),size:Number(im.size)||0,mathLatex:im.mathLatex?String(im.mathLatex):undefined};});
+            const examConfig=Object.assign({timeLimit:Number(a.timeLimit)||0,allowLate:!!a.allowLate},baseConfig,{sourceImages:safeSourceImages,sourceImageRefs:sourceImageRefs});
             return {
                 id:a.id, title:a.title, topic:a.topic, type:a.type, assignment_type:a.assignmentType || a.assignment_type || a.type || 'essay',
                 questions:Array.isArray(a.questions)?a.questions:[], exam_config:examConfig,
