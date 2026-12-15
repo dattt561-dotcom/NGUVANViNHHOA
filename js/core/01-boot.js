@@ -1,6 +1,6 @@
 
 /* ============================================================
-   KHTN HUB 6.0.2 — JAVASCRIPT PHẦN 1
+   Physics Hub 6.2.5.43 — JAVASCRIPT PHẦN 1
    ============================================================ */
 
 /* ⚠️ Bọc try/catch chống crash khi CDN lỗi */
@@ -34,12 +34,12 @@ const SUPER_ADMIN_CODE = "bogiaoduc";
 const TEACHER_CODE_PREFIX = "bogiaoduc";
 const RUBRIC_CRITERIA = [
     { id:1, name:"1. Xác định đúng vấn đề, câu hỏi và dữ kiện khoa học" },
-    { id:2, name:"2. Hiểu và sử dụng chính xác khái niệm KHTN liên quan" },
-    { id:3, name:"3. Lựa chọn mô hình, quy luật, phản ứng hoặc quá trình phù hợp" },
+    { id:2, name:"2. Hiểu và sử dụng chính xác khái niệm Vật lí liên quan" },
+    { id:3, name:"3. Lựa chọn mô hình, định luật và quy luật Vật lí phù hợp" },
     { id:4, name:"4. Lập luận khoa học, giải thích cơ chế và mối quan hệ" },
     { id:5, name:"5. Tính toán, phân tích số liệu hoặc xử lí kết quả chính xác" },
     { id:6, name:"6. Dùng đúng đơn vị, kí hiệu, công thức và thuật ngữ chuyên môn" },
-    { id:7, name:"7. Vận dụng bằng chứng, mô tả phương pháp và an toàn thực hành" },
+    { id:7, name:"7. Vận dụng bằng chứng, mô tả phương pháp đo và an toàn thí nghiệm" },
     { id:8, name:"8. Kết luận có căn cứ và đánh giá giới hạn của kết quả" }
 ];
 const DEFAULT_CLASSES = [
