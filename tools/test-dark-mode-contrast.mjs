@@ -7,6 +7,7 @@ const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const dark = fs.readFileSync(path.join(root, 'css/03-dark-a11y.css'), 'utf8');
 const responsive = fs.readFileSync(path.join(root, 'css/13-device-adaptive.css'), 'utf8');
 const essay = fs.readFileSync(path.join(root, 'css/17-thcs-essay-physics-keyboard.css'), 'utf8');
+const workflow = fs.readFileSync(path.join(root, 'css/18-auth-qr-ai-workflow.css'), 'utf8');
 const index = fs.readFileSync(path.join(root, 'index.html'), 'utf8');
 const sw = fs.readFileSync(path.join(root, 'sw.js'), 'utf8');
 
@@ -22,9 +23,10 @@ assert.match(dark, /button\[onclick\*="openFeedback"\][\s\S]*?background:\s*#089
 assert.match(responsive, /#hvQuizAttempt[\s\S]*?background:\s*#f3f6f9\s*!important[\s\S]*?#hvStudentExamReviewModal[\s\S]*?background:\s*#f3f6f9\s*!important/i, 'exam runner and review stay isolated light surfaces');
 assert.match(index, /href="css\/03-dark-a11y\.css\?v=[0-9a-f]{8}"/i, 'dark stylesheet cache fingerprint exists');
 assert.match(index, /href="css\/13-device-adaptive\.css\?v=[0-9a-f]{8}"/i, 'responsive stylesheet cache fingerprint exists');
-assert.ok(index.includes('content="6.2.5.43"'), 'HTML app version updated');
-assert.ok(sw.includes("const VERSION = 'hv-6.2.5.43';"), 'service worker cache version updated');
+assert.ok(index.includes('content="6.2.5.45"'), 'HTML app version updated');
+assert.ok(sw.includes("const VERSION = 'hv-6.2.5.45';"), 'service worker cache version updated');
 assert.match(essay, /z-index:\s*2147483600/, 'essay photo viewer must remain above exam/result modals');
+assert.match(workflow, /#confirmModal,#toastContainer\{z-index:2147483600!important\}/, 'global confirmation and toast overlays must remain at the required top z-index');
 assert.match(essay, /\[data-theme=\"dark\"\][\s\S]*?hv-physics-full-keyboard[\s\S]*?background:/, 'Physics keyboard has a dark theme surface');
 assert.match(essay, /\[data-theme=\"dark\"\][\s\S]*?hv-essay-student-answer[\s\S]*?color:/, 'essay student answer text remains readable in dark mode');
 assert.ok(index.includes('css/17-thcs-essay-physics-keyboard.css'), 'essay/keyboard stylesheet is loaded');

@@ -47,6 +47,7 @@ const runnerRoot = {
   setAttribute(name, value) { this.attributes[name] = value; },
   removeAttribute(name) { delete this.attributes[name]; },
   querySelector(selector) { return selector === '#hvQuizQuestionList' ? runnerQuestionRoot : null; },
+  querySelectorAll() { return []; },
 };
 const deferredWindowTimers = [];
 const focusBar = { id: 'hvFocusBar', classList: classListFor(), style: { display: 'block' }, attributes: {}, setAttribute(name, value) { this.attributes[name] = value; }, removeAttribute(name) { delete this.attributes[name]; } };
@@ -122,6 +123,9 @@ const SupabaseDB = {
       if (name === 'hv_teacher_class_roster') {
         return { data: [{ id: 'HS_IMPORT_018', name: 'Nguyễn Thị An', has_account: true }], error: null };
       }
+      if (name === 'hv_student_record_exam_live_event') {
+        return { data: { ok: true, event: args.p_event_type }, error: null };
+      }
       throw new Error('Unexpected RPC ' + name);
     },
   },
@@ -162,6 +166,7 @@ const context = {
   setTimeout: (fn) => { fn(); return 1; },
   setInterval: () => 1,
   clearInterval: () => {},
+  clearTimeout: () => {},
   currentUser: null,
   currentClassIdForUser: null,
   assignmentsData: [],
@@ -291,10 +296,8 @@ assert.equal(rosterCells[2].textContent, 'Đã liên kết Supabase Auth');
 linkedRpc = null;
 profileReads = 1;
 await window.handleLogin({ preventDefault() {} });
-assert.equal(linkedRpc.p_full_name, 'Nguyễn Thị An');
-assert.equal(linkedRpc.p_class_code, 'LOP-12B-G8F5');
-assert.equal(linkedRpc.p_email, 'an@example.edu');
-assert.equal(profileReads, 3, 'login must verify profile before and after the atomic claim');
+assert.equal(linkedRpc, null, 'an already-linked profiles row must enter the class directly without an unnecessary claim RPC');
+assert.equal(profileReads, 3, 'login must verify the existing profile before and after authentication');
 assert.equal(context.currentUser.studentId, 'HS_IMPORT_018', 'login must set lexical currentUser');
 assert.equal(context.currentClassIdForUser, 'C_12B', 'login must set lexical currentClassIdForUser');
 

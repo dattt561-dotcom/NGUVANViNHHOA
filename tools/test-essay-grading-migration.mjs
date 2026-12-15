@@ -7,7 +7,7 @@ const read = p => fs.readFileSync(path.join(root, p), 'utf8');
 const migration = read('supabase/migrations/20261215060000_thcs_thpt_essay_keyboard_grading.sql');
 const gradeEngine = read('supabase/migrations/20261213190000_exam_engine_server_grading.sql');
 
-// Old public RPC contracts are not redefined by the additive 6.2.5.43 migration.
+// Old public RPC contracts are not redefined by the additive 6.2.5.44 migration.
 for (const fn of ['hv_grade_and_submit', 'hv_teacher_grade_exam_essay', 'hv_student_get_exam_result']) {
   assert.doesNotMatch(migration, new RegExp('CREATE\\s+OR\\s+REPLACE\\s+FUNCTION\\s+public\\.' + fn + '\\b', 'i'), fn + ' signature remains untouched');
   assert.match(gradeEngine, new RegExp('CREATE\\s+OR\\s+REPLACE\\s+FUNCTION\\s+public\\.' + fn + '\\s*\\(', 'i'), fn + ' exists in the original grading migration');

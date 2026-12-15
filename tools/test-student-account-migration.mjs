@@ -1,0 +1,18 @@
+import assert from 'node:assert/strict';
+import fs from 'node:fs';
+import path from 'node:path';
+import { fileURLToPath } from 'node:url';
+const root=path.resolve(path.dirname(fileURLToPath(import.meta.url)),'..');
+const sql=fs.readFileSync(path.join(root,'supabase/migrations/20261215120000_teacher_reset_and_remove_student_account.sql'),'utf8');
+assert.match(sql,/BEGIN;[\s\S]*COMMIT;\s*$/i,'migration is transaction wrapped');
+assert.match(sql,/CREATE OR REPLACE FUNCTION public\.hv_teacher_reset_student_claim\(\s*p_class_id text,\s*p_student_id text\s*\) RETURNS jsonb[\s\S]*?SECURITY DEFINER[\s\S]*?SET search_path = ''/i);
+assert.match(sql,/CREATE OR REPLACE FUNCTION public\.hv_teacher_remove_student_account\(\s*p_class_id text,\s*p_student_id text,\s*p_delete_student_row boolean DEFAULT false\s*\) RETURNS jsonb[\s\S]*?SECURITY DEFINER[\s\S]*?SET search_path = ''/i);
+assert.match(sql,/public\.hv_is_superadmin\(\)\s+OR public\.hv_class_owned_by_me\(p_class_id\)\s+OR public\.hv_teacher_has_class\(p_class_id\)/i);
+assert.match(sql,/WHERE role = 'student'[\s\S]*?student_id::text = p_student_id/i,'reset only unlinks student profiles');
+assert.match(sql,/IF v_role IS DISTINCT FROM 'student' THEN[\s\S]*?RAISE EXCEPTION/i,'remove explicitly blocks teachers/admins and ambiguous role identities');
+assert.match(sql,/DELETE FROM auth\.sessions WHERE user_id = v_uid/i);
+assert.match(sql,/DELETE FROM auth\.users WHERE id = v_uid[\s\S]*?EXCEPTION WHEN insufficient_privilege THEN[\s\S]*?role = 'blocked'/i);
+assert.match(sql,/GRANT EXECUTE ON FUNCTION public\.hv_teacher_reset_student_claim\(text, text\) TO authenticated/i);
+assert.match(sql,/GRANT EXECUTE ON FUNCTION public\.hv_teacher_remove_student_account\(text, text, boolean\) TO authenticated/i);
+assert.ok(!/CREATE OR REPLACE FUNCTION public\.hv_grade_and_submit/i.test(sql),'legacy grade RPC must not be overwritten');
+console.log('PASS: idempotent teacher account RPC signatures, role guards, scope checks, session deletion, blocked fallback and authenticated grants.');

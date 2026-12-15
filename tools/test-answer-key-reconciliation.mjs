@@ -214,7 +214,7 @@ const contextAst = {blocks:[
 const nativeContextParsed = nativeContext.window.hvExamDeterministicParse('Câu 1: Tính vận tốc.\nCâu 2: Tính quãng đường.',{ast:contextAst});
 assert.ok(nativeContextParsed.questions.every(q=>q.shared_context && q.shared_context.includes('Quãng đường')));
 
-console.log('PASS: 6.2.5.43 integration against the real teacher parser for code selection, direct-mark conflicts, and table-based shared context.');
+console.log('PASS: 6.2.5.44 integration against the real teacher parser for code selection, direct-mark conflicts, and table-based shared context.');
 
 const docxTextboxXml = `<w:document xmlns:w="w" xmlns:wp="wp" xmlns:wps="wps" xmlns:r="r"><w:body>
 <w:p><w:r><w:drawing><wp:anchor><wps:txbx><w:txbxContent>

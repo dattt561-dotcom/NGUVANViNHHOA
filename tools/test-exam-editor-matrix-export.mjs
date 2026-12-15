@@ -159,4 +159,4 @@ assert.equal(built[0].correct_answers[0], 'B');
 assert.equal(built[1].subitems.length, 2);
 assert.equal(built[2].correct_answer, '3,14|3.14');
 
-console.log('PASS: 6.2.5.43 Editor/Matrix/Multi-Code export unit and package tests');
+console.log('PASS: 6.2.5.44 Editor/Matrix/Multi-Code export unit and package tests');

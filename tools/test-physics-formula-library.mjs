@@ -22,7 +22,7 @@ const window = { Event: class FakeEvent { constructor(type, options) { this.type
 vm.runInNewContext(source, { window, document, MutationObserver: undefined, Promise, Set, Array, String, Number, Math, Object, RegExp, console });
 const api = window.HVPhysicsFormulaLibrary;
 assert.ok(api, 'Physics formula library API is exported');
-assert.equal(api.version, '6.2.5.43');
+assert.equal(api.version, '6.2.5.44');
 assert.ok(api.formulas.length >= 40, 'The Physics catalogue contains at least 40 formulas');
 assert.ok(api.categories.includes('Điện học') && api.categories.includes('Dao động & Sóng') && api.categories.includes('Quang học'));
 assert.equal(new Set(api.formulas.map(x => x.id)).size, api.formulas.length, 'Formula IDs are unique');
