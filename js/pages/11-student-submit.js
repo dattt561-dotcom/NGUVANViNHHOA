@@ -576,8 +576,14 @@ function hvStudentRenderExamResult(data,local,assignment){
     const reviewSubmission=savedSubmissions.find(sub=>String(sub.id)===displaySubmissionId)||local;
     const items=Array.isArray(data.question_results)?data.question_results:[];
     const essays=Array.isArray(data.essay_responses)?data.essay_responses:[];
-    const cards=items.map((q,i)=>hvStudentReviewCard(q,i,assignment,data,reviewSubmission));
-    essays.forEach((q,i)=>cards.push(hvStudentReviewCard(Object.assign({type:'essay'},q),items.length+i,assignment,data,reviewSubmission)));
+    const reviewRows=items.concat(essays.map(q=>Object.assign({type:'essay'},q)));
+    const recordedQuestionOrder=reviewSubmission&&reviewSubmission.mcqAnswers&&reviewSubmission.mcqAnswers.__questionOrder;
+    if(Array.isArray(recordedQuestionOrder)&&recordedQuestionOrder.length){
+        const keyOf=q=>{const kind=String(q.type||q.kind||'').toLowerCase();return (kind==='tfgroup'?'tf_group':kind)+':'+String(q.index==null?0:q.index);};
+        const orderMap=new Map(recordedQuestionOrder.map((r,i)=>[((String(r.kind).toLowerCase()==='tfgroup'?'tf_group':String(r.kind).toLowerCase())+':'+String(r.index==null?0:r.index)),i]));
+        reviewRows.sort((a,b)=>{const ai=orderMap.has(keyOf(a))?orderMap.get(keyOf(a)):Number.MAX_SAFE_INTEGER;const bi=orderMap.has(keyOf(b))?orderMap.get(keyOf(b)):Number.MAX_SAFE_INTEGER;return ai-bi;});
+    }
+    const cards=reviewRows.map((q,i)=>hvStudentReviewCard(q,i,assignment,data,reviewSubmission));
     const summary=hvStudentReviewSummaryData(data,items),answersVisible=data.answers_visible===true;
     const ratioText=answersVisible?`Đúng ${summary.correct} · Sai ${summary.wrong} · Bỏ trống ${summary.blank}`:`Tỷ lệ đúng/sai đang ẩn theo cấu hình đề`;
     const ratioTotal=Math.max(1,summary.total),correctPct=answersVisible?summary.correct/ratioTotal*100:0,wrongPct=answersVisible?summary.wrong/ratioTotal*100:0,blankPct=answersVisible?summary.blank/ratioTotal*100:100;
