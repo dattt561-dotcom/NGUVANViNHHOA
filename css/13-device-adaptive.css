@@ -1,4 +1,4 @@
-/* KHTN HUB 5.4 — device-native layouts, touch ergonomics, safe areas and fluid grids */
+/* Physics Hub 6.2.5.43 — device-native layouts, touch ergonomics, safe areas and fluid grids */
 :root{--hv-safe-bottom:env(safe-area-inset-bottom,0px);--hv-safe-top:env(safe-area-inset-top,0px);--hv-content-max:1560px;--hv-page-pad:clamp(12px,2.2vw,32px);--hv-motion-fast:160ms;--hv-motion-medium:240ms;}
 *,*::before,*::after{box-sizing:border-box;}
 html{width:100%;min-width:320px;min-height:100%;-webkit-text-size-adjust:100%;text-size-adjust:100%;scroll-padding-top:72px;}
@@ -88,7 +88,7 @@ html.hv-low-power .glass-card,html.hv-low-power .glass-panel-dark,html.hv-low-po
 html.hv-low-power .intro-discovery .science-orbit{animation-duration:calc(var(--orbit-duration,20s) * 1.35);}
 
 
-/* ===== KHTN HUB 5.5 · QUIET INTERFACE / AUTH ===== */
+/* ===== Physics Hub 6.2.5.43 · QUIET INTERFACE / AUTH ===== */
 .auth-overlay{background:#07131f!important;}
 .auth-atmosphere span{border-color:rgba(105,216,231,.09);box-shadow:none!important;}
 .auth-atmosphere span:nth-child(2){border-color:rgba(134,200,174,.1);}
@@ -155,7 +155,7 @@ html.hv-low-power .hv-particle{animation-duration:24s!important;}
 html.hv-low-power .chat-widget-btn::after{animation-duration:3.2s!important;}
 html.hv-low-power .intro-discovery .science-orbit{animation-duration:calc(var(--orbit-duration,20s) * 1.35)!important;}
 
-/* ===== KHTN HUB 5.5 · EDITORIAL SYSTEM-WIDE FINISH ===== */
+/* ===== Physics Hub 6.2.5.43 · EDITORIAL SYSTEM-WIDE FINISH ===== */
 :root{
   --card-bg:#ffffff;
   --card-border:rgba(18,55,69,.11);
@@ -296,7 +296,7 @@ html[data-theme="dark"] .ultra-bg .aurora{opacity:.07!important;}
 .auth-switchline a{font-weight:700;}
 
 /* ============================================================
-   KHTN HUB 6.0.2 — CLASSROOM GLASS / ORBIT / NAV RAIL FINISH
+   Physics Hub 6.2.5.43.2 — CLASSROOM GLASS / ORBIT / NAV RAIL FINISH
    Uses the supplied illustrated learning scene as the workspace canvas.
    ============================================================ */
 :root{
@@ -528,9 +528,9 @@ html[data-theme="dark"] #appShell .hv-hubcard .pills .hv-pill{background:rgba(25
   animation-play-state:running!important;
   animation-delay:inherit!important;
 }
-#introSplash .orbit-biology{--orbit-duration:38s;}
-#introSplash .orbit-chemistry{--orbit-duration:27s;}
-#introSplash .orbit-physics{--orbit-duration:19s;}
+#introSplash .orbit-outer{--orbit-duration:38s;}
+#introSplash .orbit-middle{--orbit-duration:27s;}
+#introSplash .orbit-inner{--orbit-duration:19s;}
 @media(prefers-reduced-motion:reduce){
   #introSplash .solar-system .science-orbit{
     animation-duration:72s!important;
@@ -553,7 +553,7 @@ html.hv-low-power #introSplash .solar-system .science-orbit{animation-duration:c
 
 
 /* =====================================================================
-   KHTN HUB 6.0.3 — SKY / MEADOW EDITORIAL SYSTEM
+   Physics Hub 6.2.5.43.3 — SKY / MEADOW EDITORIAL SYSTEM
    Palette sampled by eye from the supplied school illustration:
    clear sky, soft cloud, field green and kite-paper ochre.
    No neon gradients, glass overload or decorative glow stacks.
