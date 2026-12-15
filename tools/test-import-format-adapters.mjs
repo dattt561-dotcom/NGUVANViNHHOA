@@ -3,7 +3,15 @@ import fs from 'node:fs';
 import vm from 'node:vm';
 
 const source = fs.readFileSync(new URL('../js/features/48-import-format-adapters.js', import.meta.url), 'utf8');
-const window = { hvExtractAssignmentText: async (file) => ({ text: 'BASE:' + file.name, tables: [], images: [], warnings: [] }) };
+const fakePdfCanvas = { getContext() { return {}; } };
+let pdfOcrReceived = null;
+const window = { hvExtractAssignmentText: async (file) => {
+  if (/\.pdf$/i.test(file.name)) {
+    await window.Tesseract.recognize(fakePdfCanvas, 'vie+eng');
+    return { text: 'BASE:scan.pdf', tables: [], images: [], warnings: [] };
+  }
+  return { text: 'BASE:' + file.name, tables: [], images: [], warnings: [] };
+} };
 vm.runInNewContext(source, { window, console, Set, Map, String, Number, RegExp, Math, Array, Object, Promise });
 const api = window.HVExamImportFormatAdapters;
 assert.ok(api, 'format adapter API exported');
@@ -49,4 +57,32 @@ assert.match(qti12Result.text, /B\. \[x\]/, 'QTI 1.2 correct answer retained');
 const fallback = await window.hvExtractAssignmentText({ name: 'ordinary.txt', text: async () => 'ignored' });
 assert.equal(fallback.text, 'BASE:ordinary.txt', 'non-target formats retain existing extractor');
 
-console.log('PASS: LaTeX / QTI / Moodle import adapters, answer markers, math preservation and legacy fallback.');
+// PDF scan detection + scoped OCR interception: PDF.js identifies scan pages first,
+// then only the PDF OCR canvas is passed through the preprocessing hook.
+window.hvEnsure = async () => {};
+window.pdfjsLib = {
+  GlobalWorkerOptions: {},
+  getDocument() {
+    return { promise: Promise.resolve({
+      numPages: 2,
+      async getPage(pageNo) { return { getTextContent: async () => ({ items: pageNo === 1 ? [{ str: 'Trang nay co day du noi dung van ban text layer de doc.' }] : [] }), cleanup() {} }; },
+      async destroy() {},
+    }) };
+  },
+};
+const scanPdf = { name: 'scan.pdf', arrayBuffer: async () => new ArrayBuffer(8) };
+assert.equal(await api.detectPdfScanPages(scanPdf), true, 'PDF with a textless page is routed through scan OCR preprocessing');
+const originalRecognize = async (source, language) => { pdfOcrReceived = { source, language }; return { data: { text: 'OCR text' } }; };
+window.Tesseract = { recognize: originalRecognize };
+const preparedCanvas = { prepared: true };
+await api.withPdfScanPreprocessing(
+  () => window.Tesseract.recognize(fakePdfCanvas, 'vie+eng'),
+  async () => preparedCanvas
+);
+assert.equal(pdfOcrReceived.source, preparedCanvas, 'PDF OCR canvas is replaced by the preprocessed image');
+assert.equal(pdfOcrReceived.language, 'vie+eng');
+assert.equal(window.Tesseract.recognize, originalRecognize, 'Tesseract API is restored after the PDF parse');
+const routedPdf = await window.hvExtractAssignmentText(scanPdf);
+assert.match(routedPdf.warnings.join(' '), /PDF scan đã được tiền xử lý/, 'PDF scan parser reports preprocessing');
+
+console.log('PASS: LaTeX / QTI / Moodle import, PDF scan OCR preprocessing, answer markers, math preservation and legacy fallback.');

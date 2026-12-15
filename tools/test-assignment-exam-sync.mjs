@@ -9,7 +9,9 @@ const source = fs.readFileSync(path.join(here, '../js/features/47-assignment-exa
 const submitPage = fs.readFileSync(path.join(here, '../js/pages/11-student-submit.js'), 'utf8');
 const cancelFunction = submitPage.match(/function cancelAssignmentContext\(\)\{([\s\S]*?)\n?\}/)?.[1] || '';
 assert.doesNotMatch(cancelFunction, /currentAssignmentContext\s*=\s*null|window\.currentAssignmentContext\s*=\s*null/, 'cancelAssignmentContext must preserve assignment identity until the save outcome is known.');
-assert.match(submitPage, /return \{ok:true,submission:newSub,assignmentId:newSub\.assignmentId\|\|null\}/, 'successful student submission must return an explicit save receipt.');
+assert.match(submitPage, /return \{ok:true,pendingSync:pendingSync,submission:newSub,assignmentId:newSub\.assignmentId\|\|null\}/, 'successful cloud or durable-offline student submission must return an explicit receipt.');
+assert.ok(submitPage.includes('window.hvEnqueueExamSubmission(runnerPayload'), 'runner submission uses the durable offline queue.');
+assert.ok(submitPage.indexOf('window.hvEnqueueExamSubmission(runnerPayload') < submitPage.indexOf("newSub.status = 'PENDING_SYNC'"), 'runner submission is queued before it is marked as pending sync.');
 const toastLog = [];
 const form = {
   loginEmail: { value: 'an@example.edu' },

@@ -1,5 +1,5 @@
 #!/usr/bin/env sh
-# Deploy KHTN HUB's AI router without adding a supabase/ folder to the release ZIP.
+# Deploy Physics Hub's AI router without adding a supabase/ folder to the release ZIP.
 set -eu
 
 ROOT=$(CDPATH= cd -- "$(dirname -- "$0")/.." && pwd)
