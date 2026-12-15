@@ -84,8 +84,8 @@ tailwind.config = {
 <script defer src="js/core/05-ui-realtime-intro.js?v=6fc4b184"></script>
 <script defer src="js/pages/10-nav-tabs.js?v=5b75b459"></script>
 <script defer src="js/pages/11-student-submit.js?v=240a56f5"></script>
-<script defer src="js/pages/12-teacher-assignments.js?v=4925d9ca"></script>
-<script defer src="js/pages/13-classes-accounts.js?v=bb0efc59"></script>
+<script defer src="js/pages/12-teacher-assignments.js?v=6a46d8b1"></script>
+<script defer src="js/pages/13-classes-accounts.js?v=2d55bfed"></script>
 <script defer src="js/pages/14-grading.js?v=f4a7ae0d"></script>
 <script defer src="js/pages/15-dashboard-khbd.js?v=07793b85"></script>
 <script defer src="js/pages/16-import-admin.js?v=252f8a0e"></script>
@@ -738,7 +738,7 @@ tailwind.config = {
     <div class="pb-4 border-b border-ink-100 flex flex-col md:flex-row justify-between md:items-center gap-4"><div><h2 class="hero-title text-2xl md:text-3xl font-black flex items-center gap-2"><i class="fa-solid fa-book-open text-emerald-500"></i> <span id="assignmentsTitleText">Giao bài tập</span></h2><p class="text-ink-500 text-xs mt-0.5" id="assignmentsSubtitleText"></p></div><div id="teacherAssignmentActions"><button onclick="openAddAssignmentModal()" class="btn-primary text-xs font-bold px-4 py-2.5 rounded-xl"><i class="fa-solid fa-plus mr-1"></i> Giao bài mới</button></div></div>
     <div id="teacherAssignmentsView" class="space-y-6">
         <div id="assignmentStatsRow" class="grid grid-cols-2 md:grid-cols-4 gap-4"><div class="glass-card rounded-2xl p-4"><div class="text-[10px] font-bold text-ink-400 uppercase">Tổng</div><div class="text-xl font-black" id="stat-assign-total">0</div></div><div class="glass-card rounded-2xl p-4"><div class="text-[10px] font-bold text-ink-400 uppercase">Đang mở</div><div class="text-xl font-black text-emerald-700" id="stat-assign-open">0</div></div><div class="glass-card rounded-2xl p-4"><div class="text-[10px] font-bold text-ink-400 uppercase">Sắp hết</div><div class="text-xl font-black text-cyan-800" id="stat-assign-urgent">0</div></div><div class="glass-card rounded-2xl p-4"><div class="text-[10px] font-bold text-ink-400 uppercase">Hết hạn</div><div class="text-xl font-black text-ink-700" id="stat-assign-expired">0</div></div></div>
-        <div class="glass-card rounded-3xl p-5 space-y-3"><h3 class="font-bold text-sm flex items-center justify-between"><span><i class="fa-solid fa-users text-cyan-700 mr-1"></i> Trạng thái học sinh</span><span class="text-[10px] bg-emerald-50 text-emerald-700 font-bold px-2 py-0.5 rounded-full border border-emerald-200" id="onlineCountBadge">0 online</span></h3><div id="teacherStudentStatusGrid" class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-2 max-h-72 overflow-y-auto custom-scrollbar"></div></div>
+        <div class="glass-card rounded-3xl p-5 space-y-3"><h3 class="font-bold text-sm flex items-center justify-between"><span><i class="fa-solid fa-users text-cyan-700 mr-1"></i> Trạng thái học sinh</span><span class="text-[10px] bg-emerald-50 text-emerald-700 font-bold px-2 py-0.5 rounded-full border border-emerald-200" id="onlineCountBadge">0 online</span></h3><div id="teacherStudentStatusClassPills" class="flex flex-wrap items-center gap-1.5"></div><div id="teacherStudentStatusGrid" class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-2 max-h-72 overflow-y-auto custom-scrollbar"></div></div>
     </div>
     <div id="assignmentsGrid" class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4"></div>
 </section>

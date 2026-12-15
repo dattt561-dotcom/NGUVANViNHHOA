@@ -1,5 +1,5 @@
 /* Physics Hub – Service Worker 6.2.5.46 (auth, QR, attempt policy and AI proxy) */
-const VERSION = 'hv-6.2.5.46';
+const VERSION = 'hv-6.2.5.46-fix3';
 const SHELL_CACHE = 'hv-shell-' + VERSION;
 const ASSET_CACHE = 'hv-assets-' + VERSION;
 const SHELL = [
@@ -29,8 +29,8 @@ const SHELL = [
   './js/core/05-ui-realtime-intro.js?v=6fc4b184',
   './js/pages/10-nav-tabs.js?v=5b75b459',
   './js/pages/11-student-submit.js?v=240a56f5',
-  './js/pages/12-teacher-assignments.js?v=4925d9ca',
-  './js/pages/13-classes-accounts.js?v=bb0efc59',
+  './js/pages/12-teacher-assignments.js?v=6a46d8b1',
+  './js/pages/13-classes-accounts.js?v=2d55bfed',
   './js/pages/14-grading.js?v=f4a7ae0d',
   './js/pages/15-dashboard-khbd.js?v=07793b85',
   './js/pages/16-import-admin.js?v=252f8a0e',
