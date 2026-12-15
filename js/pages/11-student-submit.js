@@ -62,7 +62,7 @@ async function handleStudentSubmitHomework(e){
     const topic=document.getElementById('submitTopic').value.trim();
     const splitActive = !document.getElementById('splitView').classList.contains('hidden');
     const content = splitActive ? (document.getElementById('submitContent')?.value||'').trim() : (document.getElementById('submitContentNormal')?.value||'').trim();
-    const needText=!currentAssignmentContext||['Tự luận KHTN','Bài tập định lượng','Tự luận','Phân tích hiện tượng'].includes(type);
+    const needText=!currentAssignmentContext||['Tự luận Vật lí','Tự luận KHTN','Bài tập định lượng','Tự luận','Phân tích hiện tượng'].includes(type);
     if(needText&&content.length<30&&pendingAttachments.length===0&&!window.__hvForceSubmit){showToast('Bài quá ngắn!','error');return false;}
     const mcqAnswers={};
     if(currentAssignmentContext){
@@ -96,32 +96,58 @@ async function handleStudentSubmitHomework(e){
             await SupabaseDB.upsert('submissions', SupabaseDB.row.submissions(newSub));
         }
     };
-    const okSub = await SupabaseDB.commit(async function(){
-        if (isRunnerExam && SupabaseDB.client && typeof SupabaseDB.client.rpc === 'function') {
-            const { data, error } = await SupabaseDB.client.rpc('hv_grade_and_submit', {
-                p_token: currentUser?.sessionToken || null,
-                p_payload: {
-                    id: newSub.id, assignment_id: newSub.assignmentId,
-                    content: newSub.content, type: newSub.type, topic: newSub.topic,
-                    attachments: newSub.attachments, mcqAnswers: newSub.mcqAnswers
-                }
-            });
-            if (error) {
-                const missing = error.code === 'PGRST202' || error.code === '42883' || /hv_grade_and_submit|could not find the function|schema cache|does not exist/i.test(String(error.message || error.details || ''));
-                if (!missing) throw error;
-                gradeRpcUnavailable = true;
-                await saveLegacySubmission();
-            } else {
-                if (!data || data.ok !== true) throw new Error('Máy chủ không xác nhận kết quả chấm và lưu bài.');
-                serverGrade = data;
-                gradeRpcUsed = true;
-            }
-        } else {
-            await saveLegacySubmission();
+    let pendingSync = false, okSub = false;
+    const runnerPayload = {
+        id: newSub.id, assignment_id: newSub.assignmentId,
+        content: newSub.content, type: newSub.type, topic: newSub.topic,
+        attachments: newSub.attachments, mcqAnswers: newSub.mcqAnswers
+    };
+    if (isRunnerExam && typeof navigator !== 'undefined' && navigator.onLine === false) {
+        if (typeof window.hvEnqueueExamSubmission !== 'function') {
+            showToast('Không có kho đồng bộ ngoại tuyến. Hãy giữ phòng thi mở và kết nối Internet rồi nộp lại.', 'error');
+            return false;
         }
-    });
+        try {
+            await window.hvEnqueueExamSubmission(runnerPayload, { title: assignmentForGrade.title || assignmentForGrade.topic || '' });
+            pendingSync = true;
+            okSub = true;
+        } catch (queueError) {
+            showToast('Chưa thể giữ bài ngoại tuyến an toàn: ' + String(queueError && queueError.message || queueError).slice(0, 180), 'error');
+            return false;
+        }
+    } else {
+        okSub = await SupabaseDB.commit(async function(){
+            if (isRunnerExam && SupabaseDB.client && typeof SupabaseDB.client.rpc === 'function') {
+                const { data, error } = await SupabaseDB.client.rpc('hv_grade_and_submit', {
+                    p_token: currentUser?.sessionToken || null,
+                    p_payload: runnerPayload
+                });
+                if (error) {
+                    const missing = error.code === 'PGRST202' || error.code === '42883' || /hv_grade_and_submit|could not find the function|schema cache|does not exist/i.test(String(error.message || error.details || ''));
+                    if (!missing) throw error;
+                    gradeRpcUnavailable = true;
+                    await saveLegacySubmission();
+                } else {
+                    if (!data || data.ok !== true) throw new Error('Máy chủ không xác nhận kết quả chấm và lưu bài.');
+                    serverGrade = data;
+                    gradeRpcUsed = true;
+                }
+            } else {
+                await saveLegacySubmission();
+            }
+        });
+    }
     if(!okSub) return false;
-    if (gradeRpcUsed && serverGrade) {
+    if (pendingSync) {
+        // Local queue is a durable safety copy only; it is not a server submission
+        // and never carries a locally computed score or answer key.
+        newSub.status = 'PENDING_SYNC';
+        newSub.pendingSync = true;
+        newSub.score = null;
+        newSub.examScoreVisible = false;
+        newSub.examAnswersVisible = false;
+        newSub.questionResults = [];
+    } else if (gradeRpcUsed && serverGrade) {
         newSub.status = serverGrade.status || 'GRADED';
         newSub.examScoreVisible = serverGrade.score_visible === true;
         newSub.examAnswersVisible = serverGrade.answers_visible === true;
@@ -136,7 +162,7 @@ async function handleStudentSubmitHomework(e){
     const runnerRoot=document.getElementById('hvQuizAttempt');
     const submittedFromRunner=!!(runnerRoot&&!runnerRoot.classList.contains('hidden'));
     submissionsData.unshift(newSub);saveLocalData();
-    broadcastRT('submission_new',{id:newSub.id});
+    if (!pendingSync) broadcastRT('submission_new',{id:newSub.id});
     try{hvDraftClear(currentAssignmentContext);hvWLEnd(true);}catch(_){}
     pendingAttachments=[];
     if(document.getElementById('submitContent'))document.getElementById('submitContent').value='';
@@ -146,9 +172,13 @@ async function handleStudentSubmitHomework(e){
     if(currentAssignmentContext)cancelAssignmentContext();
     if(!submittedFromRunner)hvClearStudentAssignmentContext();
     renderMySubmissionsList();
-    showToast(gradeRpcUnavailable?'Đã lưu bài. Cần áp dụng migration server grading để chấm tự động và mở chức năng xem lại.':'Nộp thành công!','success');
-    if(window.confetti)confetti({particleCount:80,spread:80,origin:{y:.7}});
-    return {ok:true,submission:newSub,assignmentId:newSub.assignmentId||null};
+    if (pendingSync) {
+        showToast('Bài đã được giữ an toàn trên thiết bị và đang chờ đồng bộ. Chưa được tính là đã nộp cho tới khi Supabase xác nhận.', 'warning');
+    } else {
+        showToast(gradeRpcUnavailable?'Đã lưu bài. Cần áp dụng migration server grading để chấm tự động và mở chức năng xem lại.':'Nộp thành công!','success');
+        if(window.confetti)confetti({particleCount:80,spread:80,origin:{y:.7}});
+    }
+    return {ok:true,pendingSync:pendingSync,submission:newSub,assignmentId:newSub.assignmentId||null};
 }
 function hvStudentOwnSubmissions(){
     const actor=(typeof currentUser!=='undefined'&&currentUser)||window.currentUser||{};
@@ -166,7 +196,7 @@ var hvStudentAttemptGradeCache=new Map();
 var hvStudentAttemptGradePending=new Set();
 function hvStudentAttemptGradeMeta(sub){const id=String(sub&&sub.id||'');if(id&&hvStudentAttemptGradeCache.has(id))return hvStudentAttemptGradeCache.get(id);return {visible:!!(sub&&sub.examScoreVisible===true&&sub.score!==null&&sub.score!==undefined),score:sub&&sub.score!=null?Number(sub.score):null,status:sub&&sub.status||'Đã nộp'};}
 function hvStudentAttemptScoreText(sub){const meta=hvStudentAttemptGradeMeta(sub);return meta.visible&&Number.isFinite(Number(meta.score))?Number(meta.score).toFixed(2)+'/10':'Chưa công bố điểm';}
-function hvStudentAttemptStatusText(sub){const meta=hvStudentAttemptGradeMeta(sub);if(meta.status==='PENDING_ESSAY')return 'Chờ chấm tự luận';if(meta.status==='GRADED')return meta.visible?'Đã chấm':'Đã chấm · ẩn điểm';return 'Đã nộp';}
+function hvStudentAttemptStatusText(sub){const meta=hvStudentAttemptGradeMeta(sub);if(sub&&(sub.pendingSync||meta.status==='PENDING_SYNC'))return 'Đang chờ đồng bộ';if(meta.status==='PENDING_ESSAY')return 'Chờ chấm tự luận';if(meta.status==='GRADED')return meta.visible?'Đã chấm':'Đã chấm · ẩn điểm';return 'Đã nộp';}
 async function hvStudentHydrateAttemptScores(assignmentId){
     const db=window.SupabaseDB||(typeof SupabaseDB!=='undefined'?SupabaseDB:null),actor=(typeof currentUser!=='undefined'&&currentUser)||window.currentUser||{},token=actor.sessionToken||actor.session_token||null;
     if(!assignmentId||!token||!db||!db.client||!db.online)return false;
