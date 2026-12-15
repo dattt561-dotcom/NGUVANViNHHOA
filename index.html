@@ -20,7 +20,7 @@
 <meta property="og:type" content="website">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="mobile-web-app-capable" content="yes">
-<title>Physics Hub 6.2.5.43 — Hệ thống học tập môn Vật lí</title>
+<title>Physics Hub 6.2.5.45 — Hệ thống học tập môn Vật lí</title>
 <link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'><text y='.9em' font-size='90'>⚛️</text></svg>">
 <script src="https://cdn.tailwindcss.com"></script>
 <script defer src="https://cdn.jsdelivr.net/npm/gsap@3.15.1/dist/gsap.min.js"></script>
@@ -71,30 +71,31 @@ tailwind.config = {
 <link rel="stylesheet" href="css/15-question-bank.css?v=c7793830">
 <link rel="stylesheet" href="css/16-physics-formula-library.css?v=f18a0807">
 <link rel="stylesheet" href="css/17-thcs-essay-physics-keyboard.css?v=bda20eb6">
-<meta name="hv-version" content="6.2.5.43">
-<!-- hv-compat: const HV_VERSION='6.2.5.43'; (giữ dòng này để các tab đang mở bản cũ nhận ra có bản mới) -->
+<link rel="stylesheet" href="css/18-auth-qr-ai-workflow.css?v=a79dcd31">
+<meta name="hv-version" content="6.2.5.45">
+<!-- hv-compat: const HV_VERSION='6.2.5.45'; (giữ dòng này để các tab đang mở bản cũ nhận ra có bản mới) -->
 
 <script type="speculationrules">{"prefetch":[{"source":"document","where":{"href_matches":"/*"},"eagerness":"moderate"}]}</script>
 <!-- JS (defer: chạy đúng thứ tự như bản 1 tệp) -->
 <script defer src="js/core/01-boot.js?v=a91cd680"></script>
 <script defer src="js/core/02-storage-sound-theme.js?v=691c941b"></script>
 <script defer src="js/core/03-supabase.js?v=a139ddc4"></script>
-<script defer src="js/core/04-ai-auth.js?v=8911f423"></script>
+<script defer src="js/core/04-ai-auth.js?v=8e855ef7"></script>
 <script defer src="js/core/05-ui-realtime-intro.js?v=6fc4b184"></script>
 <script defer src="js/pages/10-nav-tabs.js?v=5b75b459"></script>
-<script defer src="js/pages/11-student-submit.js?v=50432528"></script>
+<script defer src="js/pages/11-student-submit.js?v=240a56f5"></script>
 <script defer src="js/pages/12-teacher-assignments.js?v=4925d9ca"></script>
 <script defer src="js/pages/13-classes-accounts.js?v=bb0efc59"></script>
-<script defer src="js/pages/14-grading.js?v=e681e24c"></script>
+<script defer src="js/pages/14-grading.js?v=f4a7ae0d"></script>
 <script defer src="js/pages/15-dashboard-khbd.js?v=07793b85"></script>
-<script defer src="js/pages/16-import-admin.js?v=04df125b"></script>
+<script defer src="js/pages/16-import-admin.js?v=252f8a0e"></script>
 <script defer src="js/pages/17-library-chat.js?v=73dc79d6"></script>
 <script defer src="js/pages/18-anticheat-exam.js?v=c3da9789"></script>
 <script defer src="js/pages/19-games-voice.js?v=d70bfba6"></script>
 <script defer src="js/pages/20-social.js?v=324769d9"></script>
 <script defer src="js/pages/21-analytics.js?v=2934c597"></script>
-<script defer src="js/pages/22-landing-init.js?v=60e88729"></script>
-<script defer src="js/features/30-community.js?v=285be8a5"></script>
+<script defer src="js/pages/22-landing-init.js?v=6a691738"></script>
+<script defer src="js/features/30-community.js?v=186cc90e"></script>
 <script defer src="js/features/31-feedback-pwa.js?v=342e79af"></script>
 <script defer src="js/features/32-effects-landing.js?v=2159fdd7"></script>
 <script defer src="js/features/33-accounts-session.js?v=dd4e1e3e"></script>
@@ -105,13 +106,13 @@ tailwind.config = {
 <script defer src="js/features/38-focus-timer.js?v=0088b0e7"></script>
 <script defer src="js/features/39-perf-extras.js?v=d814ede4"></script>
 <script defer src="js/features/40-modern-apis.js?v=6890b5fe"></script>
-<script defer src="js/features/41-login-sync-password.js?v=86c667f2"></script>
+<script defer src="js/features/41-login-sync-password.js?v=3670f457"></script>
 <script defer src="js/features/42-gpu-bg.js?v=fc26e278"></script>
 <script defer src="js/features/43-device-runtime.js?v=a0d9ef4b"></script>
 <script defer src="js/features/44-motion-system.js?v=eceef89a"></script>
-<script defer src="js/features/45-platform-upgrade.js?v=ad03bd14"></script>
-<script defer src="js/features/46-exam-workflow.js?v=fcc69082"></script>
-<script defer src="js/features/47-assignment-exam-sync.js?v=75f8cf6e"></script>
+<script defer src="js/features/45-platform-upgrade.js?v=1dde0d6a"></script>
+<script defer src="js/features/46-exam-workflow.js?v=e18585cb"></script>
+<script defer src="js/features/47-assignment-exam-sync.js?v=e14490ce"></script>
 <script defer src="js/features/48-import-format-adapters.js?v=e8fd2c54"></script>
 <script defer src="js/features/49-exam-submit-queue.js?v=13f44211"></script>
 <script defer src="js/features/50-exam-editor-matrix-export.js?v=16146e9e"></script>
@@ -121,13 +122,15 @@ tailwind.config = {
 <script defer src="js/features/54-cycle-aware-repair.js?v=390ab1c9"></script>
 <script defer src="js/features/55-answer-key-context-bridge.js?v=d5a2c075"></script>
 <script defer src="js/features/56-mtef-equation-integrity.js?v=960ad9d2"></script>
-<script defer src="js/features/57-physics-formula-library.js?v=5cd55b89"></script>
-<script defer src="js/features/58-thcs-essay-physics-keyboard.js?v=c48cd7d2"></script>
+<script defer src="js/features/57-physics-formula-library.js?v=26cc0bb9"></script>
+<script defer src="js/features/58-thcs-essay-physics-keyboard.js?v=4847bd61"></script>
+<script defer src="js/features/59-auth-qr-attempt-ai.js?v=91e4165d"></script>
+<script defer src="js/features/60-teacher-pro-analytics.js?v=d860b339"></script>
 <script defer src="js/core/99-sw-register.js?v=d6f4e471"></script>
 </head>
 <body class="h-full antialiased custom-scrollbar">
 
-<!-- ============ PHYSICS DISCOVERY INTRO 6.2.5.43 ============ -->
+<!-- ============ PHYSICS DISCOVERY INTRO 6.2.5.45 ============ -->
 <div id="introSplash" class="intro-cinematic intro-discovery" aria-label="Physics Hub đang khởi động">
     <div class="intro-topline"><span class="intro-mark"><i class="fa-solid fa-atom"></i> KHÔNG GIAN KHÁM PHÁ VẬT LÍ</span><button class="skip-intro-btn" onclick="skipIntro()"><i class="fa-solid fa-forward"></i><span>Bỏ qua</span></button></div>
     <div class="intro-layout">
@@ -151,7 +154,7 @@ tailwind.config = {
                 <span class="discipline-chip physics-chip"><i class="fa-solid fa-bolt"></i> Điện · Từ</span>
                 <span class="discipline-chip physics-chip"><i class="fa-solid fa-wave-square"></i> Sóng · Quang</span>
             </div>
-            <span class="badge-version"><i class="fa-solid fa-sparkles"></i> VERSION 6.2.5.43 <b>•</b> PHYSICS LEARNING EDITION</span>
+            <span class="badge-version"><i class="fa-solid fa-sparkles"></i> VERSION 6.2.5.45 <b>•</b> PHYSICS LEARNING EDITION</span>
             <div class="intro-progress-wrap"><div class="intro-progress-heading"><span id="introLoadingText" aria-live="polite">Đang khởi tạo phòng thí nghiệm Vật lí số…</span><span class="intro-live-indicator"><i></i> READYING</span></div><div class="loader-track" role="progressbar" aria-label="Tiến trình khởi tạo" aria-valuemin="0" aria-valuemax="100" aria-valuenow="0"><div class="loader-bar"></div></div><p class="loader-pct">0%</p></div>
             <div class="intro-footnote"><span><i class="fa-solid fa-cloud-arrow-up"></i> CLOUD CONNECT</span><span><i class="fa-solid fa-shield-halved"></i> SAFE LEARNING</span><span><i class="fa-solid fa-bolt"></i> FAST EXPERIENCE</span></div>
         </div>
@@ -180,7 +183,7 @@ tailwind.config = {
             <button onclick="toggleChatWidget()" style="background:rgba(255,255,255,.2); border:none; color:white; width:32px; height:32px; border-radius:10px; cursor:pointer;"><i class="fa-solid fa-xmark"></i></button>
         </div>
         <div class="chat-messages custom-scrollbar" id="chatMessagesWidget">
-            <div class="chat-msg bot">Xin chào! Tôi là trợ lý ảo Physics Hub 6.2.5.43. Bạn cần tìm mục nào? <br>💡 Gợi ý: <b>"chấm bài"</b>, <b>"học bạ"</b>, <b>"khám phá thí nghiệm"</b>, <b>"phòng thi"</b>...</div>
+            <div class="chat-msg bot">Xin chào! Tôi là trợ lý ảo Physics Hub 6.2.5.45. Bạn cần tìm mục nào? <br>💡 Gợi ý: <b>"chấm bài"</b>, <b>"học bạ"</b>, <b>"khám phá thí nghiệm"</b>, <b>"phòng thi"</b>...</div>
         </div>
         <div class="chat-quick" id="chatQuickBtns">
             <button onclick="quickChat('Chấm bài ở đâu?')">Chấm bài</button>
@@ -577,7 +580,7 @@ tailwind.config = {
             <form id="loginForm" onsubmit="handleLogin(event)" class="auth-form">
                 <section id="loginCredentialsStage" class="auth-stage">
                     <div class="auth-step-label"><span>01</span><div><b>Thông tin tài khoản</b><small>Nhập email và mật khẩu trước. Vai trò sẽ được hỏi ở bước kế tiếp.</small></div></div>
-                    <div class="auth-field"><label for="loginEmail">EMAIL / TÀI KHOẢN</label><div class="auth-input-wrap"><i class="fa-solid fa-at"></i><input type="email" id="loginEmail" required autocomplete="username" placeholder="email@vinhhoa.edu.vn"></div></div>
+                    <div class="auth-field"><label for="loginEmail">TÀI KHOẢN HỌC SINH / EMAIL</label><div class="auth-input-wrap"><i class="fa-solid fa-at"></i><input type="text" id="loginEmail" required autocomplete="username" placeholder="Họ và tên hoặc email"></div></div>
                     <div class="auth-field"><label for="loginPassword">MẬT KHẨU</label><div class="auth-input-wrap password-wrap"><i class="fa-solid fa-lock"></i><input type="password" id="loginPassword" required autocomplete="current-password" placeholder="Nhập mật khẩu"><button type="button" class="password-toggle" onclick="togglePasswordVisibility('loginPassword', this)" aria-label="Hiện hoặc ẩn mật khẩu"><i class="fa-solid fa-eye"></i></button></div></div>
                     <button type="button" class="auth-primary-btn" onclick="hvProceedToLoginRoles()"><span>Tiếp tục</span><i class="fa-solid fa-arrow-right"></i></button>
                     <p class="auth-switchline">Thông tin đăng nhập được xác minh an toàn qua hệ thống.</p>
@@ -614,8 +617,8 @@ tailwind.config = {
                 <section id="registerStudentPanel" class="auth-stage hidden">
                     <div class="auth-step-label"><span>02</span><div><b>Học sinh · Tạo tài khoản riêng</b><small>Dùng email, mật khẩu của em và mã lớp do giáo viên cung cấp.</small></div></div>
                     <div class="auth-field"><label for="regStudentName">HỌ VÀ TÊN ĐÚNG VỚI DANH SÁCH LỚP</label><div class="auth-input-wrap"><i class="fa-solid fa-user-graduate"></i><input type="text" id="regStudentName" required minlength="2" maxlength="80" autocomplete="name" placeholder="Nguyễn Văn A"></div></div>
-                    <div class="auth-field"><label for="regStudentEmail">EMAIL CÁ NHÂN</label><div class="auth-input-wrap"><i class="fa-solid fa-at"></i><input type="email" id="regStudentEmail" required autocomplete="email" placeholder="email-cua-em@example.com"></div></div>
-                    <div class="auth-field"><label for="regStudentPassword">MẬT KHẨU RIÊNG (TỐI THIỂU 8 KÝ TỰ)</label><div class="auth-input-wrap password-wrap"><i class="fa-solid fa-lock"></i><input type="password" id="regStudentPassword" required minlength="8" autocomplete="new-password" placeholder="Tạo mật khẩu riêng"><button type="button" class="password-toggle" onclick="togglePasswordVisibility('regStudentPassword', this)" aria-label="Hiện hoặc ẩn mật khẩu"><i class="fa-solid fa-eye"></i></button></div></div>
+                    <div class="auth-field"><label for="regStudentEmail">TÀI KHOẢN HỌC SINH (HỌ TÊN HOẶC EMAIL)</label><div class="auth-input-wrap"><i class="fa-solid fa-at"></i><input type="text" id="regStudentEmail" required autocomplete="username" placeholder="Họ và tên hoặc email"></div></div>
+                    <div class="auth-field"><label for="regStudentPassword">MẬT KHẨU RIÊNG (TỐI THIỂU 6 KÝ TỰ)</label><div class="auth-input-wrap password-wrap"><i class="fa-solid fa-lock"></i><input type="password" id="regStudentPassword" required minlength="6" autocomplete="new-password" placeholder="Tạo mật khẩu riêng"><button type="button" class="password-toggle" onclick="togglePasswordVisibility('regStudentPassword', this)" aria-label="Hiện hoặc ẩn mật khẩu"><i class="fa-solid fa-eye"></i></button></div></div>
                     <div class="auth-field"><label for="regStudentClassCode">MÃ LỚP</label><div class="auth-input-wrap"><i class="fa-solid fa-school"></i><input type="text" id="regStudentClassCode" required autocomplete="off" autocapitalize="characters" placeholder="LOP-10A1-XXXX"></div></div>
                     <button type="submit" class="auth-primary-btn"><span>Tạo tài khoản và vào lớp</span><i class="fa-solid fa-user-plus"></i></button>
                     <p class="auth-note"><i class="fa-solid fa-shield-halved"></i> Hệ thống chỉ ghép với một hồ sơ roster có sẵn. Tên không khớp hoặc trùng tên sẽ không tự chọn học sinh.</p>
@@ -1170,8 +1173,9 @@ tailwind.config = {
                 <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
                     <div><label class="block text-[10px] font-bold text-violet-800 mb-1">Bắt đầu mở đề</label><input id="assignmentStartTime" type="datetime-local" class="input-editorial w-full px-3 py-2 rounded-lg text-xs"></div>
                     <div><label class="block text-[10px] font-bold text-violet-800 mb-1">Đóng đề / mốc công bố cả lớp</label><input id="assignmentEndTime" type="datetime-local" class="input-editorial w-full px-3 py-2 rounded-lg text-xs"></div>
-                    <div><label class="block text-[10px] font-bold text-violet-800 mb-1">Số lượt thi (0 = không giới hạn)</label><input id="assignmentMaxAttempts" type="number" min="0" max="20" value="1" class="input-editorial w-full px-3 py-2 rounded-lg text-xs"></div>
-                    <div><label class="block text-[10px] font-bold text-violet-800 mb-1">Cách lấy điểm</label><select id="assignmentAttemptScoreMode" class="input-editorial w-full px-3 py-2 rounded-lg text-xs"><option value="highest">Lấy điểm cao nhất</option><option value="first">Lấy lần đầu</option><option value="latest">Lấy lần gần nhất</option></select></div>
+                    <div><label class="block text-[10px] font-bold text-violet-800 mb-1">Số lượt làm bài tối đa</label><select id="assignmentMaxAttempts" class="input-editorial w-full px-3 py-2 rounded-lg text-xs"><option value="1">1 lượt</option><option value="2">2 lượt</option><option value="3">3 lượt</option><option value="0">Không giới hạn</option></select></div>
+                    <div><label class="block text-[10px] font-bold text-violet-800 mb-1">Tự động thu bài khi vi phạm quá</label><select id="assignmentAutoSubmitViolations" class="input-editorial w-full px-3 py-2 rounded-lg text-xs"><option value="0">Tắt</option><option value="2">2 lần</option><option value="3">3 lần</option><option value="5">5 lần</option></select></div>
+                    <div><label class="block text-[10px] font-bold text-violet-800 mb-1">Cách lấy điểm</label><select id="assignmentAttemptScoreMode" class="input-editorial w-full px-3 py-2 rounded-lg text-xs"><option value="highest">Lấy điểm cao nhất</option><option value="first">Lấy lần đầu</option><option value="latest">Lấy lần cuối</option></select></div>
                     <div><label class="block text-[10px] font-bold text-violet-800 mb-1">Công bố điểm</label><select id="assignmentShowScoreMode" class="input-editorial w-full px-3 py-2 rounded-lg text-xs"><option value="never">Không công bố</option><option value="after_attempt" selected>Khi học sinh làm xong</option><option value="after_all">Khi cả lớp thi xong / đến giờ đóng đề</option></select></div>
                     <div><label class="block text-[10px] font-bold text-violet-800 mb-1">Công bố đáp án</label><select id="assignmentShowAnswerMode" class="input-editorial w-full px-3 py-2 rounded-lg text-xs"><option value="never" selected>Không công bố</option><option value="after_attempt">Khi học sinh làm xong</option><option value="after_all">Khi cả lớp thi xong / đến giờ đóng đề</option><option value="threshold">Khi đạt từ điểm X</option></select></div>
                     <div><label class="block text-[10px] font-bold text-violet-800 mb-1">Ngưỡng điểm mở đáp án (X/10)</label><input id="assignmentAnswerThreshold" type="number" min="0" max="10" step="0.25" value="5" class="input-editorial w-full px-3 py-2 rounded-lg text-xs"></div>
@@ -1199,7 +1203,7 @@ tailwind.config = {
 
 <div id="matrixModal" class="fixed inset-0 bg-ink-900/60 modal-backdrop z-[9999] items-center justify-center hidden p-4"><div class="bg-white rounded-3xl max-w-2xl w-full p-6 shadow-deep"><div class="flex justify-between items-center pb-4 border-b border-ink-100"><h3 class="hero-title font-black text-lg"><i class="fa-solid fa-table-cells text-cyan-700 mr-1"></i>Ma trận đề</h3><button onclick="closeModalShell('matrixModal')" class="text-ink-400 p-2"><i class="fa-solid fa-xmark text-lg"></i></button></div><div class="space-y-4 mt-4"><input type="text" id="matrixTitle" placeholder="Tên đề" class="input-editorial w-full px-3.5 py-2.5 rounded-xl text-xs"><input type="text" id="matrixClass" placeholder="Lớp" class="input-editorial w-full px-3.5 py-2.5 rounded-xl text-xs"><div class="grid grid-cols-4 gap-2"><input type="number" id="matrixNB" value="2" placeholder="NB" class="input-editorial px-3 py-2 rounded-xl text-xs text-center"><input type="number" id="matrixTH" value="2" placeholder="TH" class="input-editorial px-3 py-2 rounded-xl text-xs text-center"><input type="number" id="matrixVD" value="1" placeholder="VD" class="input-editorial px-3 py-2 rounded-xl text-xs text-center"><input type="number" id="matrixVDC" value="0" placeholder="VDC" class="input-editorial px-3 py-2 rounded-xl text-xs text-center"></div><button onclick="closeModalShell('matrixModal')" class="btn-primary text-xs font-bold px-5 py-2.5 rounded-xl w-full">Lưu</button></div></div></div>
 
-<div id="teacherModal" class="fixed inset-0 bg-ink-900/60 modal-backdrop z-[9999] items-center justify-center hidden p-4"><div class="bg-white rounded-3xl max-w-lg w-full p-6 shadow-deep"><div class="flex justify-between items-center pb-4 border-b border-ink-100"><h3 class="hero-title font-black text-lg" id="teacherModalTitle">Thêm GV</h3><button onclick="closeTeacherModal()" class="text-ink-400 p-2"><i class="fa-solid fa-xmark text-lg"></i></button></div><form id="teacherForm" onsubmit="handleSaveTeacher(event)" class="space-y-4 mt-4"><input type="hidden" id="teacherModalEditCode" value="><div><label class="block text-[11px] font-bold text-ink-500 uppercase mb-1">Mã GV</label><input type="text" id="teacherModalCode" required class="input-editorial w-full px-3.5 py-2.5 rounded-xl text-xs font-mono"></div><div><label class="block text-[11px] font-bold text-ink-500 uppercase mb-1">Họ và Tên</label><input type="text" id="teacherModalName" required class="input-editorial w-full px-3.5 py-2.5 rounded-xl text-xs font-semibold"></div><div><label class="block text-[11px] font-bold text-ink-500 uppercase mb-1">Email</label><input type="text" id="teacherModalEmail" required class="input-editorial w-full px-3.5 py-2.5 rounded-xl text-xs font-mono"></div><div><label class="block text-[11px] font-bold text-ink-500 uppercase mb-1">Mật khẩu</label><div class="password-wrap"><input type="password" id="teacherModalPassword" required minlength="6" class="input-editorial w-full px-3.5 py-2.5 rounded-xl text-xs font-mono"><button type="button" class="password-toggle" onclick="togglePasswordVisibility('teacherModalPassword', this)"><i class="fa-solid fa-eye text-xs"></i></button></div></div><div><label class="block text-[11px] font-bold text-ink-500 uppercase mb-1">Trường</label><input type="text" id="teacherModalSchool" class="input-editorial w-full px-3.5 py-2.5 rounded-xl text-xs"></div><div class="flex justify-end gap-2 pt-3 border-t border-ink-100"><button type="button" onclick="closeTeacherModal()" class="btn-ghost text-ink-700 px-4 py-2 rounded-xl text-xs">Hủy</button><button type="submit" class="btn-primary px-5 py-2 rounded-xl text-xs font-bold">Lưu</button></div></form></div></div>
+<div id="teacherModal" class="fixed inset-0 bg-ink-900/60 modal-backdrop z-[9999] items-center justify-center hidden p-4"><div class="bg-white rounded-3xl max-w-lg w-full p-6 shadow-deep max-h-[90vh] overflow-y-auto"><div class="flex justify-between items-center pb-4 border-b border-ink-100"><h3 class="hero-title font-black text-lg" id="teacherModalTitle">Thêm GV</h3><button type="button" onclick="closeTeacherModal()" class="text-ink-400 p-2"><i class="fa-solid fa-xmark text-lg"></i></button></div><form id="teacherForm" onsubmit="handleSaveTeacher(event)" class="space-y-4 mt-4"><input type="hidden" id="teacherModalEditCode" value=""><div><label class="block text-[11px] font-bold text-ink-500 uppercase mb-1">Mã GV</label><input type="text" id="teacherModalCode" required class="input-editorial w-full px-3.5 py-2.5 rounded-xl text-xs font-mono"></div><div><label class="block text-[11px] font-bold text-ink-500 uppercase mb-1">Họ và Tên</label><input type="text" id="teacherModalName" required class="input-editorial w-full px-3.5 py-2.5 rounded-xl text-xs font-semibold"></div><div><label class="block text-[11px] font-bold text-ink-500 uppercase mb-1">Email</label><input type="text" id="teacherModalEmail" required class="input-editorial w-full px-3.5 py-2.5 rounded-xl text-xs font-mono"></div><div><label class="block text-[11px] font-bold text-ink-500 uppercase mb-1">Mật khẩu</label><div class="password-wrap"><input type="password" id="teacherModalPassword" required minlength="6" class="input-editorial w-full px-3.5 py-2.5 rounded-xl text-xs font-mono"><button type="button" class="password-toggle" onclick="togglePasswordVisibility('teacherModalPassword', this)"><i class="fa-solid fa-eye text-xs"></i></button></div></div><div><label class="block text-[11px] font-bold text-ink-500 uppercase mb-1">Trường</label><input type="text" id="teacherModalSchool" class="input-editorial w-full px-3.5 py-2.5 rounded-xl text-xs"></div><div class="flex justify-end gap-2 pt-3 border-t border-ink-100"><button type="button" onclick="closeTeacherModal()" class="btn-ghost text-ink-700 px-4 py-2 rounded-xl text-xs">Hủy</button><button type="submit" class="btn-primary px-5 py-2 rounded-xl text-xs font-bold">Lưu</button></div></form></div></div>
 
 <div id="scheduleModal" class="fixed inset-0 bg-ink-900/60 modal-backdrop z-[9999] items-center justify-center hidden p-4"><div class="bg-white rounded-3xl max-w-lg w-full p-6 shadow-deep"><div class="flex justify-between items-center pb-4 border-b border-ink-100"><h3 class="hero-title font-black text-lg">Thêm sự kiện</h3><button onclick="closeScheduleModal()" class="text-ink-400 p-2"><i class="fa-solid fa-xmark text-lg"></i></button></div><form id="scheduleForm" onsubmit="handleSaveSchedule(event)" class="space-y-4 mt-4"><div><label class="block text-[11px] font-bold text-ink-500 uppercase mb-1">Tiêu đề</label><input type="text" id="scheduleTitle" required class="input-editorial w-full px-3.5 py-2.5 rounded-xl text-xs font-semibold"></div><div class="grid grid-cols-2 gap-3"><input type="date" id="scheduleDate" required class="input-editorial w-full px-3.5 py-2.5 rounded-xl text-xs"><input type="time" id="scheduleTime" class="input-editorial w-full px-3.5 py-2.5 rounded-xl text-xs"></div><select id="scheduleType" class="input-editorial w-full px-3.5 py-2.5 rounded-xl text-xs font-semibold"><option value="event">📅 Sự kiện</option><option value="deadline">⏰ Deadline</option><option value="notice">📢 Thông báo</option><option value="exam">📝 Kỳ thi</option></select><textarea id="scheduleDesc" rows="3" placeholder="Mô tả" class="input-editorial w-full px-3.5 py-2.5 rounded-xl text-xs"></textarea><div class="flex justify-end gap-2 pt-3 border-t border-ink-100"><button type="button" onclick="closeScheduleModal()" class="btn-ghost text-ink-700 px-4 py-2 rounded-xl text-xs">Hủy</button><button type="submit" class="btn-primary px-5 py-2 rounded-xl text-xs font-bold">Lưu</button></div></form></div></div>
 
