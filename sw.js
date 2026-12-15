@@ -1,5 +1,5 @@
 /* Physics Hub – Service Worker 6.2.5.46 (auth, QR, attempt policy and AI proxy) */
-const VERSION = 'hv-6.2.5.46-fix3';
+const VERSION = 'hv-6.2.5.46-fix4';
 const SHELL_CACHE = 'hv-shell-' + VERSION;
 const ASSET_CACHE = 'hv-assets-' + VERSION;
 const SHELL = [
