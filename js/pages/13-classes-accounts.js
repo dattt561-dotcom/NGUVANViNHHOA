@@ -17,12 +17,14 @@ function cmTabClick(view){cmView=view;if(view==='teachers'){cmTeacherCode=null;c
 function cmPickTeacher(){const sel=document.getElementById('cmTeacherSelect');cmTeacherCode=sel.value||null;cmClassId=null;renderClasses();}
 function cmPickClass(){const sel=document.getElementById('cmClassSelect');cmClassId=sel.value||null;if(cmClassId&&!isSuperAdmin())cmTeacherCode=currentUser.teacherCode;else if(cmClassId){const c=getClassById(cmClassId);if(c)cmTeacherCode=c.teacherCode;}cmView='students';renderClasses();}
 function renderCmTeachers(){const ts=getAllTeachers();const g=document.getElementById('cmTeachersView');if(!ts.length){g.innerHTML='<div class="col-span-full glass-card rounded-3xl p-12 text-center"><h3 class="font-bold">Chưa có GV</h3></div>';return;}g.innerHTML=ts.map(t=>{const init=t.name.split(' ').map(n=>n[0]).slice(-2).join('').toUpperCase();return `<div class="profile-card p-5 cursor-pointer" onclick="cmView='classes';cmTeacherCode='${t.code}';cmClassId=null;renderClasses()"><div class="flex items-start justify-between gap-2 mb-3"><div class="w-14 h-14 rounded-2xl bg-gradient-to-tr from-blue-700 to-cyan-500 text-white flex items-center justify-center shadow-lg font-black text-lg">${init}</div><span class="text-[10px] font-bold text-cyan-800 bg-cyan-50 border border-cyan-200 px-2 py-0.5 rounded-full font-mono">${t.code.substring(0,6)}…</span></div><h3 class="font-black">${escapeHtml(t.name)}</h3><div class="grid grid-cols-2 gap-2 pt-3 mt-3 border-t border-ink-100"><div class="text-center"><div class="text-lg font-black text-blue-700">${t.classCount}</div><div class="text-[10px] text-ink-500 uppercase font-bold">Lớp sở hữu</div></div><div class="text-center"><div class="text-lg font-black text-emerald-700">${t.studentCount}</div><div class="text-[10px] text-ink-500 uppercase font-bold">HS</div></div></div></div>`;}).join('');}
-function renderCmClasses(){const cls=getVisibleClasses().filter(c=>!isSuperAdmin()||!cmTeacherCode||c.teacherCode===cmTeacherCode);const g=document.getElementById('cmClassesView');if(!cls.length){g.innerHTML='<div class="col-span-full glass-card rounded-3xl p-12 text-center"><h3 class="font-bold">Chưa có lớp được sở hữu hoặc phân công</h3></div>';return;}g.innerHTML=cls.map(c=>{const sc=getStudentsByClass(c.id).length,ac=assignmentsData.filter(a=>a.classId===c.id).length;const assigned=(classTeachersData||[]).filter(x=>x.classId===c.id).map(x=>getTeacherName(x.teacherCode));return `<div class="profile-card p-5 cursor-pointer" onclick="cmView='students';cmClassId='${c.id}';renderClasses()"><div class="w-14 h-14 rounded-2xl bg-gradient-to-tr from-blue-700 to-cyan-500 text-white flex items-center justify-center shadow-lg font-black text-xl mb-3">${escapeHtml(c.name)}</div><h3 class="font-black">Lớp ${escapeHtml(c.name)}</h3><p class="text-xs text-ink-500 italic">Mã: <b class="font-mono text-blue-700">${escapeHtml(c.code)}</b></p><p class="text-[10px] text-ink-500 mt-1">GV chủ lớp: ${escapeHtml(getTeacherName(c.teacherCode))}${assigned.length?' · Phân công: '+escapeHtml([...new Set(assigned)].join(', ')):''}</p><div class="grid grid-cols-2 gap-2 pt-3 mt-3 border-t border-ink-100"><div class="text-center"><div class="text-lg font-black text-cyan-800">${sc}</div><div class="text-[10px] text-ink-500 uppercase font-bold">HS</div></div><div class="text-center"><div class="text-lg font-black text-amber-700">${ac}</div><div class="text-[10px] text-ink-500 uppercase font-bold">Bài</div></div></div></div>`;}).join('');}
+function renderCmClasses(){const cls=getVisibleClasses().filter(c=>!isSuperAdmin()||!cmTeacherCode||c.teacherCode===cmTeacherCode);const g=document.getElementById('cmClassesView');if(!cls.length){g.innerHTML='<div class="col-span-full glass-card rounded-3xl p-12 text-center"><h3 class="font-bold">Chưa có lớp được sở hữu hoặc phân công</h3></div>';return;}g.innerHTML=cls.map(c=>{const sc=getStudentsByClass(c.id).length,ac=assignmentsData.filter(a=>a.classId===c.id).length;const assigned=(classTeachersData||[]).filter(x=>x.classId===c.id).map(x=>getTeacherName(x.teacherCode));const canDel=isSuperAdmin()||(currentUser&&c.teacherCode===currentUser.teacherCode);return `<div class="profile-card p-5 cursor-pointer" onclick="cmView='students';cmClassId='${c.id}';renderClasses()"><div class="flex items-start justify-between gap-2 mb-3"><div class="w-14 h-14 rounded-2xl bg-gradient-to-tr from-blue-700 to-cyan-500 text-white flex items-center justify-center shadow-lg font-black text-xl">${escapeHtml(c.name)}</div>${canDel?`<button type="button" onclick="event.stopPropagation();hvDeleteClass('${c.id}')" class="text-rose-600 hover:bg-rose-50 border border-rose-200 text-[11px] font-bold px-2.5 py-1.5 rounded-lg" title="Xóa lớp"><i class="fa-solid fa-trash mr-1"></i>Xóa lớp</button>`:''}</div><h3 class="font-black">Lớp ${escapeHtml(c.name)}</h3><p class="text-xs text-ink-500 italic">Mã: <b class="font-mono text-blue-700">${escapeHtml(c.code)}</b></p><p class="text-[10px] text-ink-500 mt-1">GV chủ lớp: ${escapeHtml(getTeacherName(c.teacherCode))}${assigned.length?' · Phân công: '+escapeHtml([...new Set(assigned)].join(', ')):''}</p><div class="grid grid-cols-2 gap-2 pt-3 mt-3 border-t border-ink-100"><div class="text-center"><div class="text-lg font-black text-cyan-800">${sc}</div><div class="text-[10px] text-ink-500 uppercase font-bold">HS</div></div><div class="text-center"><div class="text-lg font-black text-amber-700">${ac}</div><div class="text-[10px] text-ink-500 uppercase font-bold">Bài</div></div></div></div>`;}).join('');}
 function renderCmStudents(){
     const c=getClassById(cmClassId);const box=document.getElementById('cmStudentsView');if(!box)return;
     if(!c||!getVisibleClassIds().includes(c.id)){box.innerHTML='<div class="glass-card rounded-3xl p-12 text-center"><p class="text-ink-400 italic">Chọn lớp bạn được phân công để xem roster.</p></div>';return;}
     const students=getStudentsByClass(c.id);const assigned=(classTeachersData||[]).filter(x=>x.classId===c.id).map(x=>getTeacherName(x.teacherCode));
-    let html=`<div class="glass-card p-4 rounded-2xl mb-4 space-y-3"><div class="flex flex-wrap items-center justify-between gap-2"><div><h3 class="hero-title font-black">Lớp ${escapeHtml(c.name)} — ${escapeHtml(getTeacherName(c.teacherCode))}</h3><p class="text-xs text-ink-500">Mã: <b class="font-mono text-blue-700">${escapeHtml(c.code)}</b> · class_id: <code>${escapeHtml(c.id)}</code> · ${students.length} HS</p><p class="text-[10px] text-ink-500">Giáo viên được phân công: ${escapeHtml([...new Set(assigned)].join(', ')||'Chưa có thông tin')}</p></div><button onclick="openAddStudentModalForClass('${c.id}')" class="btn-primary text-xs font-bold px-3.5 py-2 rounded-xl"><i class="fa-solid fa-plus mr-1"></i>Thêm hồ sơ HS</button></div><div class="flex flex-wrap items-center gap-2"><label class="btn-ghost text-xs font-bold px-3 py-2 rounded-xl cursor-pointer"><i class="fa-solid fa-file-arrow-up mr-1"></i>Nhập roster XLSX/CSV/Word/PDF/Ảnh<input id="cmRosterFile" type="file" accept=".xlsx,.xls,.csv,.docx,.pdf,.txt,.png,.jpg,.jpeg,.webp" class="hidden" onchange="hvRosterPreviewSelected(this,'existing','${c.id}')"></label><span class="text-[10px] text-ink-500">Chỉ thêm hồ sơ còn thiếu; không sửa điểm, nhận xét hoặc rubric.</span></div><div id="cmRosterPreview" class="hidden"></div></div>`;
+    const canManageClass=isSuperAdmin()||(currentUser&&c.teacherCode===currentUser.teacherCode);
+    const lastBatch=window.hvLastImportedRoster&&window.hvLastImportedRoster.classId===c.id&&Array.isArray(window.hvLastImportedRoster.ids)&&window.hvLastImportedRoster.ids.length?window.hvLastImportedRoster:null;
+    let html=`<div class="glass-card p-4 rounded-2xl mb-4 space-y-3"><div class="flex flex-wrap items-center justify-between gap-2"><div><h3 class="hero-title font-black">Lớp ${escapeHtml(c.name)} — ${escapeHtml(getTeacherName(c.teacherCode))}</h3><p class="text-xs text-ink-500">Mã: <b class="font-mono text-blue-700">${escapeHtml(c.code)}</b> · class_id: <code>${escapeHtml(c.id)}</code> · ${students.length} HS</p><p class="text-[10px] text-ink-500">Giáo viên được phân công: ${escapeHtml([...new Set(assigned)].join(', ')||'Chưa có thông tin')}</p></div><div class="flex flex-wrap items-center gap-2"><button onclick="openAddStudentModalForClass('${c.id}')" class="btn-primary text-xs font-bold px-3.5 py-2 rounded-xl"><i class="fa-solid fa-plus mr-1"></i>Thêm hồ sơ HS</button>${canManageClass?`<button type="button" onclick="hvDeleteClass('${c.id}')" class="btn-ghost text-rose-600 border border-rose-200 text-xs font-bold px-3 py-2 rounded-xl"><i class="fa-solid fa-trash mr-1"></i>Xóa lớp</button>`:''}</div></div><div class="flex flex-wrap items-center gap-2"><label class="btn-ghost text-xs font-bold px-3 py-2 rounded-xl cursor-pointer"><i class="fa-solid fa-file-arrow-up mr-1"></i>Nhập roster XLSX/CSV/Word/PDF/Ảnh<input id="cmRosterFile" type="file" accept=".xlsx,.xls,.csv,.docx,.pdf,.txt,.png,.jpg,.jpeg,.webp" class="hidden" onchange="hvRosterPreviewSelected(this,'existing','${c.id}')"></label>${lastBatch&&canManageClass?`<button type="button" onclick="hvDeleteLastImportedRoster('${c.id}')" class="btn-ghost text-amber-700 border border-amber-200 text-xs font-bold px-3 py-2 rounded-xl"><i class="fa-solid fa-rotate-left mr-1"></i>Xóa danh sách vừa thêm (${lastBatch.ids.length} HS)</button>`:''}${students.length&&canManageClass?`<button type="button" onclick="hvDeleteClassRoster('${c.id}')" class="btn-ghost text-rose-600 border border-rose-200 text-xs font-bold px-3 py-2 rounded-xl"><i class="fa-solid fa-users-slash mr-1"></i>Xóa danh sách trong lớp (${students.length})</button>`:''}<span class="text-[10px] text-ink-500">Chỉ thêm hồ sơ còn thiếu; không sửa điểm, nhận xét hoặc rubric.</span></div><div id="cmRosterPreview" class="hidden"></div></div>`;
     if(!students.length)html+='<div class="glass-card rounded-3xl p-12 text-center"><p class="text-ink-400 italic">Chưa có HS</p></div>';
     else{html+=`<div class="glass-card rounded-3xl overflow-hidden"><div class="overflow-x-auto custom-scrollbar"><table class="w-full text-xs"><thead><tr class="bg-paper-50 border-b border-ink-100 text-[10px] font-bold text-ink-500 uppercase"><th class="p-2 pl-4">Mã HS</th><th class="p-2">Họ và tên</th><th class="p-2">Tài khoản Auth</th><th class="p-2 text-center">TBM</th><th class="p-2 text-right pr-4">Thao tác</th></tr></thead><tbody>`;students.forEach(s=>{html+=`<tr class="border-b border-ink-100"><td class="p-2 pl-4 font-mono font-bold text-cyan-700">${escapeHtml(s.id)}</td><td class="p-2 font-bold">${escapeHtml(s.name)}</td><td class="p-2 text-[10px]" id="hv-roster-auth-${encodeURIComponent(s.id)}">Đang kiểm tra…</td><td class="p-2 text-center font-black text-emerald-700">${s.tbm??'-'}</td><td class="p-2 text-right pr-4 space-x-1"><button onclick="openEditStudentModal('${s.id}')" class="text-ink-400 hover:text-cyan-700 p-1"><i class="fa-solid fa-pen"></i></button></td></tr>`;});html+=`</tbody></table></div></div>`;}
     box.innerHTML=html;hvLoadRosterStatus(c.id);
@@ -135,7 +137,7 @@ function hvRosterBuildPreview(records,classId){
 }
 function hvRosterPreviewHtml(p,mode){
     const body=p.records.slice(0,300).map(r=>`<tr class="border-b"><td class="p-2">${r.line}</td><td class="p-2 font-mono">${escapeHtml(r.id||'—')}</td><td class="p-2">${escapeHtml(r.name||'—')}</td><td class="p-2 font-bold">${escapeHtml(r.status)}</td><td class="p-2 text-[10px]">${escapeHtml(r.issue)}</td></tr>`).join('');
-    return `<div class="mt-3 rounded-xl border border-cyan-200 bg-white p-3 space-y-2"><div class="flex flex-wrap gap-3 text-xs"><b>${p.addCount} mới</b><span>${p.skipCount} đã có (bỏ qua)</span><span class="text-rose-700">${p.issueCount} dòng cần xử lý</span></div><div class="overflow-auto max-h-52"><table class="w-full text-xs"><thead class="sticky top-0 bg-paper-50"><tr><th class="p-2">Dòng</th><th class="p-2">Mã</th><th class="p-2">Họ tên</th><th class="p-2">Trạng thái</th><th class="p-2">Ghi chú</th></tr></thead><tbody>${body}</tbody></table></div>${p.records.length>300?`<p class="text-[10px] text-amber-700">Đang hiển thị 300/${p.records.length} dòng đầu; toàn bộ dòng hợp lệ sẽ được nhập.</p>`:''}<p class="text-[10px] text-ink-500">Hệ thống chỉ thêm dòng mới. Hồ sơ trùng được bỏ qua; không ghi đè điểm, nhận xét, rubric, bài tập hoặc lịch sử.</p><button type="button" class="btn-primary text-xs font-bold px-4 py-2 rounded-lg" onclick="${mode==='create'?'hvRosterConfirmClassCreate()':'hvRosterCommitPreview()'}">${mode==='create'?'Xác nhận roster và tạo lớp':'Xác nhận nhập '+p.addCount+' học sinh'}</button></div>`;
+    return `<div class="mt-3 rounded-xl border border-cyan-200 bg-white p-3 space-y-2"><div class="flex flex-wrap gap-3 text-xs"><b>${p.addCount} mới</b><span>${p.skipCount} đã có (bỏ qua)</span><span class="text-rose-700">${p.issueCount} dòng cần xử lý</span></div><div class="overflow-auto max-h-52"><table class="w-full text-xs"><thead class="sticky top-0 bg-paper-50"><tr><th class="p-2">Dòng</th><th class="p-2">Mã</th><th class="p-2">Họ tên</th><th class="p-2">Trạng thái</th><th class="p-2">Ghi chú</th></tr></thead><tbody>${body}</tbody></table></div>${p.records.length>300?`<p class="text-[10px] text-amber-700">Đang hiển thị 300/${p.records.length} dòng đầu; toàn bộ dòng hợp lệ sẽ được nhập.</p>`:''}<p class="text-[10px] text-ink-500">Hệ thống chỉ thêm dòng mới. Hồ sơ trùng được bỏ qua; không ghi đè điểm, nhận xét, rubric, bài tập hoặc lịch sử.</p><div class="flex flex-wrap items-center gap-2"><button type="button" class="btn-primary text-xs font-bold px-4 py-2 rounded-lg" onclick="${mode==='create'?'hvRosterConfirmClassCreate()':'hvRosterCommitPreview()'}">${mode==='create'?'Xác nhận roster và tạo lớp':'Xác nhận nhập '+p.addCount+' học sinh'}</button><button type="button" class="btn-ghost text-rose-600 border border-rose-200 text-xs font-bold px-3 py-2 rounded-lg" onclick="hvRosterClearPreview('${mode}')"><i class="fa-solid fa-xmark mr-1"></i>Xóa danh sách vừa chọn</button></div></div>`;
 }
 async function hvRosterPreviewSelected(input,mode,classId){
     const file=input?.files?.[0];if(!file)return;
@@ -152,7 +154,7 @@ async function hvRosterCommitPreview(){
         const rows=items.map(x=>({id:x.id,name:x.name,class_id:p.classId}));
         for(let i=0;i<rows.length;i+=100){const {error}=await SupabaseDB.client.from('students').insert(rows.slice(i,i+100));if(error)throw error;}
         items.forEach(x=>{if(!studentsData.some(s=>s.id===x.id&&s.classId===p.classId))studentsData.push({id:x.id,name:x.name,classId:p.classId,tx1:null,tx2:null,tx3:null,tx4:null,gk:null,ck:null,tbm:null,nhanXet:'',rubricScores:[3,3,3,3,3,3,3,3]});});
-        saveLocalData();window.hvRosterPreview=null;showToast('Đã thêm '+items.length+' học sinh vào đúng class_id.','success');
+        window.hvLastImportedRoster={classId:p.classId,ids:items.map(x=>x.id)};saveLocalData();window.hvRosterPreview=null;showToast('Đã thêm '+items.length+' học sinh vào đúng class_id.','success');
         if(window.hvRosterPreviewMode==='create'){const box=document.getElementById('classRosterPreview');if(box)box.innerHTML='<p class="text-emerald-700 text-xs font-bold">Roster đã sẵn sàng. Bấm Lưu lớp để tạo lớp với class_id đã xem trước.</p>';}
         else renderCmStudents();
         return true;
@@ -162,4 +164,104 @@ async function hvRosterConfirmClassCreate(){
     const p=window.hvRosterPreview;if(!p)return;const items=p.records.filter(x=>x.importable);if(p.issueCount){showToast('Có dòng thiếu/trùng/xung đột. Hãy sửa file rồi xem trước lại; không nhập dữ liệu mơ hồ.','error');return;}
     // Create the class only after the roster preview has no identity conflicts.
     const form=document.getElementById('classForm');if(form)form.requestSubmit();
+}
+
+
+/* ========== DELETE CLASS & ROSTER HELPERS ========== */
+function hvRosterClearPreview(mode){
+    window.hvRosterPendingFile=null;
+    window.hvRosterPreview=null;
+    const input=document.getElementById(mode==='create'?'classRosterFile':'cmRosterFile');
+    if(input)input.value='';
+    const box=document.getElementById(mode==='create'?'classRosterPreview':'cmRosterPreview');
+    if(box){box.innerHTML='';box.classList.add('hidden');}
+    showToast('Đã xóa danh sách vừa chọn.','info');
+}
+
+async function hvConfirmDialog(msg){
+    if(typeof window.hvConfirmAction==='function')return await window.hvConfirmAction(msg);
+    return window.confirm(msg);
+}
+
+async function hvDeleteClass(classId){
+    const c=getClassById(classId);
+    if(!c){showToast('Không tìm thấy lớp học.','error');return;}
+    const canDel=isSuperAdmin()||(currentUser&&c.teacherCode===currentUser.teacherCode);
+    if(!canDel){showToast('Bạn chỉ có thể xóa lớp do chính mình tạo hoặc quản lý.','error');return;}
+    const stuCount=getStudentsByClass(c.id).length;
+    const okConfirm=await hvConfirmDialog(`Xác nhận xóa lớp "${c.name}" (${stuCount} học sinh)? Thao tác này sẽ xóa lớp và danh sách học sinh của lớp khỏi hệ thống.`);
+    if(!okConfirm)return;
+    try{
+        const ok=await SupabaseDB.commit(async function(){
+            if(stuCount>0){
+                const {error:stuErr}=await SupabaseDB.client.from('students').delete().eq('class_id',c.id);
+                if(stuErr)throw stuErr;
+            }
+            const {error:clsErr}=await SupabaseDB.client.from('classes').delete().eq('id',c.id);
+            if(clsErr)throw clsErr;
+        });
+        if(!ok)return;
+        classesData=classesData.filter(x=>x.id!==c.id);
+        studentsData=studentsData.filter(s=>s.classId!==c.id);
+        if(window.hvLastImportedRoster&&window.hvLastImportedRoster.classId===c.id)window.hvLastImportedRoster=null;
+        if(cmClassId===c.id)cmClassId=null;
+        cmView='classes';
+        saveLocalData();
+        renderClasses();
+        populateClassFilterDropdowns();
+        populateClassDropdowns();
+        populateImportClassSelect();
+        broadcastRT('class_updated',{});
+        showToast('Đã xóa lớp '+c.name+'.','success');
+    }catch(err){showToast('Xóa lớp thất bại: '+(err.message||err),'error');}
+}
+
+async function hvDeleteLastImportedRoster(classId){
+    const batch=window.hvLastImportedRoster;
+    if(!batch||batch.classId!==classId||!Array.isArray(batch.ids)||!batch.ids.length){showToast('Không có danh sách vừa thêm nào để xóa.','info');return;}
+    const c=getClassById(classId);
+    if(!c||(!isSuperAdmin()&&(!currentUser||c.teacherCode!==currentUser.teacherCode))){showToast('Bạn không có quyền xóa danh sách của lớp này.','error');return;}
+    const okConfirm=await hvConfirmDialog(`Xóa ${batch.ids.length} học sinh vừa thêm khỏi lớp "${c.name}" để nhập lại danh sách mới?`);
+    if(!okConfirm)return;
+    try{
+        const ok=await SupabaseDB.commit(async function(){
+            for(let i=0;i<batch.ids.length;i+=100){
+                const {error}=await SupabaseDB.client.from('students').delete().eq('class_id',classId).in('id',batch.ids.slice(i,i+100));
+                if(error)throw error;
+            }
+        });
+        if(!ok)return;
+        const idSet=new Set(batch.ids.map(String));
+        studentsData=studentsData.filter(s=>!(s.classId===classId&&idSet.has(String(s.id))));
+        window.hvLastImportedRoster=null;
+        saveLocalData();
+        renderCmStudents();
+        populateStudentDropdowns();
+        broadcastRT('student_updated',{});
+        showToast('Đã xóa danh sách vừa thêm. Bạn có thể nhập lại danh sách mới.','success');
+    }catch(err){showToast('Xóa danh sách vừa thêm thất bại: '+(err.message||err),'error');}
+}
+
+async function hvDeleteClassRoster(classId){
+    const c=getClassById(classId);
+    if(!c){showToast('Không tìm thấy lớp học.','error');return;}
+    if(!isSuperAdmin()&&(!currentUser||c.teacherCode!==currentUser.teacherCode)){showToast('Bạn không có quyền xóa danh sách của lớp này.','error');return;}
+    const list=getStudentsByClass(classId);
+    if(!list.length){showToast('Lớp hiện chưa có học sinh nào.','info');return;}
+    const okConfirm=await hvConfirmDialog(`Xác nhận xóa toàn bộ ${list.length} học sinh trong lớp "${c.name}" để thêm lại danh sách mới?`);
+    if(!okConfirm)return;
+    try{
+        const ok=await SupabaseDB.commit(async function(){
+            const {error}=await SupabaseDB.client.from('students').delete().eq('class_id',classId);
+            if(error)throw error;
+        });
+        if(!ok)return;
+        studentsData=studentsData.filter(s=>s.classId!==classId);
+        if(window.hvLastImportedRoster&&window.hvLastImportedRoster.classId===classId)window.hvLastImportedRoster=null;
+        saveLocalData();
+        renderCmStudents();
+        populateStudentDropdowns();
+        broadcastRT('student_updated',{});
+        showToast('Đã xóa toàn bộ danh sách học sinh trong lớp '+c.name+'.','success');
+    }catch(err){showToast('Xóa danh sách lớp thất bại: '+(err.message||err),'error');}
 }
