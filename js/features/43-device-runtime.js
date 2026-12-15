@@ -1,4 +1,4 @@
-/* KHTN HUB 5.4 — runtime adaptation for device class, viewport and animation budget */
+/* Physics Hub 6.2.5.43 — runtime adaptation for device class, viewport and animation budget */
 (function(){
   'use strict';
   const root=document.documentElement;

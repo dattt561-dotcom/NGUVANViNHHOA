@@ -1,7 +1,7 @@
-/* KHTN HUB 6.0 — platform reliability, multi-model AI client, exports and diagnostics */
+/* Physics Hub 6.2.5.43 — platform reliability, multi-model AI client, exports and diagnostics */
 (function () {
   'use strict';
-  const APP_VERSION = '6.2.5';
+  const APP_VERSION = '6.2.5.43';
   const ROUTE_KEY = 'hv_ai_provider_order';
   const DEFAULT_ROUTE = 'openai,anthropic,gemini,deepseek,groq,mistral,openrouter';
   const allowedProviders = ['openai', 'anthropic', 'gemini', 'deepseek', 'groq', 'mistral', 'openrouter'];
@@ -215,7 +215,7 @@
         const registry = getTeacherRegistry() || {};
         const outTeachers = scope.admin ? registry : (scope.code && registry[scope.code] ? { [scope.code]: registry[scope.code] } : {});
         const payload = {
-          format: 'khtn-hub-backup', backupVersion: 3, appVersion: APP_VERSION,
+          format: 'physics-hub-backup', backupVersion: 3, appVersion: APP_VERSION,
           exportedAt: new Date().toISOString(),
           counts: { students: outStudents.length, submissions: outSubmissions.length, assignments: outAssignments.length, classes: outClasses.length },
           students: outStudents, submissions: outSubmissions, assignments: outAssignments, classes: outClasses,
@@ -229,7 +229,7 @@
         if (blob.size > 50 * 1024 * 1024) throw new Error('Backup vượt quá 50 MB; hãy sao lưu theo từng phần hoặc giảm dữ liệu đính kèm.');
         const url = URL.createObjectURL(blob);
         const a = document.createElement('a');
-        a.href = url; a.download = 'KHTN_HUB_BACKUP_' + new Date().toISOString().slice(0, 10) + '.json';
+        a.href = url; a.download = 'PHYSICS_HUB_BACKUP_' + new Date().toISOString().slice(0, 10) + '.json';
         document.body.appendChild(a); a.click(); a.remove(); setTimeout(() => URL.revokeObjectURL(url), 30000);
         showToast('Đã tạo backup v3 có SHA-256 và thống kê dữ liệu.', 'success');
       } catch (e) {
@@ -253,7 +253,7 @@
       try {
         const data = JSON.parse(reader.result);
         if (!data || typeof data !== 'object' || Array.isArray(data)) throw new Error('Cấu trúc JSON không hợp lệ.');
-        if (data.format && data.format !== 'khtn-hub-backup') throw new Error('File không phải backup KHTN HUB.');
+        if (data.format && !['physics-hub-backup', 'khtn-hub-backup'].includes(data.format)) throw new Error('File không phải backup Physics Hub (định dạng sao lưu của phiên bản cũ vẫn được hỗ trợ).');
         if (data.integrity) {
           if (data.integrity.algorithm !== 'SHA-256') throw new Error('Thuật toán kiểm tra backup không được hỗ trợ.');
           const expected = String(data.integrity.digest || '');
@@ -313,14 +313,14 @@
         'Giữa kỳ': s.gk ?? '', 'Cuối kỳ': s.ck ?? '', 'Trung bình môn': s.tbm ?? '', 'Nhận xét': s.nhanXet || ''
       }));
       const wb = XLSX.utils.book_new();
-      wb.Props = { Title: 'Sổ điểm KHTN HUB', Subject: 'Kết quả học tập KHTN', Author: 'KHTN HUB', CreatedDate: new Date() };
+      wb.Props = { Title: 'Sổ điểm Physics Hub', Subject: 'Kết quả học tập môn Vật lí', Author: 'Physics Hub', CreatedDate: new Date() };
       const ws = XLSX.utils.json_to_sheet(rows);
       ws['!cols'] = [{ wch: 16 }, { wch: 28 }, { wch: 20 }, { wch: 9 }, { wch: 9 }, { wch: 9 }, { wch: 9 }, { wch: 12 }, { wch: 12 }, { wch: 16 }, { wch: 48 }];
       if (rows.length) ws['!autofilter'] = { ref: XLSX.utils.encode_range({ s: { r: 0, c: 0 }, e: { r: rows.length, c: 10 } }) };
-      XLSX.utils.book_append_sheet(wb, ws, 'So_diem_KHTN');
+      XLSX.utils.book_append_sheet(wb, ws, 'So_diem_Vat_li');
       const summary = [{ 'Chỉ số': 'Tổng học sinh', 'Giá trị': rows.length }, { 'Chỉ số': 'Ngày xuất', 'Giá trị': new Date().toLocaleString('vi-VN') }, { 'Chỉ số': 'Phiên bản', 'Giá trị': APP_VERSION }];
       XLSX.utils.book_append_sheet(wb, XLSX.utils.json_to_sheet(summary), 'Thong_tin');
-      XLSX.writeFile(wb, 'KHTN_HUB_SO_DIEM_' + new Date().toISOString().slice(0, 10) + '.xlsx', { compression: true });
+      XLSX.writeFile(wb, 'PHYSICS_HUB_SO_DIEM_'  + new Date().toISOString().slice(0, 10) + '.xlsx', { compression: true });
       showToast('Đã xuất ' + rows.length + ' học sinh trong phạm vi được phép.', 'success');
     } catch (e) { console.error(e); showToast('Xuất Excel thất bại: ' + e.message, 'error'); }
   };
@@ -331,12 +331,12 @@
     try {
       if (!window.html2pdf && typeof hvEnsure === 'function') { try { await hvEnsure('html2pdf'); } catch (_) {} }
       if (window.html2pdf) {
-        const title = document.getElementById('mindmapSelect')?.selectedOptions?.[0]?.textContent || 'So_do_tu_duy_KHTN';
+        const title = document.getElementById('mindmapSelect')?.selectedOptions?.[0]?.textContent || 'So_do_tu_duy_Vat_li';
         const clone = wrapper.cloneNode(true);
         clone.style.cssText = 'background:#fff;color:#102b3c;padding:22px;width:100%;';
         const clonedSvg = clone.querySelector('svg');
         if (clonedSvg) { clonedSvg.style.maxWidth = '100%'; clonedSvg.style.height = 'auto'; clonedSvg.style.background = '#fff'; }
-        await window.html2pdf().set({ margin: 8, filename: 'KHTN_HUB_' + title.replace(/[^a-z0-9]+/gi, '_') + '.pdf',
+        await window.html2pdf().set({ margin: 8, filename: 'PHYSICS_HUB_' + title.replace(/[^a-z0-9]+/gi, '_') + '.pdf',
           image: { type: 'jpeg', quality: 0.96 }, html2canvas: { scale: 2, useCORS: true, backgroundColor: '#ffffff' },
           jsPDF: { unit: 'mm', format: 'a4', orientation: 'landscape' }, pagebreak: { mode: ['avoid-all', 'css'] } }).from(clone).save();
         showToast('Đã xuất sơ đồ tư duy PDF.', 'success');
@@ -344,20 +344,20 @@
         const xml = new XMLSerializer().serializeToString(svg);
         const blob = new Blob([xml], { type: 'image/svg+xml;charset=utf-8' });
         const url = URL.createObjectURL(blob); const a = document.createElement('a');
-        a.href = url; a.download = 'KHTN_HUB_SO_DO_TU_DUY.svg'; a.click(); setTimeout(() => URL.revokeObjectURL(url), 10000);
+        a.href = url; a.download = 'PHYSICS_HUB_SO_DO_TU_DUY.svg'; a.click(); setTimeout(() => URL.revokeObjectURL(url), 10000);
         showToast('Không tải được PDF engine; đã xuất sơ đồ SVG có thể phóng to/in.', 'info');
       }
     } catch (e) { console.error(e); showToast('Xuất sơ đồ thất bại: ' + e.message, 'error'); }
   };
   window.exportKHBD = async function () {
     if (typeof isTeacherRole !== 'function' || !isTeacherRole()) { showToast('Chỉ giáo viên/quản trị được xuất kế hoạch bài dạy.', 'error'); return; }
-    const title = document.getElementById('khbdTitle')?.value.trim() || 'Ke_hoach_bai_day_KHTN';
+    const title = document.getElementById('khbdTitle')?.value.trim() || 'Ke_hoach_bai_day_Vat_li';
     const el = document.getElementById('khbdEditor');
     if (!el) { showToast('Không tìm thấy nội dung kế hoạch bài dạy.', 'error'); return; }
     try {
       if (!window.html2pdf && typeof hvEnsure === 'function') { try { await hvEnsure('html2pdf'); } catch (_) {} }
       if (!window.html2pdf) { showToast('PDF engine không tải được; đang mở hộp thoại in để lưu PDF.', 'info'); window.print(); return; }
-      await window.html2pdf().set({ margin: [10, 10, 12, 10], filename: 'KHTN_HUB_KHBD_' + title.replace(/[^a-z0-9]+/gi, '_') + '.pdf',
+      await window.html2pdf().set({ margin: [10, 10, 12, 10], filename: 'PHYSICS_HUB_KHBD_'  + title.replace(/[^a-z0-9]+/gi, '_') + '.pdf',
         image: { type: 'jpeg', quality: 0.96 }, html2canvas: { scale: 2, useCORS: true, scrollY: 0 },
         jsPDF: { unit: 'mm', format: 'a4', orientation: 'portrait' }, pagebreak: { mode: ['avoid-all', 'css', 'legacy'] } }).from(el).save();
       showToast('Đã xuất kế hoạch bài dạy PDF.', 'success');
@@ -385,13 +385,13 @@
       add('PDF engine', !!window.html2pdf || typeof hvEnsure === 'function', window.html2pdf ? 'Đã tải' : 'Sẵn sàng nạp khi cần');
       add('Mindmap engine', !!window.mermaid || typeof hvEnsure === 'function', window.mermaid ? 'Đã tải' : 'Sẵn sàng nạp khi cần');
       add('Mạng', navigator.onLine !== false, navigator.onLine === false ? 'Offline' : 'Online');
-      return { app: 'KHTN HUB', version: APP_VERSION, generatedAt: new Date().toISOString(), checks };
+      return { app: 'Physics Hub', version: APP_VERSION, generatedAt: new Date().toISOString(), checks };
     },
     async export() {
       const report = await this.run();
       const blob = new Blob([JSON.stringify(report, null, 2)], { type: 'application/json' });
       const url = URL.createObjectURL(blob); const a = document.createElement('a');
-      a.href = url; a.download = 'KHTN_HUB_DIAGNOSTICS_' + new Date().toISOString().slice(0, 10) + '.json';
+      a.href = url; a.download = 'PHYSICS_HUB_DIAGNOSTICS_'  + new Date().toISOString().slice(0, 10) + '.json';
       document.body.appendChild(a); a.click(); a.remove(); setTimeout(() => URL.revokeObjectURL(url), 30000);
       return report;
     }

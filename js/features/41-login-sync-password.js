@@ -56,7 +56,7 @@ async function hvCheckUpdate(){
         }
         if(hvReadDismissedVersion()===remoteVersion||hvUpdShown)return;
         hvShowUpdateBar(remoteVersion);
-    }catch(error){console.debug('KHTN HUB update check skipped:',error&&error.message||error);}
+    }catch(error){console.debug('Physics Hub update check skipped:',error&&error.message||error);}
 }
 async function hvReloadFresh(){
     try{if(typeof hvDraftSave==='function')hvDraftSave();}catch(_){}

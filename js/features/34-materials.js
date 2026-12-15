@@ -3,7 +3,7 @@
    ===================================================================== */
 let materialsData=[];
 try{materialsData=JSON.parse(safeGetItem('hv_materials','[]'))||[];}catch(_){materialsData=[];}
-const MAT_TYPES={lesson:{l:'Bài giảng',i:'fa-person-chalkboard',c:'linear-gradient(135deg,#2563eb,#6366f1)'},online:{l:'Tiết dạy online',i:'fa-video',c:'linear-gradient(135deg,#0891b2,#f97316)'},work:{l:'Thí nghiệm / Mô phỏng',i:'fa-flask',c:'linear-gradient(135deg,#059669,#14b8a6)'},video:{l:'Video',i:'fa-circle-play',c:'linear-gradient(135deg,#7c3aed,#db2777)'},image:{l:'Hình ảnh minh họa',i:'fa-image',c:'linear-gradient(135deg,#d97706,#eab308)'},other:{l:'Khác',i:'fa-folder-open',c:'linear-gradient(135deg,#475569,#64748b)'}};
+const MAT_TYPES={lesson:{l:'Bài giảng',i:'fa-person-chalkboard',c:'linear-gradient(135deg,#2563eb,#6366f1)'},online:{l:'Tiết dạy online',i:'fa-video',c:'linear-gradient(135deg,#0891b2,#f97316)'},work:{l:'Thí nghiệm / Mô phỏng',i:'fa-atom',c:'linear-gradient(135deg,#059669,#14b8a6)'},video:{l:'Video',i:'fa-circle-play',c:'linear-gradient(135deg,#7c3aed,#db2777)'},image:{l:'Hình ảnh minh họa',i:'fa-image',c:'linear-gradient(135deg,#d97706,#eab308)'},other:{l:'Khác',i:'fa-folder-open',c:'linear-gradient(135deg,#475569,#64748b)'}};
 let matFilter='all',matEditId=null,matPending=[],matExisting=[],matRemoved=[],matType='lesson';
 function hvSaveMaterials(){try{safeSetItem('hv_materials',JSON.stringify(materialsData));}catch(_){}}
 function matVisible(m){

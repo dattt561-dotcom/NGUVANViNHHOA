@@ -1,35 +1,35 @@
 /* =====================================================================
-   v5.3 · KHTN HUB · HIỆU ỨNG · TRANG CHỦ · INTRO · TỐC ĐỘ CLOUD
+   v5.3 · Physics Hub · HIỆU ỨNG · TRANG CHỦ · INTRO · TỐC ĐỘ CLOUD
    ===================================================================== */
 const HV_TU=[
-['Định luật II Newton','Hợp lực tác dụng lên vật bằng khối lượng nhân gia tốc.','ΣF = ma · Vật lí'],
-['Định luật Ôm','Với dây dẫn ở nhiệt độ không đổi, cường độ dòng điện tỉ lệ thuận với hiệu điện thế.','U = IR · Vật lí'],
-['Động năng','Năng lượng của vật gắn với chuyển động của vật.','Wđ = ½mv² · Vật lí'],
-['Số hiệu nguyên tử','Số hiệu nguyên tử Z bằng số proton trong hạt nhân.','Z = p · Hóa học'],
-['Bảo toàn khối lượng','Trong phản ứng hóa học, tổng khối lượng các chất được bảo toàn.','m(chất tham gia) = m(sản phẩm) · Hóa học'],
-['Mol','Lượng chất chứa số hạt bằng hằng số Avogadro.','N = n × NA · Hóa học'],
-['Quang hợp','Thực vật sử dụng năng lượng ánh sáng để tổng hợp chất hữu cơ từ CO₂ và nước.','6CO₂ + 6H₂O → C₆H₁₂O₆ + 6O₂ · Sinh học'],
-['DNA','DNA lưu trữ và truyền đạt thông tin di truyền ở sinh vật.','Cặp base A–T và G–C · Sinh học'],
-['Tế bào','Tế bào là đơn vị cấu trúc và chức năng cơ bản của sự sống.','Màng sinh chất · Tế bào chất · Nhân/vùng nhân · Sinh học']
+['Định luật II Newton','Hợp lực tác dụng lên vật bằng khối lượng nhân gia tốc.','ΣF = ma · Cơ học'],
+['Định luật Ôm','Ở nhiệt độ gần như không đổi, cường độ dòng điện qua điện trở tỉ lệ thuận với hiệu điện thế.','U = IR · Điện học'],
+['Động năng','Động năng của vật khối lượng m chuyển động với tốc độ v.','Wđ = ½mv² · Cơ học'],
+['Thế năng trọng trường','Thế năng trọng trường gần mặt đất phụ thuộc khối lượng, gia tốc trọng trường và độ cao.','Wt = mgh · Cơ học'],
+['Công suất','Công suất là tốc độ thực hiện công hoặc truyền năng lượng.','P = A/t · Năng lượng'],
+['Thấu kính hội tụ','Với vật thật đặt ngoài tiêu cự, thấu kính hội tụ có thể tạo ảnh thật ngược chiều.','1/f = 1/d + 1/d’ · Quang học'],
+['Dao động điều hòa','Li độ biến thiên theo hàm sin hoặc cos theo thời gian.','x = A cos(ωt + φ) · Dao động'],
+['Sóng cơ','Sóng cơ truyền dao động và năng lượng trong môi trường vật chất, không truyền vật chất theo sóng.','v = λf · Sóng'],
+['Định luật bảo toàn cơ năng','Trong hệ chỉ có lực thế tác dụng, tổng động năng và thế năng được bảo toàn.','Wđ + Wt = const · Cơ học']
 ];
 const HV_MARQ=['🤖 AI chấm theo đáp án giáo viên','📝 Giao bài từ file Word &amp; ảnh','🛡️ Phòng thi chống gian lận','☁️ Đồng bộ Cloud thời gian thực','💬 Diễn đàn học sinh','📹 Học online qua Google Meet','📚 Giáo án KHBD','🏆 Đấu trường &amp; Huy chương','👨‍👩‍👧 Cổng phụ huynh','🌙 Chế độ sáng / tối','📲 Cài như ứng dụng','⭐ Đánh giá &amp; báo lỗi','⚖️ Lịch sử điểm minh bạch'];
 const HV_QUIZ=[
-{q:'Đơn vị đo lực trong hệ SI là gì?',o:['Jun (J)','Niutơn (N)','Oát (W)','Pascal (Pa)'],a:1,e:'Lực được đo bằng niutơn (N). — Vật lí'},
-{q:'Một vật có khối lượng 2 kg, gia tốc 3 m/s². Hợp lực tác dụng lên vật là?',o:['1,5 N','5 N','6 N','9 N'],a:2,e:'Theo định luật II Newton: F = ma = 2 × 3 = 6 N. — Vật lí'},
-{q:'Theo định luật Ôm, khi điện trở không đổi, nếu hiệu điện thế tăng gấp đôi thì cường độ dòng điện thay đổi thế nào?',o:['Giảm một nửa','Tăng gấp đôi','Không đổi','Tăng gấp bốn'],a:1,e:'I = U/R nên khi R không đổi, I tỉ lệ thuận với U. — Vật lí'},
-{q:'Số hiệu nguyên tử Z cho biết số hạt nào trong hạt nhân?',o:['Neutron','Proton','Electron lớp ngoài cùng','Proton và neutron'],a:1,e:'Số hiệu nguyên tử bằng số proton trong hạt nhân. — Hóa học'},
-{q:'Dung dịch có pH = 3 thuộc môi trường nào ở điều kiện thông thường?',o:['Acid','Trung tính','Base','Không xác định được'],a:0,e:'Ở điều kiện thông thường, pH nhỏ hơn 7 là môi trường acid. — Hóa học'},
-{q:'Trong phản ứng hóa học xảy ra trong hệ kín, đại lượng nào được bảo toàn?',o:['Thể tích mọi chất','Khối lượng toàn hệ','Nhiệt độ','Màu sắc'],a:1,e:'Định luật bảo toàn khối lượng: tổng khối lượng chất tham gia bằng tổng khối lượng sản phẩm. — Hóa học'},
-{q:'Bào quan nào là nơi diễn ra phần lớn quá trình quang hợp ở tế bào thực vật?',o:['Ti thể','Lục lạp','Ribosome','Không bào'],a:1,e:'Lục lạp chứa diệp lục và là nơi diễn ra quang hợp. — Sinh học'},
-{q:'Đơn vị cấu trúc và chức năng cơ bản của cơ thể sống là gì?',o:['Mô','Cơ quan','Tế bào','Hệ cơ quan'],a:2,e:'Tế bào là đơn vị cấu trúc và chức năng cơ bản của sự sống. — Sinh học'},
-{q:'Trong DNA, adenine (A) liên kết bổ sung với base nào?',o:['Guanine (G)','Cytosine (C)','Thymine (T)','Uracil (U)'],a:2,e:'Trong DNA, A bắt cặp bổ sung với T; G bắt cặp với C. — Sinh học'}
+{q:'Một vật có khối lượng 2 kg chuyển động với gia tốc 3 m/s². Hợp lực tác dụng lên vật là?',o:['1,5 N','5 N','6 N','9 N'],a:2,e:'Theo định luật II Newton: F = ma = 2 × 3 = 6 N. — Cơ học'},
+{q:'Điện trở 6 Ω được mắc vào hiệu điện thế 12 V. Cường độ dòng điện là?',o:['0,5 A','2 A','6 A','72 A'],a:1,e:'Theo định luật Ôm: I = U/R = 12/6 = 2 A. — Điện học'},
+{q:'Một vật khối lượng 4 kg ở độ cao 5 m. Lấy g = 10 m/s². Thế năng trọng trường là?',o:['20 J','50 J','100 J','200 J'],a:3,e:'Wt = mgh = 4 × 10 × 5 = 200 J. — Cơ học'},
+{q:'Đơn vị công suất trong hệ SI là gì?',o:['Jun (J)','Niutơn (N)','Oát (W)','Pascal (Pa)'],a:2,e:'Công suất có đơn vị SI là oát (W). — Năng lượng'},
+{q:'Một sóng có bước sóng 2 m và tần số 5 Hz. Tốc độ truyền sóng là?',o:['2,5 m/s','7 m/s','10 m/s','20 m/s'],a:2,e:'v = λf = 2 × 5 = 10 m/s. — Sóng'},
+{q:'Trong mạch nối tiếp gồm các điện trở, đại lượng nào có cùng giá trị qua mọi điện trở?',o:['Hiệu điện thế','Cường độ dòng điện','Công suất','Điện trở'],a:1,e:'Mạch nối tiếp có cường độ dòng điện như nhau tại mọi vị trí. — Điện học'},
+{q:'Ảnh thật qua thấu kính hội tụ có đặc điểm nào?',o:['Luôn cùng chiều với vật','Không hứng được trên màn','Có thể hứng được trên màn','Luôn lớn hơn vật'],a:2,e:'Ảnh thật có thể hứng được trên màn và thường ngược chiều với vật. — Quang học'},
+{q:'Một vật dao động điều hòa có biên độ 4 cm. Li độ cực đại về độ lớn là?',o:['0 cm','2 cm','4 cm','8 cm'],a:2,e:'Li độ cực đại về độ lớn bằng biên độ A = 4 cm. — Dao động'},
+{q:'Khi bỏ qua lực cản, vật rơi tự do gần mặt đất có đại lượng nào tăng?',o:['Thế năng','Động năng','Cơ năng','Khối lượng'],a:1,e:'Thế năng chuyển hóa thành động năng; cơ năng được bảo toàn nếu bỏ qua lực cản. — Cơ học'}
 ];
 let hvQi=0,hvQs=0,hvQlock=false,hvSyncN=0;
 function hvSyncBar(on){const b=document.getElementById('hvSyncBar');if(!b)return;hvSyncN=Math.max(0,hvSyncN+(on?1:-1));b.classList.toggle('run',hvSyncN>0);}
 function hvQuizRender(){
     const box=document.getElementById('hvQuiz');if(!box)return;
     if(hvQi>=HV_QUIZ.length){
-        const pct=Math.round(hvQs/HV_QUIZ.length*100);const msg=pct===100?'Xuất sắc! Em là “cao thủ KHTN” rồi 🏆':pct>=60?'Giỏi lắm! Ôn thêm chút nữa là hoàn hảo 💪':'Đừng lo, xem phần Tham khảo rồi thử lại nhé 📚';
+        const pct=Math.round(hvQs/HV_QUIZ.length*100);const msg=pct===100?'Xuất sắc! Em là “cao thủ Vật lí” rồi 🏆':pct>=60?'Giỏi lắm! Ôn thêm chút nữa là hoàn hảo 💪':'Đừng lo, xem phần Tham khảo rồi thử lại nhé 📚';
         box.innerHTML='<div class="hv-qbar"><span style="width:100%"></span></div><div class="hv-score"><b>'+hvQs+'/'+HV_QUIZ.length+'</b><p style="font-weight:800;margin-top:6px">'+msg+'</p></div><div style="display:flex;gap:8px;flex-wrap:wrap;justify-content:center"><button class="cm-go" onclick="hvQuizReset()">🔄 Chơi lại</button><button class="cm-btn" onclick="showCommunityPage(\'ref\')">📚 Xem tham khảo</button></div>';
         if(pct>=60){try{confetti({particleCount:90,spread:80,origin:{y:.6}});}catch(_){}}
         return;
@@ -48,7 +48,7 @@ function hvQuizReset(){hvQi=0;hvQs=0;hvQlock=false;hvQuizRender();}
 function hvRenderTu(){
     const g=document.getElementById('hvTuGrid');if(!g)return;
     const pal=[['#0891b2','#2563eb'],['#06b6d4','#0e7490'],['#3b82f6','#164e63'],['#0e7490','#22d3ee'],['#2563eb','#38bdf8'],['#0f766e','#0891b2'],['#1d4ed8','#67e8f9'],['#164e63','#0ea5e9']];
-    const ic=['fa-microscope','fa-bolt','fa-gauge-high','fa-magnet','fa-wave-square','fa-flask','fa-temperature-half','fa-ruler-combined'];
+    const ic=['fa-atom','fa-bolt','fa-gauge-high','fa-magnet','fa-wave-square','fa-compass-drafting','fa-temperature-half','fa-ruler-combined'];
     g.innerHTML=HV_TU.map(function(t,i){const c=pal[i%pal.length];return '<div class="hv-flip" onclick="this.classList.toggle(\'flip\')" tabindex="0" onkeydown="if(event.key===\'Enter\')this.classList.toggle(\'flip\')"><div class="hv-flip-in"><div class="hv-face hv-front" style="--c1:'+c[0]+';--c2:'+c[1]+'"><i class="fa-solid '+ic[i%ic.length]+'"></i>'+t[0]+'</div><div class="hv-face hv-back"><b>'+t[0]+'</b>'+t[1]+'<i class="ex">'+t[2]+'</i></div></div></div>';}).join('');
 }
 function hvRenderMarquee(){const t=document.getElementById('hvTrack');if(!t)return;const html=HV_MARQ.map(function(x){return '<span class="hv-chip">'+x+'</span>';}).join('');t.innerHTML=html+html;}

@@ -58,7 +58,7 @@
     if (['SINGLE_CHOICE', 'MULTIPLE_CHOICE', 'MCQ', 'TRAC_NGHIEM', 'TRAC_NGHIEM_1_DAP_AN', 'TRAC_NGHIEM_NHIEU_DAP_AN'].includes(t)) return 'mcq';
     if (['TRUE_FALSE', 'TRUEFALSE', 'TF', 'DUNG_SAI'].includes(t)) return 'tf';
     if (['SHORT_ANSWER', 'SHORTANSWER', 'FILL', 'FILL_IN', 'FILL_IN_THE_BLANK', 'NUMERIC_ANSWER', 'TRA_LOI_NGAN'].includes(t)) return 'short';
-    if (['ESSAY', 'TU_LUAN', 'TU_LUAN_KHTN', 'LONG_ANSWER'].includes(t)) return 'essay';
+    if (['ESSAY', 'TU_LUAN', 'TU_LUAN_KHTN', 'TU_LUAN_VAT_LI', 'LONG_ANSWER'].includes(t)) return 'essay';
     // Unknown question labels still stay in the runner; infer by their structural shape.
     if (q && (Array.isArray(q.subitems) || Array.isArray(q.statements))) return 'tf';
     if (q && Array.isArray(q.options) && q.options.length) return 'mcq';
@@ -544,6 +544,8 @@
       window.setupNavigationByRole && window.setupNavigationByRole();
       window.updateUserUI && window.updateUserUI();
       try { if (typeof window.hvRefreshStudentAssignmentsFromCloud === 'function') await window.hvRefreshStudentAssignmentsFromCloud(true); } catch (_) {}
+      // Retry durable offline exam submissions only after the student identity and class are verified.
+      try { if (typeof window.hvFlushExamSubmissionQueue === 'function') await window.hvFlushExamSubmissionQueue(); } catch (_) {}
       window.showToast && window.showToast('Đã xác minh tài khoản và liên kết học sinh trên Supabase. Chào ' + window.currentUser.name + '!', 'success');
     } catch (error) {
       console.error('[PhysicsHub] Student Auth login/claim failed', error);

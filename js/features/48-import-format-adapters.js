@@ -1,4 +1,4 @@
-/* PHYSICS HUB 6.2.5.30 — pure-code import adapters for LaTeX, QTI and Moodle XML.
+/* PHYSICS HUB 6.2.5.31 — pure-code import adapters for LaTeX, QTI and Moodle XML.
  * This module only converts source formats to the existing plain-text/AST input.
  * It deliberately does not replace or alter the exam splitter, answer resolver or grader.
  */
@@ -315,17 +315,17 @@
     return { text: cleanText(output.join('\n')), tables: [], images: [], warnings: warnings.concat(['Đã chuyển LaTeX sang văn bản trung gian; công thức vẫn giữ mã LaTeX để KaTeX render. Vui lòng xem lại các câu trong Editor trước khi giao bài.']) };
   }
 
-  async function preprocessOcrImage(file) {
+  async function preprocessOcrCanvas(source) {
     if (typeof createImageBitmap !== 'function' || typeof document === 'undefined' || !document.createElement) return null;
     let bitmap = null;
     try {
-      bitmap = await createImageBitmap(file);
+      bitmap = await createImageBitmap(source);
       const scale = Math.min(1, 1900 / Math.max(bitmap.width, bitmap.height));
       const width = Math.max(1, Math.round(bitmap.width * scale));
       const height = Math.max(1, Math.round(bitmap.height * scale));
-      const source = document.createElement('canvas');
-      source.width = width; source.height = height;
-      const sourceCtx = source.getContext('2d', { willReadFrequently: true });
+      const sourceCanvas = document.createElement('canvas');
+      sourceCanvas.width = width; sourceCanvas.height = height;
+      const sourceCtx = sourceCanvas.getContext('2d', { willReadFrequently: true });
       if (!sourceCtx) return null;
       sourceCtx.drawImage(bitmap, 0, 0, width, height);
       const first = sourceCtx.getImageData(0, 0, width, height);
@@ -367,7 +367,7 @@
       ctx.fillStyle = '#fff'; ctx.fillRect(0, 0, canvas.width, canvas.height);
       ctx.translate(canvas.width / 2, canvas.height / 2);
       ctx.rotate(-bestAngle * Math.PI / 180);
-      ctx.drawImage(source, -width / 2, -height / 2);
+      ctx.drawImage(sourceCanvas, -width / 2, -height / 2);
       ctx.setTransform(1, 0, 0, 1, 0, 0);
 
       const image = ctx.getImageData(0, 0, canvas.width, canvas.height);
@@ -398,15 +398,64 @@
         }
       }
       ctx.putImageData(image, 0, 0);
-      const blob = await new Promise((resolve) => canvas.toBlob(resolve, 'image/png'));
-      if (!blob) return null;
-      const baseName = String(file.name || 'scan').replace(/\.[^.]+$/, '');
-      return new File([blob], baseName + '_ocr.png', { type: 'image/png', lastModified: Date.now() });
+      return canvas;
     } catch (_) {
       return null;
     } finally {
       if (bitmap && typeof bitmap.close === 'function') bitmap.close();
     }
+  }
+
+  async function preprocessOcrImage(file) {
+    const canvas = await preprocessOcrCanvas(file);
+    if (!canvas || typeof canvas.toBlob !== 'function' || typeof File === 'undefined') return null;
+    try {
+      const blob = await new Promise((resolve) => canvas.toBlob(resolve, 'image/png'));
+      if (!blob) return null;
+      const baseName = String(file.name || 'scan').replace(/\.[^.]+$/, '');
+      return new File([blob], baseName + '_ocr.png', { type: 'image/png', lastModified: Date.now() });
+    } catch (_) { return null; }
+  }
+
+  async function detectPdfScanPages(file) {
+    if (typeof window.hvEnsure === 'function') await window.hvEnsure('pdfjs');
+    const pdfjs = window.pdfjsLib;
+    if (!pdfjs || typeof pdfjs.getDocument !== 'function') return false;
+    try {
+      pdfjs.GlobalWorkerOptions.workerSrc = 'https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.worker.min.js';
+      const bytes = new Uint8Array(await file.arrayBuffer());
+      const task = pdfjs.getDocument({ data: bytes });
+      const pdf = await task.promise;
+      const maxPages = Math.min(Number(pdf.numPages) || 0, 200);
+      let scanFound = false;
+      for (let pageNo = 1; pageNo <= maxPages; pageNo++) {
+        const page = await pdf.getPage(pageNo);
+        const content = await page.getTextContent();
+        const chars = (content.items || []).reduce((sum, item) => sum + String(item.str || '').replace(/\s/g, '').length, 0);
+        if (chars < 25) { scanFound = true; break; }
+        try { page.cleanup && page.cleanup(); } catch (_) {}
+      }
+      try { await pdf.destroy(); } catch (_) {}
+      return scanFound;
+    } catch (_) { return false; }
+  }
+
+  async function withPdfScanPreprocessing(run, preprocess) {
+    const tesseract = window.Tesseract;
+    if (!tesseract || typeof tesseract.recognize !== 'function') return run();
+    const original = tesseract.recognize;
+    const prepare = typeof preprocess === 'function' ? preprocess : preprocessOcrCanvas;
+    const wrappedRecognize = async function (source) {
+      const args = Array.prototype.slice.call(arguments, 1);
+      let target = source;
+      if (source && typeof source.getContext === 'function') {
+        try { target = (await prepare(source)) || source; } catch (_) { target = source; }
+      }
+      return original.apply(this, [target].concat(args));
+    };
+    tesseract.recognize = wrappedRecognize;
+    try { return await run(); }
+    finally { if (tesseract.recognize === wrappedRecognize) tesseract.recognize = original; }
   }
 
   const adapters = {
@@ -416,7 +465,10 @@
     moodleToText,
     htmlToText,
     xmlBlocks,
-    preprocessOcrImage
+    preprocessOcrImage,
+    preprocessOcrCanvas,
+    detectPdfScanPages,
+    withPdfScanPreprocessing
   };
   window.HVExamImportFormatAdapters = adapters;
 
@@ -437,6 +489,18 @@
         const moodle = moodleToText(raw);
         if (moodle) return moodle;
         if (ext === 'qti') throw new Error('Tệp .qti không có assessmentItem/QTI 1.2 được nhận diện.');
+        return baseExtract.apply(this, arguments);
+      }
+      if (ext === 'pdf') {
+        const hasScanPages = await detectPdfScanPages(file);
+        if (hasScanPages && typeof window.hvEnsure === 'function') {
+          await window.hvEnsure('tesseract');
+          if (window.Tesseract && typeof window.Tesseract.recognize === 'function') {
+            const result = await withPdfScanPreprocessing(() => baseExtract.apply(this, arguments));
+            result.warnings = (result.warnings || []).concat(['Trang PDF scan đã được tiền xử lý grayscale, projection-profile deskew và adaptive threshold trước OCR.']);
+            return result;
+          }
+        }
         return baseExtract.apply(this, arguments);
       }
       if (/^image\//i.test(String(file && file.type || '')) || /\.(?:png|jpe?g|webp|bmp|tiff?)$/i.test(name)) {

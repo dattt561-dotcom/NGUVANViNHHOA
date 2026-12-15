@@ -1,4 +1,4 @@
-/* KHTN HUB 6.0 — GSAP + Lenis motion system
+/* Physics Hub 6.2.5.43 — GSAP + Lenis motion system
  * Progressive enhancement: native scroll and native interactions remain the fallback.
  */
 (function () {
@@ -38,7 +38,7 @@
       state.ready = true;
       return true;
     } catch (err) {
-      console.warn('[KHTN Motion] Lenis fallback to native scroll:', err);
+      console.warn('[Physics Hub Motion] Lenis fallback to native scroll:', err);
       cleanLenis();
       return false;
     }
@@ -70,7 +70,7 @@
         introTitle.dataset.hvGsapReady = '1';
         gsap.fromTo(introTitle, { y: 18, autoAlpha: 0 }, { y: 0, autoAlpha: 1, duration: 0.8, delay: 0.12, ease: 'power3.out', clearProps: 'all' });
       }
-    } catch (err) { console.warn('[KHTN Motion] Scroll scenes:', err); }
+    } catch (err) { console.warn('[Physics Hub Motion] Scroll scenes:', err); }
   }
   function observeTabs() {
     const app = document.getElementById('appShell') || document.body;
