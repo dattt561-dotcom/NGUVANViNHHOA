@@ -13,7 +13,7 @@
   function db(){ return window.SupabaseDB || null; }
   function esc(v){ return typeof window.escapeHtml === 'function' ? window.escapeHtml(String(v == null ? '' : v)) : String(v == null ? '' : v).replace(/[&<>"']/g,function(c){return {'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c];}); }
   function arr(v){ return Array.isArray(v) ? v : []; }
-  function num(v){ var n=Number(v); return Number.isFinite(n) ? n : null; }
+  function num(v){ if(v==null||(typeof v==='string'&&!v.trim()))return null; var n=Number(v); return Number.isFinite(n) ? n : null; }
   function assignments(){ return arr(window.assignmentsData || (typeof assignmentsData !== 'undefined' ? assignmentsData : [])); }
   function students(){ return arr(window.studentsData || (typeof studentsData !== 'undefined' ? studentsData : [])); }
   function submissions(){ return arr(window.submissionsData || (typeof submissionsData !== 'undefined' ? submissionsData : [])); }
