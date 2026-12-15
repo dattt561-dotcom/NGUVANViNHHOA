@@ -61,6 +61,7 @@
       start_time: localInputToIso(val('assignmentStartTime', '')),
       end_time: localInputToIso(val('assignmentEndTime', '')),
       max_attempts: Math.round(num('assignmentMaxAttempts', 1, 0, 20)),
+      autoSubmitOnViolations: Math.round(num('assignmentAutoSubmitViolations', 0, 0, 20)),
       attempt_score_mode: val('assignmentAttemptScoreMode', 'highest'),
       show_score_mode: val('assignmentShowScoreMode', 'after_attempt'),
       show_answer_mode: val('assignmentShowAnswerMode', 'never'),
@@ -80,6 +81,7 @@
     setValue('assignmentStartTime', isoToLocalInput(config.start_time || config.startTime));
     setValue('assignmentEndTime', isoToLocalInput(config.end_time || config.endTime));
     setValue('assignmentMaxAttempts', config.max_attempts != null ? config.max_attempts : (config.maxAttempts != null ? config.maxAttempts : 0));
+    setValue('assignmentAutoSubmitViolations', config.autoSubmitOnViolations != null ? config.autoSubmitOnViolations : (config.auto_submit_on_violations != null ? config.auto_submit_on_violations : 0));
     setValue('assignmentAttemptScoreMode', config.attempt_score_mode || config.attemptScoreMode || 'highest');
     setValue('assignmentShowScoreMode', config.show_score_mode || config.showScoreMode || 'never');
     setValue('assignmentShowAnswerMode', config.show_answer_mode || config.showAnswerMode || 'never');

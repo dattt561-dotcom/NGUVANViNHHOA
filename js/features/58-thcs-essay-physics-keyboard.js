@@ -1,4 +1,4 @@
-/* PHYSICS HUB 6.2.5.43 — THPT/THCS dual-level runner, Physics keyboard and essay workflow.
+/* PHYSICS HUB 6.2.5.44 — THPT/THCS dual-level runner, Physics keyboard and essay workflow.
  * Additive compatibility layer. The teacher parser/splitter (page 12) and existing
  * Exam Runner/grading RPC signatures are intentionally left untouched.
  */
@@ -7,7 +7,7 @@
   if (!window || !document || window.__HV_PHYSICS_ESSAY_62543) return;
   window.__HV_PHYSICS_ESSAY_62543 = true;
 
-  var APP_VERSION = '6.2.5.43';
+  var APP_VERSION = '6.2.5.44';
   var $ = function (id) { return document.getElementById(id); };
   var editor = { level: 'THPT', manual: false, gradeSelect: null, essays: [], overrides: Object.create(null), points: Object.create(null), openedId: null };
   var imageState = Object.create(null), imageDbPromise = null, activeGrading = null, viewerState = { rotation: 0, zoom: 1, url: '' };
@@ -814,9 +814,10 @@
       if (response.error) throw response.error;
       if (!response.data || response.data.ok !== true) throw new Error('Máy chủ chưa trả chi tiết tự luận.');
       activeGrading = { submissionId: submissionId, detail: response.data };
+      window.__hvActiveEssayGrading = activeGrading;
       renderTeacherEssayDetail(response.data);
     } catch (error) {
-      panel.innerHTML = '<div class="hv-essay-panel-warning">Không tải được phần tự luận: ' + esc(error.message || error) + '<small>Kiểm tra migration 6.2.5.43 và quyền giáo viên.</small></div>';
+      panel.innerHTML = '<div class="hv-essay-panel-warning">Không tải được phần tự luận: ' + esc(error.message || error) + '<small>Kiểm tra migration 6.2.5.44 và quyền giáo viên.</small></div>';
     }
   }
   async function renderTeacherEssayDetail(data) {
@@ -826,7 +827,7 @@
     panel.classList.remove('hidden');
     panel.innerHTML = '<div class="hv-teacher-essay-heading"><div><b>CHẤM PHẦN TỰ LUẬN</b><small>Chấm theo từng câu · điểm lẻ đến 0,01</small></div><span>' + rows.length + ' câu</span></div>' + rows.map(function (q) {
       var saved = q.grade || {};
-      return '<article class="hv-teacher-essay-item" data-hv-teacher-essay-item="' + Number(q.index) + '"><header><b>Câu tự luận ' + (Number(q.index) + 1) + '</b><span>Tối đa ' + Number(q.points || 0).toFixed(2) + ' điểm</span></header><div class="hv-teacher-essay-prompt">' + esc(q.sharedContext || '') + '<p>' + esc(q.questionText || '') + '</p></div><div class="hv-teacher-essay-answer"><b>Bài làm đã nhập</b><pre>' + esc(q.studentAnswer || 'Học sinh chưa nhập lời giải bằng chữ.') + '</pre></div><div class="hv-teacher-essay-images" data-teacher-essay-images="' + Number(q.index) + '"></div><div class="hv-teacher-essay-score-row"><label>Điểm câu<input type="number" min="0" max="' + Number(q.points || 0) + '" step="0.01" value="' + (saved.score != null ? Number(saved.score).toFixed(2) : '') + '" data-hv-essay-score="' + Number(q.index) + '"></label><label>Lời phê<textarea rows="2" data-hv-essay-comment="' + Number(q.index) + '">' + esc(saved.comment || '') + '</textarea></label></div></article>';
+      return '<article class="hv-teacher-essay-item" data-hv-teacher-essay-item="' + Number(q.index) + '"><header><b>Câu tự luận ' + (Number(q.index) + 1) + ' <small class="hv-essay-original-index">Gốc: Câu ' + (Number(q.index) + 1) + '</small></b><span>Tối đa ' + Number(q.points || 0).toFixed(2) + ' điểm</span></header><div class="hv-teacher-essay-prompt">' + esc(q.sharedContext || '') + '<p>' + esc(q.questionText || '') + '</p></div><div class="hv-teacher-essay-answer"><b>Bài làm đã nhập</b><pre>' + esc(q.studentAnswer || 'Học sinh chưa nhập lời giải bằng chữ.') + '</pre></div><div class="hv-teacher-essay-images" data-teacher-essay-images="' + Number(q.index) + '"></div><div class="hv-teacher-essay-score-row"><label>Điểm câu<input type="number" min="0" max="' + Number(q.points || 0) + '" step="0.01" value="' + (saved.score != null ? Number(saved.score).toFixed(2) : '') + '" data-hv-essay-score="' + Number(q.index) + '"></label><label>Lời phê<textarea rows="2" data-hv-essay-comment="' + Number(q.index) + '">' + esc(saved.comment || '') + '</textarea></label></div></article>';
     }).join('') + '<div class="hv-teacher-essay-total">Tổng điểm tự luận: <b data-hv-essay-total>0.00</b> / ' + rows.reduce(function (s, q) { return s + Number(q.points || 0); }, 0).toFixed(2) + ' điểm <small>Nhập đủ điểm từng câu trước khi lưu.</small></div>';
     panel.querySelectorAll('[data-teacher-essay-images]').forEach(function (host) {
       var q = rows.find(function (item) { return String(item.index) === host.getAttribute('data-teacher-essay-images'); });

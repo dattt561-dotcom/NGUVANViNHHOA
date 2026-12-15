@@ -262,7 +262,8 @@
 
   var hv47OldRenderQuestion = window.hvRenderQuizQuestion;
   function hv47SectionTitle(section){return section==='mcq'?'Phần I. Câu trắc nghiệm nhiều phương án lựa chọn':section==='tfGroup'?'Phần II. Câu trắc nghiệm đúng sai':section==='short'?'Phần III. Câu trắc nghiệm trả lời ngắn':section==='essay'?'Phần IV. Câu hỏi tự luận':'';}
-  function hv47OptionContent(option){return typeof option==='string'?option:String(option&&(option.content||option.text||option.value)||'');}
+  function hv47StripExamLabel(value){return String(value||'').replace(/^\s*(?:Câu|Bài)\s*\d+\s*[:.)\-–]*\s*/i,'');}
+  function hv47OptionContent(option){return hv47StripExamLabel(typeof option==='string'?option:String(option&&(option.content||option.text||option.value)||'')).replace(/^\s*[A-Da-d]\s*[:.)\-–]\s*/, '');}
   function hv47ShortGridHTML(index){
     var cells=['','','',''];
     return '<div class="hv-student-short-grid hv-short-grid" data-hv-short-scope="student" data-hv-short-index="'+index+'" data-hv-short-cells="null">'+
@@ -287,25 +288,25 @@
   if(typeof window.hvShortAnswerValue!=='function')window.hvShortAnswerValue=hv47ShortValue;
   window.hvRenderQuizQuestion = function (ref, displayIndex) {
     var assignment=hv47GetAssignments().find(function(x){return String(x.id)===String(window.hvQuizCurrentAssignmentId);});if(!assignment||!ref)return '';
-    var number=Number(ref.sectionNumber)||Number(displayIndex)+1,q=ref.question||{},points=Number(q.points)||1,context=String(q.shared_context||q.sharedContext||q.group_context||'').trim();
+    var number=Number(displayIndex)+1,q=ref.question||{},points=Number(q.points)||1,context=String(q.shared_context||q.sharedContext||q.group_context||'').trim();
     var top='<div class="hv-runner-card-head"><span class="hv-runner-card-number">Câu '+number+(ref.kind==='tfGroup'?' · Đúng/Sai':ref.kind==='short'?' · Trả lời ngắn':ref.kind==='essay'?' · Tự luận':'')+'</span><span class="hv-runner-points">'+points+' điểm</span></div>';
     if(ref.kind==='mcq'){
-      var mcq=(assignment.mcqs||[])[ref.index]||{},name='mcq-'+ref.index,options=(mcq.options||[]).map(function(option,originalIndex){return {text:hv47OptionContent(option),originalIndex:originalIndex};});
+      var mcq=(assignment.mcqs||[])[ref.index]||{},name='mcq-'+ref.index,options=(mcq.options||[]).map(function(option,originalIndex){return {text:hv47OptionContent(option),originalIndex:originalIndex,originalKey:String(option&&option.originalKey||String.fromCharCode(65+originalIndex))};});
       var optionConfig=assignment.examConfig||assignment.exam_config||{};
       if(optionConfig.shuffle_options||optionConfig.shuffleOptions)options=hv47SeededShuffle(options,(window.hvExamAttemptSeed||String(assignment.id))+':options:'+ref.index);
-      return '<article id="hvQuizQuestion-'+displayIndex+'" class="hv-quiz-question-card" data-hv-runner-kind="mcq">'+top+(context?'<div class="hv-runner-context">'+hv47Rich(context,assignment)+'</div>':'')+'<div class="hv-runner-question-text">'+hv47Rich(mcq.text||ref.text||'',assignment)+'</div><div class="hv-runner-options">'+options.map(function(option,i){return '<label class="hv-runner-option"><input type="'+(mcq.multipleCorrect?'checkbox':'radio')+'" name="'+name+'" value="'+option.originalIndex+'" onchange="hvQuizUpdateSheet()"><span class="hv-runner-option-letter">'+String.fromCharCode(65+i)+'.</span><span class="hv-runner-option-text">'+hv47Rich(option.text,assignment)+'</span><i class="fa-solid fa-check hv-runner-option-check"></i></label>';}).join('')+'</div></article>';
+      return '<article id="hvQuizQuestion-'+displayIndex+'" class="hv-quiz-question-card" data-hv-runner-kind="mcq">'+top+(context?'<div class="hv-runner-context">'+hv47Rich(context,assignment)+'</div>':'')+'<div class="hv-runner-question-text">'+hv47Rich(hv47StripExamLabel(mcq.text||ref.text||''),assignment)+'</div><div class="hv-runner-options">'+options.map(function(option,i){return '<label class="hv-runner-option" data-display-key="'+String.fromCharCode(65+i)+'" data-original-key="'+hv47Escape(option.originalKey)+'"><input type="'+(mcq.multipleCorrect?'checkbox':'radio')+'" name="'+name+'" value="'+option.originalIndex+'" onchange="hvQuizUpdateSheet()"><span class="hv-runner-option-letter">'+String.fromCharCode(65+i)+'.</span><span class="hv-runner-option-text">'+hv47Rich(option.text,assignment)+'</span><i class="fa-solid fa-check hv-runner-option-check"></i></label>';}).join('')+'</div></article>';
     }
     if(ref.kind==='tfGroup'){
       var indices=Array.isArray(ref.indices)?ref.indices:[],first=indices.length?(assignment.tfs||[])[indices[0]]:null,stem=String(q.text||q.stem||first&&first.parentText||ref.text||'');
       var statements=indices.map(function(index,si){var item=(assignment.tfs||[])[index]||{},label=String(item.statementLabel||String.fromCharCode(97+si)).replace(/[.)]$/,'');return '<div class="hv-runner-tf-row"><div class="hv-runner-tf-statement"><b>'+hv47Escape(label)+')</b><span>'+hv47Rich(item.text||item.content||'',assignment)+'</span></div><div class="hv-runner-tf-choice"><label><input type="radio" name="tf-'+index+'" value="true" onchange="hvQuizUpdateSheet()"><span>Đúng</span></label><label><input type="radio" name="tf-'+index+'" value="false" onchange="hvQuizUpdateSheet()"><span>Sai</span></label></div></div>';}).join('');
-      return '<article id="hvQuizQuestion-'+displayIndex+'" class="hv-quiz-question-card hv-runner-tf-card" data-hv-runner-kind="tfGroup">'+top+(context?'<div class="hv-runner-context">'+hv47Rich(context,assignment)+'</div>':'')+'<div class="hv-runner-question-text">'+hv47Rich(stem,assignment)+'</div><div class="hv-runner-tf-list">'+statements+'</div></article>';
+      return '<article id="hvQuizQuestion-'+displayIndex+'" class="hv-quiz-question-card hv-runner-tf-card" data-hv-runner-kind="tfGroup">'+top+(context?'<div class="hv-runner-context">'+hv47Rich(context,assignment)+'</div>':'')+'<div class="hv-runner-question-text">'+hv47Rich(hv47StripExamLabel(stem),assignment)+'</div><div class="hv-runner-tf-list">'+statements+'</div></article>';
     }
     if(ref.kind==='short'){
       var shortQ=(assignment.shortAnswers||[])[ref.index]||{};
-      return '<article id="hvQuizQuestion-'+displayIndex+'" class="hv-quiz-question-card hv-runner-short-card" data-hv-runner-kind="short">'+top+(context?'<div class="hv-runner-context">'+hv47Rich(context,assignment)+'</div>':'')+'<div class="hv-runner-question-text">'+hv47Rich(shortQ.text||ref.text||'',assignment)+'</div>'+hv47ShortGridHTML(ref.index)+'</article>';
+      return '<article id="hvQuizQuestion-'+displayIndex+'" class="hv-quiz-question-card hv-runner-short-card" data-hv-runner-kind="short">'+top+(context?'<div class="hv-runner-context">'+hv47Rich(context,assignment)+'</div>':'')+'<div class="hv-runner-question-text">'+hv47Rich(hv47StripExamLabel(shortQ.text||ref.text||''),assignment)+'</div>'+hv47ShortGridHTML(ref.index)+'</article>';
     }
     if(ref.kind==='essay'){
-      return '<article id="hvQuizQuestion-'+displayIndex+'" class="hv-quiz-question-card hv-runner-essay-card" data-hv-runner-kind="essay">'+top+(context?'<div class="hv-runner-context">'+hv47Rich(context,assignment)+'</div>':'')+'<div class="hv-runner-question-text">'+hv47Rich(ref.text||q.text||q.stem||'',assignment)+'</div><textarea name="essay-'+ref.index+'" data-hv-essay-index="'+ref.index+'" rows="5" class="hv-runner-essay-input" placeholder="Nhập câu trả lời của em…" oninput="hvQuizUpdateSheet()"></textarea></article>';
+      return '<article id="hvQuizQuestion-'+displayIndex+'" class="hv-quiz-question-card hv-runner-essay-card" data-hv-runner-kind="essay">'+top+(context?'<div class="hv-runner-context">'+hv47Rich(context,assignment)+'</div>':'')+'<div class="hv-runner-question-text">'+hv47Rich(hv47StripExamLabel(ref.text||q.text||q.stem||''),assignment)+'</div><textarea name="essay-'+ref.index+'" data-hv-essay-index="'+ref.index+'" rows="5" class="hv-runner-essay-input" placeholder="Nhập câu trả lời của em…" oninput="hvQuizUpdateSheet()"></textarea></article>';
     }
     return typeof hv47OldRenderQuestion==='function'?hv47OldRenderQuestion(ref,displayIndex):'';
   };
@@ -318,11 +319,15 @@
       var assignment=hv47GetAssignments().find(function(x){return String(x.id)===String(hv47CurrentAssignmentId()||'');});
       var runnerAnswers={},essayLines=[],runnerRoot=hv47RunnerAnswerRoot();
       if(assignment){
-        (assignment.mcqs||[]).forEach(function(q,i){var all=Array.from(runnerRoot.querySelectorAll('input[name="mcq-'+i+'"]')),order=hv47UniqueOptionIndices(all),nodes=all.filter(function(n){return n.checked;});runnerAnswers[i]=q&&q.multipleCorrect?hv47UniqueOptionIndices(nodes):(nodes.length?Number(nodes[0].value):null);runnerAnswers.__optionOrder=runnerAnswers.__optionOrder||{};runnerAnswers.__optionOrder[i]=order;});
+        (assignment.mcqs||[]).forEach(function(q,i){var all=Array.from(runnerRoot.querySelectorAll('input[name="mcq-'+i+'"]')),order=hv47UniqueOptionIndices(all),nodes=all.filter(function(n){return n.checked;});runnerAnswers[i]=q&&q.multipleCorrect?hv47UniqueOptionIndices(nodes):(nodes.length?Number(nodes[0].value):null);runnerAnswers.__optionOrder=runnerAnswers.__optionOrder||{};runnerAnswers.__optionOrder[i]=order;runnerAnswers.__displayKeyToOriginalKey=runnerAnswers.__displayKeyToOriginalKey||{};runnerAnswers.__displayKeyToOriginalKey[i]=Array.from(runnerRoot.querySelectorAll('label.hv-runner-option')).filter(function(label){return label.querySelector('input[name="mcq-'+i+'"]');}).map(function(label){return {displayKey:label.getAttribute('data-display-key'),originalKey:label.getAttribute('data-original-key')};});});
         (assignment.tfs||[]).forEach(function(q,i){var selected=runnerRoot.querySelector('input[name="tf-'+i+'"]:checked');runnerAnswers['tf_'+i]=selected?(selected.value==='true'):null;});
         (assignment.shortAnswers||[]).forEach(function(q,i){runnerAnswers['short_'+i]=hv47ShortValue(i)||null;});
         ((assignment.__hvRunnerQuestionRefs)||[]).forEach(function(ref){if(ref.kind!=='essay')return;var field=runnerRoot.querySelector('textarea[name="essay-'+ref.index+'"]');var answer=field?String(field.value||'').trim():'';runnerAnswers['essay_'+ref.index]=answer||null;if(answer)essayLines.push(ref.label+':\n'+answer);});
       }
+      var orderRefs=Array.isArray(window.hvQuizCurrentQuestionRefs)?window.hvQuizCurrentQuestionRefs:[];
+      runnerAnswers.__attemptSeed=String(window.hvExamAttemptSeed||hv47RunnerSeed||'');
+      runnerAnswers.__attemptNo=Number(window.__hvExamAttemptNo)||1;
+      runnerAnswers.__questionOrder=orderRefs.map(function(ref){return {kind:ref.kind,index:ref.kind==='tfGroup'?(Array.isArray(ref.indices)&&ref.indices.length?Number(ref.indices[0]):Number(ref.index)||0):Number(ref.index)||0,questionId:String(ref.question&&ref.question.id||ref.question&&ref.question.parserCardKey||'')};});
       var essayText=essayLines.join('\n\n'),db=hv47GetSupabaseDB(),originalRow=db&&db.row&&db.row.submissions,originalRpc=db&&db.client&&db.client.rpc;
       var body=document.getElementById('submitContentNormal'),oldBody=body?body.value:'';
       if(body&&essayText)body.value=essayText;
@@ -348,8 +353,9 @@
           }
           return mapped;
         };
-        if(originalRpc)db.client.rpc=function(name,args){if((name==='hv_student_submit'||name==='hv_grade_and_submit')&&args&&args.p_payload){args.p_payload.mcqAnswers=Object.assign({},args.p_payload.mcqAnswers||{},runnerAnswers);args.p_payload.content=[String(args.p_payload.content||'').trim(),essayText].filter(Boolean).join('\n\n');}return originalRpc.apply(this,arguments);};
+        if(originalRpc)db.client.rpc=function(name,args){if((name==='hv_student_submit'||name==='hv_grade_and_submit')&&args&&args.p_payload){args.p_payload.mcqAnswers=Object.assign({},args.p_payload.mcqAnswers||{},runnerAnswers);args.p_payload.content=[String(args.p_payload.content||'').trim(),essayText].filter(Boolean).join('\n\n');args.p_payload.antiCheat={events:hv47AuditEvents.slice(-120),tabViolations:hv47AuditEvents.filter(function(x){return x.event==='tab-hidden';}).length,fullscreenExits:hv47AuditEvents.filter(function(x){return x.event==='fullscreen-exit';}).length,durationMs:Math.max(0,Date.now()-hv47RunnerStartedAt),startedAt:hv47RunnerStartedAt?new Date(hv47RunnerStartedAt).toISOString():null,endedAt:new Date().toISOString(),seed:hv47RunnerSeed,attemptNo:Number(window.__hvExamAttemptNo)||1};}return originalRpc.apply(this,arguments);};
         var result=await hv47OldSubmit.call(this,event);
+        if(assignment){hv47AuditEvent('attempt-ended');hv47StopAuditHeartbeat();}
         if(assignment){var learnerSubmissions=hv47GetSubmissions(),latest=learnerSubmissions.find(function(item){return String(item.assignmentId||'')===String(assignment.id)&&((String(item.studentId||'')===String((window.currentUser||{}).studentId||''))||item.studentName===(window.currentUser||{}).name);});if(latest){latest.mcqAnswers=Object.assign({},latest.mcqAnswers||{},runnerAnswers);if(essayText)latest.content=[String(latest.content||'').trim(),essayText].filter(Boolean).join('\n\n');window.saveLocalData&&window.saveLocalData();}}
         return result;
       }finally{
@@ -371,10 +377,11 @@
       return;
     }
     var name = String(document.getElementById('regStudentName') && document.getElementById('regStudentName').value || '').trim().replace(/\s+/g, ' ');
-    var email = String(document.getElementById('regStudentEmail') && document.getElementById('regStudentEmail').value || '').trim().toLowerCase();
+    var rawAccount = String(document.getElementById('regStudentEmail') && document.getElementById('regStudentEmail').value || '').trim();
     var password = String(document.getElementById('regStudentPassword') && document.getElementById('regStudentPassword').value || '');
     var classCode = String(document.getElementById('regStudentClassCode') && document.getElementById('regStudentClassCode').value || '').trim().toUpperCase().replace(/\s+/g, '');
-    if (name.length < 2 || name.length > 80 || !email || !classCode || password.length < 8) { window.showToast && window.showToast('Nhập họ tên, email, mật khẩu tối thiểu 8 ký tự và mã lớp.', 'error'); return; }
+    var email = typeof window.hvResolveStudentAuthEmail === 'function' ? window.hvResolveStudentAuthEmail(rawAccount, classCode) : rawAccount.toLowerCase();
+    if (name.length < 2 || name.length > 80 || !email || !classCode || password.length < 6) { window.showToast && window.showToast('Nhập họ tên, tài khoản (họ tên hoặc email), mật khẩu tối thiểu 6 ký tự và mã lớp.', 'error'); return; }
     var db = hv47GetSupabaseDB();
     if (!db || !db.online || !db.client) { window.showToast && window.showToast('Cần kết nối Supabase để tạo hoặc ghép tài khoản học sinh.', 'error'); return; }
     var duplicateAccount = false;
@@ -388,10 +395,17 @@
         if (!/already registered|user already exists|already exists|duplicate user|email.*already/i.test(message)) throw signupError;
         duplicateAccount = true;
       }
-      // Always sign in with the supplied password: signup may not return a session when email confirmation is enabled.
-      var signed = await db.client.auth.signInWithPassword({ email: email, password: password });
-      if (signed.error) throw new Error(duplicateAccount ? 'Email này đã có tài khoản. Mật khẩu không khớp hoặc tài khoản chưa thể đăng nhập: ' + signed.error.message : 'Tài khoản đã tạo nhưng chưa đăng nhập được: ' + signed.error.message);
-      var user = signed.data && signed.data.user;
+      var signupData = signup && signup.data || {}, signed = null;
+      var session = !duplicateAccount && signupData.session && signupData.user && signupData.user.id ? signupData.session : null;
+      var user = session ? signupData.user : null;
+      if (!session) {
+        signed = await db.client.auth.signInWithPassword({ email: email, password: password });
+        if (signed.error) {
+          if (/invalid login credentials/i.test(String(signed.error.message || ''))) throw new Error('Tài khoản này đã tồn tại với mật khẩu khác. Hãy nhập đúng mật khẩu cũ hoặc nhờ giáo viên bấm Gỡ liên kết.');
+          throw new Error(duplicateAccount ? 'Tài khoản đã tồn tại nhưng mật khẩu không khớp hoặc chưa thể đăng nhập: ' + signed.error.message : 'Tài khoản đã tạo nhưng chưa đăng nhập được: ' + signed.error.message);
+        }
+        user = signed.data && signed.data.user;
+      }
       if (!user || !user.id) throw new Error('Supabase Auth không trả về user hợp lệ.');
       // New cloud-first identity claim: the RPC verifies auth.uid() and auth.users.email
       // server-side, then writes students.user_id/email and profiles atomically.
@@ -489,68 +503,65 @@
       return;
     }
     if (event && event.preventDefault) event.preventDefault();
-    var email = String(document.getElementById('loginEmail') && document.getElementById('loginEmail').value || '').trim().toLowerCase();
+    var rawAccount = String(document.getElementById('loginEmail') && document.getElementById('loginEmail').value || '').trim();
     var password = String(document.getElementById('loginPassword') && document.getElementById('loginPassword').value || '');
-    var classCode = String(document.getElementById('loginRoleCode') && document.getElementById('loginRoleCode').value || window.__hvPendingLoginCode || window.__hvPortalLoginCode || '').trim().toUpperCase().replace(/\\s+/g, '');
+    var classCode = String(document.getElementById('loginRoleCode') && document.getElementById('loginRoleCode').value || window.__hvPendingLoginCode || window.__hvPortalLoginCode || '').trim().toUpperCase().replace(/\s+/g, '');
+    var email = typeof window.hvResolveStudentAuthEmail === 'function' ? window.hvResolveStudentAuthEmail(rawAccount, classCode) : rawAccount.trim().toLowerCase();
     var db = hv47GetSupabaseDB();
-    if (db && (!db.client || !db.online) && typeof db.init === 'function' && (typeof navigator==='undefined' || navigator.onLine !== false)) {
-      try { db.init(); } catch (initError) { console.warn('[PhysicsHub] Supabase init at student login failed', initError); }
-    }
-    if (!email || !password || !classCode) {
-      window.showToast && window.showToast('Nhập email, mật khẩu và mã lớp để đăng nhập học sinh.', 'error');
-      return;
-    }
-    if (!db || !db.client || !db.online) {
-      window.showToast && window.showToast('Cần kết nối Supabase để đăng nhập học sinh.', 'error');
-      return;
-    }
+    if (db && (!db.client || !db.online) && typeof db.init === 'function' && (typeof navigator==='undefined' || navigator.onLine !== false)) { try { db.init(); } catch (initError) { console.warn('[PhysicsHub] Supabase init at student login failed', initError); } }
+    if ((!rawAccount || (!email && (rawAccount.indexOf('@') >= 0 || classCode))) || !password) { window.showToast && window.showToast('Nhập họ tên hoặc email và mật khẩu học sinh.', 'error'); return; }
+    if (!db || !db.client || !db.online) { window.showToast && window.showToast('Cần kết nối Supabase để đăng nhập học sinh.', 'error'); return; }
     try {
+      if (rawAccount.indexOf('@') < 0 && !classCode) {
+        var nameResolution = await db.client.rpc('hv_student_resolve_login_email', { p_full_name: rawAccount });
+        if (nameResolution.error) throw new Error('Chưa thể tra tài khoản theo họ tên. Hãy nhập mã lớp hoặc email đã đăng ký.');
+        var resolved = nameResolution.data || {};
+        if (!resolved.ok || !resolved.email) throw new Error(resolved.reason === 'ambiguous' ? 'Có nhiều học sinh trùng họ tên. Hãy dùng email hoặc nhập mã lớp.' : 'Không tìm thấy tài khoản liên kết theo họ tên. Hãy nhập email hoặc mã lớp để tiếp tục.');
+        email = String(resolved.email).trim().toLowerCase();
+      }
       var signed = await db.client.auth.signInWithPassword({ email: email, password: password });
-      if (signed.error) throw signed.error;
+      if (signed.error) {
+        if (/invalid login credentials/i.test(String(signed.error.message || ''))) throw new Error('Thông tin đăng nhập chưa đúng. Nếu em vào lần đầu, hãy bấm “Đăng ký / lấy tài khoản” hoặc nhờ giáo viên kiểm tra tài khoản.');
+        throw signed.error;
+      }
       var user = signed.data && signed.data.user;
       if (!user || !user.id || !user.email) throw new Error('Supabase Auth không trả về user hợp lệ.');
-      var profileBefore = await db.client.from('profiles').select('id,role,full_name').eq('id', user.id).maybeSingle();
+      var profileBefore = await db.client.from('profiles').select('id,role,full_name,class_id,student_id,email').eq('id', user.id).maybeSingle();
       if (profileBefore.error) throw profileBefore.error;
-      if (!profileBefore.data || String(profileBefore.data.role || '').toLowerCase() !== 'student') {
-        throw new Error('Tài khoản Auth chưa có hồ sơ vai trò học sinh được nhà trường cấp.');
-      }
+      if (!profileBefore.data || String(profileBefore.data.role || '').toLowerCase() !== 'student') throw new Error('Tài khoản Auth chưa có hồ sơ vai trò học sinh được nhà trường cấp.');
       var fullName = String(profileBefore.data.full_name || (user.user_metadata && user.user_metadata.full_name) || '').trim();
       if (fullName.length < 2) throw new Error('Hồ sơ Auth chưa có họ tên học sinh hợp lệ. Hãy liên hệ giáo viên.');
-      var claimed = await db.client.rpc('claim_student_account', {
-        p_full_name: fullName, p_class_code: classCode, p_email: String(user.email).trim().toLowerCase()
-      });
-      if (claimed.error) throw claimed.error;
-      var row = claimed.data || {};
-      if (!row.ok || !row.student_id || !row.class_id) throw new Error('RPC claim_student_account không xác nhận liên kết roster.');
+      var row = null;
+      if (profileBefore.data.class_id && profileBefore.data.student_id) {
+        row = { ok:true, class_id:profileBefore.data.class_id, student_id:profileBefore.data.student_id, student_name:fullName, teachers:[] };
+      } else {
+        if (!classCode) throw new Error('Tài khoản chưa liên kết lớp. Hãy nhập mã lớp do giáo viên cung cấp rồi đăng nhập lại.');
+        var claimed = await db.client.rpc('claim_student_account', { p_full_name: fullName, p_class_code: classCode, p_email: String(user.email).trim().toLowerCase() });
+        if (claimed.error) throw claimed.error;
+        row = claimed.data || {};
+        if (!row.ok || !row.student_id || !row.class_id) throw new Error('RPC claim_student_account không xác nhận liên kết roster. Kiểm tra họ tên và mã lớp.');
+      }
       var profileAfter = await db.client.from('profiles').select('id,role,email,student_id,class_id,full_name').eq('id', user.id).maybeSingle();
       if (profileAfter.error) throw profileAfter.error;
-      if (!profileAfter.data || String(profileAfter.data.role || '').toLowerCase() !== 'student'
-          || String(profileAfter.data.student_id) !== String(row.student_id)
-          || String(profileAfter.data.class_id) !== String(row.class_id)
-          || String(profileAfter.data.email || '').toLowerCase() !== String(user.email).toLowerCase()) {
-        throw new Error('Không xác minh được liên kết học sinh trong profiles sau RPC.');
-      }
+      if (!profileAfter.data || String(profileAfter.data.role || '').toLowerCase() !== 'student' || String(profileAfter.data.student_id) !== String(row.student_id) || String(profileAfter.data.class_id) !== String(row.class_id) || String(profileAfter.data.email || '').toLowerCase() !== String(user.email).toLowerCase()) throw new Error('Không xác minh được liên kết học sinh trong profiles sau đăng nhập.');
       var nextStudentUser = { name: row.student_name || profileAfter.data.full_name || fullName, email: user.email, role: 'student', classId: row.class_id, studentId: row.student_id, authId: user.id, teacherCode: '', teachers: Array.isArray(row.teachers) ? row.teachers : [] };
       try { currentUser = nextStudentUser; } catch (_) {} window.currentUser = nextStudentUser;
       try { currentClassIdForUser = row.class_id; } catch (_) {} window.currentClassIdForUser = row.class_id;
       db.authUser = user;
       try { window.safeSetItem && window.safeSetItem('hv_session_token', ''); } catch (_) {}
       try { window.safeSessionSet && window.safeSessionSet('hv_current_user', JSON.stringify(window.currentUser)); } catch (_) {}
-      try { await db.syncFromCloud(); } catch (syncError) { console.warn('[PhysicsHub] Post-claim cloud sync incomplete', syncError); }
+      try { await db.syncFromCloud(); } catch (syncError) { console.warn('[PhysicsHub] Post-login cloud sync incomplete', syncError); }
       try { db.startRealtime(); } catch (rtError) { console.warn('[PhysicsHub] Student Realtime start failed', rtError); }
       try { window.hvSendAssignmentRealtime && await window.hvSendAssignmentRealtime('student-account-linked', { classId: row.class_id, studentId: row.student_id }); } catch (_) {}
-      window.hideAuth && window.hideAuth();
-      window.showApp && window.showApp();
-      window.setupNavigationByRole && window.setupNavigationByRole();
-      window.updateUserUI && window.updateUserUI();
+      window.hideAuth && window.hideAuth(); window.showApp && window.showApp(); window.setupNavigationByRole && window.setupNavigationByRole(); window.updateUserUI && window.updateUserUI();
       try { if (typeof window.hvRefreshStudentAssignmentsFromCloud === 'function') await window.hvRefreshStudentAssignmentsFromCloud(true); } catch (_) {}
-      // Retry durable offline exam submissions only after the student identity and class are verified.
       try { if (typeof window.hvFlushExamSubmissionQueue === 'function') await window.hvFlushExamSubmissionQueue(); } catch (_) {}
-      window.showToast && window.showToast('Đã xác minh tài khoản và liên kết học sinh trên Supabase. Chào ' + window.currentUser.name + '!', 'success');
+      window.showToast && window.showToast('Đã xác minh tài khoản học sinh. Chào ' + window.currentUser.name + '!', 'success');
+      setTimeout(function(){window.hvOpenDeepLinkedExam&&window.hvOpenDeepLinkedExam();},700);
     } catch (error) {
       console.error('[PhysicsHub] Student Auth login/claim failed', error);
       try { await db.client.auth.signOut({ scope: 'local' }); } catch (_) {}
-      window.showToast && window.showToast('Không thể kích hoạt tài khoản học sinh trên Cloud: ' + String(error && error.message || error).slice(0, 220), 'error');
+      window.showToast && window.showToast(String(error && error.message || error).slice(0, 260), 'error');
     }
   };
 
@@ -562,7 +573,20 @@
 
   // Offline-first answer drafts are isolated from the app's existing hv-cache database.
   // Only learner-entered values and attempt timing are stored; never an answer key.
-  var hv47DraftDbPromise=null,hv47DraftTimer=null,hv47RunnerStartedAt=0,hv47RunnerSeed='',hv47RunnerSubmissionId='';
+  var hv47DraftDbPromise=null,hv47DraftTimer=null,hv47RunnerStartedAt=0,hv47RunnerDurationMs=0,hv47RunnerLastNow=0,hv47RunnerSeed='',hv47RunnerSubmissionId='';
+  var hv47AuditEvents=[],hv47HiddenAt=0,hv47HeartbeatTimer=null,hv47FullscreenWasActive=false,hv47FullscreenExitedAt=0,hv47AutoViolationSubmit=false;
+  function hv47AuditEvent(type,extra){
+    if(!hv47RunnerAssignment)return Promise.resolve(false);
+    var payload=Object.assign({clientAt:new Date().toISOString()},extra||{}),event={event:type,at:new Date().toISOString(),durationSeconds:Number(payload.durationSeconds)||0};
+    if(type!=='heartbeat'){hv47AuditEvents.push(event);if(hv47AuditEvents.length>120)hv47AuditEvents=hv47AuditEvents.slice(-120);}
+    var db=hv47GetSupabaseDB(),task=db&&db.client&&db.client.rpc?db.client.rpc('hv_student_record_exam_live_event',{p_assignment_id:String(hv47RunnerAssignment.id),p_event_type:type,p_payload:payload,p_token:null}):Promise.resolve(null);
+    Promise.resolve(task).then(function(r){if(r&&r.error)console.warn('[PhysicsHub] Exam audit RPC rejected',r.error);}).catch(function(e){console.warn('[PhysicsHub] Exam audit RPC unavailable',e);});
+    var map={'attempt-started':'exam-started','tab-hidden':'exam-tab-violation','fullscreen-exit':'exam-fullscreen-exit','fullscreen-returned':'exam-fullscreen-returned','heartbeat':'exam-heartbeat','attempt-ended':'exam-ended'};
+    if(map[type]&&typeof window.hvSendAssignmentRealtime==='function')window.hvSendAssignmentRealtime(map[type],{assignmentId:String(hv47RunnerAssignment.id),studentId:String((window.currentUser||{}).studentId||''),event:type,durationSeconds:event.durationSeconds});
+    hv47ScheduleDraftSave();return Promise.resolve(true);
+  }
+  function hv47StartAuditHeartbeat(){if(hv47HeartbeatTimer)clearInterval(hv47HeartbeatTimer);hv47HeartbeatTimer=setInterval(function(){if(hv47RunnerAssignment&&!hv47RunnerSubmitting)hv47AuditEvent('heartbeat');},20000);}
+  function hv47StopAuditHeartbeat(){if(hv47HeartbeatTimer){clearInterval(hv47HeartbeatTimer);hv47HeartbeatTimer=null;}}
   function hv47DraftIdentity(assignmentId){
     var actor=null;
     try { if (typeof currentUser !== 'undefined' && currentUser) actor=currentUser; } catch (_) {}
@@ -593,7 +617,7 @@
   function hv47ReadRunnerAnswers(){
     var assignment=hv47RunnerAssignment;if(!assignment)return {};
     var answers={},root=hv47RunnerAnswerRoot();
-    (assignment.mcqs||[]).forEach(function(q,i){var all=Array.from(root.querySelectorAll('input[name="mcq-'+i+'"]')),order=hv47UniqueOptionIndices(all),nodes=all.filter(function(n){return n.checked;});answers[i]=q&&q.multipleCorrect?hv47UniqueOptionIndices(nodes):(nodes.length?Number(nodes[0].value):null);answers.__optionOrder=answers.__optionOrder||{};answers.__optionOrder[i]=order;});
+    (assignment.mcqs||[]).forEach(function(q,i){var all=Array.from(root.querySelectorAll('input[name="mcq-'+i+'"]')),order=hv47UniqueOptionIndices(all),nodes=all.filter(function(n){return n.checked;});answers[i]=q&&q.multipleCorrect?hv47UniqueOptionIndices(nodes):(nodes.length?Number(nodes[0].value):null);answers.__optionOrder=answers.__optionOrder||{};answers.__optionOrder[i]=order;answers.__displayKeyToOriginalKey=answers.__displayKeyToOriginalKey||{};answers.__displayKeyToOriginalKey[i]=Array.from(root.querySelectorAll('label.hv-runner-option[data-display-key]')).filter(function(label){return label.querySelector('input[name="mcq-'+i+'"]');}).map(function(label){return {displayKey:label.getAttribute('data-display-key'),originalKey:label.getAttribute('data-original-key')};});});
     (assignment.tfs||[]).forEach(function(q,i){var node=root.querySelector('input[name="tf-'+i+'"]:checked');answers['tf_'+i]=node?(node.value==='true'):null;});
     (assignment.shortAnswers||[]).forEach(function(q,i){answers['short_'+i]=hv47ShortValue(i,root)||null;});
     ((assignment.__hvRunnerQuestionRefs)||[]).forEach(function(ref){if(ref.kind!=='essay')return;var field=root.querySelector('textarea[name="essay-'+ref.index+'"]');answers['essay_'+ref.index]=field?String(field.value||''):'';});
@@ -602,8 +626,8 @@
   function hv47EnsureSubmissionId(){if(!hv47RunnerSubmissionId)hv47RunnerSubmissionId='SUB_'+Date.now()+'_'+Math.random().toString(36).slice(2,8);return hv47RunnerSubmissionId;}
   function hv47SaveRunnerDraft(){
     if(!hv47RunnerAssignment||hv47RunnerSubmitting)return Promise.resolve(false);
-    var id=String(hv47RunnerAssignment.id),record={key:hv47DraftIdentity(id),assignmentId:id,submissionId:hv47EnsureSubmissionId(),answers:hv47ReadRunnerAnswers(),startedAt:hv47RunnerStartedAt||Date.now(),endAt:hv47RunnerEndAt||0,seed:hv47RunnerSeed||'',updatedAt:Date.now()};
-    return hv47DraftTransaction('readwrite',function(store){return store.put(record);}).then(function(){return true;}).catch(function(error){console.warn('[PhysicsHub] Không lưu được bản nháp IndexedDB',error);return false;});
+    var id=String(hv47RunnerAssignment.id),record={key:hv47DraftIdentity(id),assignmentId:id,submissionId:hv47EnsureSubmissionId(),answers:hv47ReadRunnerAnswers(),startedAt:hv47RunnerStartedAt||Date.now(),durationMs:hv47RunnerDurationMs||0,lastNow:hv47RunnerLastNow||Date.now(),endAt:hv47RunnerEndAt||0,seed:hv47RunnerSeed||'',attemptNo:Number(window.__hvExamAttemptNo)||1,antiCheatEvents:hv47AuditEvents.slice(-120),updatedAt:Date.now()};
+    return hv47DraftTransaction('readwrite',function(store){return store.put(record);}).then(function(){var status=document.getElementById('hvDraftSaveStatus');if(status){var t=new Date();status.textContent='Đã lưu nháp lúc '+[t.getHours(),t.getMinutes(),t.getSeconds()].map(function(x){return String(x).padStart(2,'0');}).join(':');}return true;}).catch(function(error){console.warn('[PhysicsHub] Không lưu được bản nháp IndexedDB',error);return false;});
   }
   function hv47ScheduleDraftSave(){if(hv47DraftTimer)clearTimeout(hv47DraftTimer);hv47DraftTimer=setTimeout(function(){hv47DraftTimer=null;hv47SaveRunnerDraft();},350);}
   function hv47ApplyRunnerDraft(record){
@@ -618,9 +642,12 @@
       }else if(key.indexOf('essay_')===0){var index=key.slice(6),field=hv47RunnerAnswerRoot().querySelector('textarea[name="essay-'+index+'"]');if(field)field.value=String(answers[key]||'');}
     });
     if(record.startedAt)hv47RunnerStartedAt=Number(record.startedAt)||hv47RunnerStartedAt;
+    if(record.durationMs!==undefined)hv47RunnerDurationMs=Math.max(0,Number(record.durationMs)||0);
+    if(record.lastNow!==undefined)hv47RunnerLastNow=Math.max(hv47RunnerLastNow,Number(record.lastNow)||0);
     if(record.endAt!==undefined)hv47RunnerEndAt=Number(record.endAt)||0;
     if(record.seed)hv47RunnerSeed=String(record.seed);
-    hv47WriteTimerState(hv47RunnerAssignment.id,{startedAt:hv47RunnerStartedAt,endAt:hv47RunnerEndAt,seed:hv47RunnerSeed,submissionId:hv47EnsureSubmissionId()});
+    if(Array.isArray(record.antiCheatEvents))hv47AuditEvents=record.antiCheatEvents.slice(-120);
+    hv47WriteTimerState(hv47RunnerAssignment.id,{startedAt:hv47RunnerStartedAt,durationMs:hv47RunnerDurationMs,lastNow:hv47RunnerLastNow,endAt:hv47RunnerEndAt,seed:hv47RunnerSeed,submissionId:hv47EnsureSubmissionId(),attemptNo:Number(window.__hvExamAttemptNo)||1});
     if(hv47RunnerTimer){clearInterval(hv47RunnerTimer);hv47RunnerTimer=null;}
     hv47RenderTimer();if(hv47RunnerEndAt)hv47RunnerTimer=setInterval(hv47RenderTimer,1000);
     window.hvQuizUpdateSheet&&window.hvQuizUpdateSheet();
@@ -654,6 +681,10 @@
       document.addEventListener('visibilitychange',function(){if(document.visibilityState==='hidden')hv47SaveRunnerDraft();});
     }
     if(window.addEventListener)window.addEventListener('pagehide',function(){hv47SaveRunnerDraft();});
+    if(document.addEventListener){
+      document.addEventListener('visibilitychange',function(){if(!hv47RunnerAssignment||hv47RunnerSubmitting)return;if(document.visibilityState==='hidden'){hv47HiddenAt=Date.now();hv47AuditEvent('tab-hidden');var cfg=hv47RunnerAssignment.examConfig||hv47RunnerAssignment.exam_config||{},limit=Number(cfg.autoSubmitOnViolations||cfg.auto_submit_on_violations||0);if(limit>0&&hv47AuditEvents.filter(function(x){return x.event==='tab-hidden'||x.event==='fullscreen-exit';}).length>=limit&&!hv47AutoViolationSubmit){hv47AutoViolationSubmit=true;window.showToast&&window.showToast('Đã vượt ngưỡng vi phạm. Hệ thống tự động thu bài.','error');setTimeout(function(){window.hvConfirmQuizSubmit&&window.hvConfirmQuizSubmit(true);},250);}}else if(hv47HiddenAt){var away=Math.max(0,Math.round((Date.now()-hv47HiddenAt)/1000));hv47HiddenAt=0;hv47AuditEvent('tab-returned',{durationSeconds:away});}});
+      document.addEventListener('fullscreenchange',function(){if(!hv47RunnerAssignment||hv47RunnerSubmitting)return;if(document.fullscreenElement){if(hv47FullscreenExitedAt){var away=Math.max(0,Math.round((Date.now()-hv47FullscreenExitedAt)/1000));hv47FullscreenExitedAt=0;hv47AuditEvent('fullscreen-returned',{durationSeconds:away});}hv47FullscreenWasActive=true;}else if(hv47FullscreenWasActive){hv47FullscreenWasActive=false;hv47FullscreenExitedAt=Date.now();hv47AuditEvent('fullscreen-exit');var cfg=hv47RunnerAssignment.examConfig||hv47RunnerAssignment.exam_config||{},limit=Number(cfg.autoSubmitOnViolations||cfg.auto_submit_on_violations||0);if(limit>0&&hv47AuditEvents.filter(function(x){return x.event==='tab-hidden'||x.event==='fullscreen-exit';}).length>=limit&&!hv47AutoViolationSubmit){hv47AutoViolationSubmit=true;setTimeout(function(){window.hvConfirmQuizSubmit&&window.hvConfirmQuizSubmit(true);},250);}}});
+    }
   }
   var hv47OldStartSubmit=window.startSubmitFromAssignment;
   var hv47FocusBarDisplayBeforeRunner=null;
@@ -694,7 +725,7 @@
     if(document.body&&document.body.classList)document.body.classList.remove('hv-runner-open','hv-focus','hv-focus-mode');
     if(document.documentElement&&document.documentElement.classList)document.documentElement.classList.remove('hv-focus','hv-focus-mode');
     if(hv47RunnerTimer){clearInterval(hv47RunnerTimer);hv47RunnerTimer=null;}
-    hv47RunnerEndAt=0;hv47RunnerSubmitting=false;hv47RunnerRefs=[];hv47RunnerAssignment=null;hv47RunnerSubmissionId='';try{delete window.__hvExamSubmissionId;}catch(_){}
+    hv47RunnerEndAt=0;hv47RunnerSubmitting=false;hv47RunnerRefs=[];hv47RunnerAssignment=null;hv47RunnerSubmissionId='';hv47StopAuditHeartbeat();hv47AuditEvents=[];hv47HiddenAt=0;hv47FullscreenWasActive=false;hv47FullscreenExitedAt=0;hv47AutoViolationSubmit=false;try{delete window.__hvExamSubmissionId;}catch(_){}
   }
   function hv47RenderRunner(){
     var root=hv47EnsureRunnerRoot();if(!hv47RunnerAssignment)return;
@@ -709,7 +740,7 @@
       if(!next||nextSection!==section)list+='</section>';
     });
     var globalContext=String(a.readingPassage||a.reading_passage||a.sharedContext||a.shared_context||'').trim();
-    root.innerHTML='<div class="hv-runner-shell"><header class="hv-runner-topbar"><button type="button" class="hv-runner-exit" onclick="hvExitQuizRunner()" aria-label="Quay lại danh sách bài"><i class="fa-solid fa-arrow-left"></i><span>Thoát</span></button><nav id="hvQuizTopNavigator" class="hv-runner-top-navigator" aria-label="Chuyển nhanh câu hỏi">'+nav+'</nav><div class="hv-runner-time" id="hvQuizTimer">--:--</div><button type="button" class="hv-runner-submit" onclick="hvConfirmQuizSubmit()"><i class="fa-solid fa-paper-plane"></i><span>Nộp bài</span></button></header><main class="hv-runner-scroll"><div class="hv-runner-intro"><span>PHYSICS HUB · PHÒNG LÀM BÀI</span><h2>'+hv47Escape(a.title||a.topic||'Bài kiểm tra')+'</h2><p>'+hv47Escape(a.topic||'')+' · '+refs.length+' câu hỏi</p><small id="hvQuizAnsweredCount">0/'+refs.length+' câu đã trả lời</small><small id="hvQuizRemainingText">Còn '+refs.length+' câu chưa trả lời</small>'+(globalContext?'<div class="hv-runner-global-context">'+hv47Rich(globalContext,a)+'</div>':'')+'</div><div id="hvQuizQuestionList" class="hv-runner-question-list">'+list+'</div></main></div>';
+    root.innerHTML='<div class="hv-runner-shell"><header class="hv-runner-topbar"><button type="button" class="hv-runner-exit" onclick="hvExitQuizRunner()" aria-label="Quay lại danh sách bài"><i class="fa-solid fa-arrow-left"></i><span>Thoát</span></button><nav id="hvQuizTopNavigator" class="hv-runner-top-navigator" aria-label="Chuyển nhanh câu hỏi">'+nav+'</nav><div class="hv-runner-time" id="hvQuizTimer">--:--</div><button type="button" class="hv-runner-submit" onclick="hvConfirmQuizSubmit()"><i class="fa-solid fa-paper-plane"></i><span>Nộp bài</span></button></header><main class="hv-runner-scroll"><div class="hv-runner-intro"><span>PHYSICS HUB · PHÒNG LÀM BÀI</span><h2>'+hv47Escape(a.title||a.topic||'Bài kiểm tra')+'</h2><p>'+hv47Escape(a.topic||'')+' · '+refs.length+' câu hỏi</p><small id="hvQuizAnsweredCount">0/'+refs.length+' câu đã trả lời</small><small id="hvQuizRemainingText">Còn '+refs.length+' câu chưa trả lời</small><small id="hvDraftSaveStatus" aria-live="polite">Bản nháp sẽ tự lưu trên thiết bị</small>'+(globalContext?'<div class="hv-runner-global-context">'+hv47Rich(globalContext,a)+'</div>':'')+'</div><div id="hvQuizQuestionList" class="hv-runner-question-list">'+list+'</div></main></div>';
     root.classList.remove('hidden');root.setAttribute('aria-hidden','false');
     var questionRoot=root.querySelector('#hvQuizQuestionList');
     hv47RenderRichMedia(questionRoot,a).then(function(){return hv47RestoreRunnerDraft();}).then(function(){window.hvQuizUpdateSheet&&window.hvQuizUpdateSheet();});
@@ -723,16 +754,20 @@
     var remaining=document.getElementById('hvQuizRemainingText');if(remaining)remaining.textContent='Còn '+(refs.length-answered)+' câu chưa trả lời';
     return {answered:answered,total:refs.length,remaining:refs.length-answered};
   };
-  function hv47RenderTimer(){var node=document.getElementById('hvQuizTimer');if(!node)return;if(!hv47RunnerEndAt){node.classList.add('hidden');node.textContent='';return;}var seconds=Math.max(0,Math.ceil((hv47RunnerEndAt-Date.now())/1000)),mm=String(Math.floor(seconds/60)).padStart(2,'0'),ss=String(seconds%60).padStart(2,'0');node.classList.remove('hidden');node.textContent=mm+':'+ss;node.classList.toggle('is-warning',seconds<=300);if(seconds<=0){if(hv47RunnerTimer){clearInterval(hv47RunnerTimer);hv47RunnerTimer=null;}window.hvConfirmQuizSubmit(true);}}
+  function hv47RenderTimer(){var node=document.getElementById('hvQuizTimer');if(!node)return;if(!hv47RunnerEndAt){node.classList.add('hidden');node.textContent='';return;}var observed=Date.now();hv47RunnerLastNow=Math.max(hv47RunnerLastNow||0,observed);var stored=hv47ReadTimerState(hv47RunnerAssignment&&hv47RunnerAssignment.id);if(stored){stored.lastNow=hv47RunnerLastNow;stored.durationMs=hv47RunnerDurationMs;stored.startedAt=hv47RunnerStartedAt;stored.endAt=hv47RunnerEndAt;stored.seed=hv47RunnerSeed;stored.submissionId=hv47EnsureSubmissionId();stored.attemptNo=Number(window.__hvExamAttemptNo)||1;hv47WriteTimerState(hv47RunnerAssignment.id,stored);}var seconds=Math.max(0,Math.ceil((hv47RunnerEndAt-hv47RunnerLastNow)/1000)),mm=String(Math.floor(seconds/60)).padStart(2,'0'),ss=String(seconds%60).padStart(2,'0');node.classList.remove('hidden');node.textContent=mm+':'+ss;node.classList.toggle('is-warning',seconds<=300);if(seconds<=0){if(hv47RunnerTimer){clearInterval(hv47RunnerTimer);hv47RunnerTimer=null;}window.hvConfirmQuizSubmit(true);}}
   function hv47StartTimer(a){
     if(hv47RunnerTimer){clearInterval(hv47RunnerTimer);hv47RunnerTimer=null;}
     var config=a.examConfig||a.exam_config||{},minutes=Math.max(0,Number(a.timeLimit||config.timeLimit||config.time_limit)||0),state=hv47ReadTimerState(a.id);
-    if(state&&state.startedAt&&state.seed){hv47RunnerStartedAt=Number(state.startedAt)||Date.now();hv47RunnerEndAt=Number(state.endAt)||0;hv47RunnerSeed=String(state.seed||'');if(state.submissionId)hv47RunnerSubmissionId=String(state.submissionId);}
-    else{hv47RunnerStartedAt=Date.now();hv47RunnerEndAt=minutes>0?Date.now()+minutes*60000:0;hv47RunnerSeed=hv47RunnerSeed||(window.crypto&&crypto.randomUUID?crypto.randomUUID():String(Date.now())+'-'+Math.random().toString(36).slice(2));hv47EnsureSubmissionId();}
-    hv47EnsureSubmissionId();hv47WriteTimerState(a.id,{startedAt:hv47RunnerStartedAt,endAt:hv47RunnerEndAt,seed:hv47RunnerSeed,submissionId:hv47RunnerSubmissionId});
+    if(state&&state.startedAt&&state.seed){hv47RunnerStartedAt=Number(state.startedAt)||Date.now();hv47RunnerDurationMs=state.durationMs!=null?Math.max(0,Number(state.durationMs)||0):minutes*60000;hv47RunnerLastNow=Math.max(Number(state.lastNow)||0,Date.now());hv47RunnerEndAt=hv47RunnerDurationMs>0?hv47RunnerStartedAt+hv47RunnerDurationMs:0;hv47RunnerSeed=String(state.seed||'');if(state.submissionId)hv47RunnerSubmissionId=String(state.submissionId);}
+    else{hv47RunnerStartedAt=Date.now();hv47RunnerDurationMs=minutes*60000;hv47RunnerLastNow=hv47RunnerStartedAt;hv47RunnerEndAt=hv47RunnerDurationMs>0?hv47RunnerStartedAt+hv47RunnerDurationMs:0;hv47RunnerSeed=hv47RunnerSeed||(window.crypto&&crypto.randomUUID?crypto.randomUUID():String(Date.now())+'-'+Math.random().toString(36).slice(2));hv47EnsureSubmissionId();}
+    hv47EnsureSubmissionId();
+    // Derive the deadline from a fixed start + fixed duration; persist a monotone observed clock
+    // so moving the device clock backwards cannot increase the remaining time after reload.
+    hv47WriteTimerState(a.id,{startedAt:hv47RunnerStartedAt,durationMs:hv47RunnerDurationMs,lastNow:hv47RunnerLastNow,endAt:hv47RunnerEndAt,seed:hv47RunnerSeed,submissionId:hv47RunnerSubmissionId,attemptNo:Number(window.__hvExamAttemptNo)||1});
     window.hvExamAttemptSeed=hv47RunnerSeed;
-    if(minutes===0)hv47RunnerEndAt=0;
     hv47RenderTimer();if(hv47RunnerEndAt)hv47RunnerTimer=setInterval(hv47RenderTimer,1000);
+    if(!state||!state.startedAt){hv47AuditEvents=[];hv47AuditEvent('attempt-started');}else{hv47AuditEvent('heartbeat');}
+    hv47StartAuditHeartbeat();
   }
   window.hvConfirmQuizSubmit=function(auto){
     if(hv47RunnerSubmitting)return;
@@ -787,9 +822,12 @@
     if(!isQuiz)return false;
     var refs=window.hvQuizQuestionRefs(a)||[];
     if(!refs.length){console.error('[PhysicsHub] Quiz assignment has no renderable question refs',a.id);return false;}
-    var timerState=hv47ReadTimerState(a.id),attemptSeed=String(timerState&&timerState.seed||'');
-    if(!attemptSeed){attemptSeed=(window.crypto&&crypto.randomUUID?crypto.randomUUID():String(Date.now())+'-'+Math.random().toString(36).slice(2));}
-    hv47RunnerSeed=attemptSeed;window.hvExamAttemptSeed=attemptSeed;
+    var timerState=hv47ReadTimerState(a.id),cfg=a.examConfig||a.exam_config||{},actor=window.currentUser||{},studentId=String(actor.studentId||actor.student_id||''),maxAttempts=Math.max(0,Number(cfg.max_attempts!=null?cfg.max_attempts:(cfg.maxAttempts!=null?cfg.maxAttempts:1))||0);
+    var pastAttempts=(window.submissionsData||[]).filter(function(row){return String(row.assignmentId||row.assignment_id||'')===String(a.id)&&String(row.studentId||row.student_id||'')===studentId;}).length;
+    var attemptNo=Number(timerState&&timerState.attemptNo)||pastAttempts+1;
+    if(!timerState&&maxAttempts>0&&pastAttempts>=maxAttempts){window.showToast&&window.showToast('Em đã sử dụng hết '+maxAttempts+' lượt làm bài cho phép.','error');return false;}
+    var attemptSeed=String(timerState&&timerState.seed||('physics-hub|'+studentId+'|'+String(a.id)+'|'+attemptNo));
+    window.__hvExamAttemptNo=attemptNo;hv47RunnerSeed=attemptSeed;window.hvExamAttemptSeed=attemptSeed;
     refs=hv47ShuffleRefs(refs,a,attemptSeed);
     hv47RunnerAssignment=a;hv47RunnerRefs=refs;window.hvQuizCurrentAssignmentId=a.id;window.hvQuizCurrentQuestionRefs=refs;
     var runnerGeneration=++hv47RunnerGeneration;
@@ -871,13 +909,18 @@
   // A small authenticated-client Broadcast channel complements Postgres Changes and
   // the seven-second safe-view refresh fallback. No student data is broadcast.
   var hv47RealtimeChannel = null, hv47RealtimeStarted = false;
-  function hv47ApplyBroadcast(event, packet) {
+  async function hv47ApplyBroadcast(event, packet) {
     var payload = packet && packet.payload ? packet.payload : (packet || {});
     if (event === 'assignment-published') {
       if (window.isStudentRole && window.isStudentRole() && String(window.currentClassIdForUser || '') === String(payload.classId || '')) {
         if (typeof window.hvRefreshStudentAssignmentsFromCloud === 'function') window.hvRefreshStudentAssignmentsFromCloud(true);
         else if (window.SupabaseDB && window.SupabaseDB.syncTable) window.SupabaseDB.syncTable('assignments').then(function () { window.renderStudentAssignmentsFiltered && window.renderStudentAssignmentsFiltered(); });
       }
+      return;
+    }
+    if (event === 'student-account-removed' && window.isStudentRole && window.isStudentRole()) {
+      var me=window.currentUser||{}, sameStudent=String(me.studentId||'')===String(payload.studentId||''), sameAuth=String(me.authId||'')===String(payload.authId||'');
+      if(sameStudent||sameAuth){var db=hv47GetSupabaseDB();try{if(db&&db.client&&db.client.auth)await db.client.auth.signOut({scope:'local'});}catch(_){}try{localStorage.removeItem('hv_current_user');localStorage.removeItem('hv_session_token');sessionStorage.removeItem('hv_deeplink_exam_v1');}catch(_){}window.currentUser=null;window.location.reload();}
       return;
     }
     if (event === 'student-account-linked' && window.isTeacherRole && window.isTeacherRole() && hv47CurrentRosterClassId() === String(payload.classId || '')) {
@@ -891,6 +934,8 @@
       var channel = db.client.channel('hv-assignment-sync-62519', { config: { broadcast: { self: false } } });
       channel.on('broadcast', { event: 'assignment-published' }, function (packet) { hv47ApplyBroadcast('assignment-published', packet); });
       channel.on('broadcast', { event: 'student-account-linked' }, function (packet) { hv47ApplyBroadcast('student-account-linked', packet); });
+      channel.on('broadcast', { event: 'student-account-removed' }, function (packet) { hv47ApplyBroadcast('student-account-removed', packet); });
+      ['exam-started','exam-tab-violation','exam-fullscreen-exit','exam-fullscreen-returned','exam-heartbeat','exam-ended'].forEach(function(event){channel.on('broadcast',{event:event},function(packet){var payload=packet&&packet.payload||{};if(window.isTeacherRole&&window.isTeacherRole()&&typeof window.dispatchEvent==='function'){try{window.dispatchEvent(new CustomEvent('hv:assignment-live-update',{detail:payload}));}catch(_){}}});});
       channel.subscribe(function (status) {
         if (status === 'SUBSCRIBED') hv47RealtimeStarted = true;
         if (status === 'CHANNEL_ERROR' || status === 'TIMED_OUT' || status === 'CLOSED') { hv47RealtimeStarted = false; hv47RealtimeChannel = null; }
@@ -903,7 +948,7 @@
     }
   }
   window.hvSendAssignmentRealtime = function (event, payload) {
-    if (event !== 'assignment-published' && event !== 'student-account-linked') return Promise.resolve({ skipped: true });
+    if (event !== 'assignment-published' && event !== 'student-account-linked' && event !== 'student-account-removed' && !['exam-started','exam-tab-violation','exam-fullscreen-exit','exam-fullscreen-returned','exam-heartbeat','exam-ended'].includes(event)) return Promise.resolve({ skipped: true });
     var channel = hv47EnsureRealtimeChannel();
     if (!channel || typeof channel.send !== 'function') return Promise.resolve({ skipped: true });
     return Promise.resolve(channel.send({ type: 'broadcast', event: event, payload: Object.assign({ at: Date.now() }, payload || {}) })).catch(function (error) {

@@ -1,4 +1,4 @@
-/* PHYSICS HUB 6.2.5.43 — searchable Physics formula library for the teacher editor.
+/* PHYSICS HUB 6.2.5.44 — searchable Physics formula library for the teacher editor.
  * Pure JavaScript, local catalogue, lazy KaTeX preview, and safe cursor insertion.
  * This module does not modify the exam parser, question model, grading or Supabase.
  */
@@ -273,7 +273,7 @@
   }
 
   window.HVPhysicsFormulaLibrary = {
-    version: '6.2.5.43',
+    version: '6.2.5.44',
     formulas: FORMULAS.slice(),
     categories: CATEGORIES.slice(),
     search: search,

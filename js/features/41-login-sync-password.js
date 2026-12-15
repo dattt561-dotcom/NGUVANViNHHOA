@@ -211,21 +211,43 @@ async function handleChangePassword(e){
 }
 async function hvAdminTeacherAuth(o){
     if(!o.password||!SupabaseDB.client||!SupabaseDB.online)return;
-    if(o.ec&&o.password===(o.orig||''))return;
-    const r=await SupabaseDB.client.rpc('hv_admin_set_password',{p_email:o.email,p_password:o.password});
-    if(!r.error){showToast('Đã đổi mật khẩu giáo viên trên Cloud ✓','success');return;}
-    const m=String(r.error.message||'');
-    if(/Không tìm thấy tài khoản/i.test(m)){
+    const email=String(o.email||'').trim().toLowerCase();
+    if(!email)return;
+    if(o.ec&&o.hasAuthUser&&o.password===(o.orig||''))return;
+    let shouldSignUp=!o.hasAuthUser;
+    if(!shouldSignUp){
+        const r=await SupabaseDB.client.rpc('hv_admin_set_password',{p_email:email,p_password:o.password});
+        if(!r.error){showToast('Đã đổi mật khẩu giáo viên trên Cloud ✓','success');return;}
+        const m=String(r.error.message||'');
+        if(/Không tìm thấy tài khoản/i.test(m)){
+            shouldSignUp=true;
+        }else if(/PGRST202|Could not find the function|does not exist/i.test(m)){
+            showToast('Cloud chưa có hàm đặt lại mật khẩu — hãy chạy lại tệp supabase_setup.sql','error');return;
+        }else if(/quản trị viên/i.test(m)){
+            showToast('Tài khoản admin chưa có quyền "superadmin" trên Cloud — xem hướng dẫn SQL','error');return;
+        }else{
+            showToast('Không đổi được mật khẩu trên Cloud: '+m,'error');return;
+        }
+    }
+    if(shouldSignUp){
         try{
-            const mk=window.supabase.createClient(SupabaseDB.client.supabaseUrl,SupabaseDB.client.supabaseKey,{auth:{persistSession:false,autoRefreshToken:false,detectSessionInUrl:false}});
-            const s=await mk.auth.signUp({email:o.email,password:o.password,options:{data:{full_name:o.name,role:'teacher',teacher_code:o.code,school:o.school}}});
-            if(s.error){showToast('Không tạo được tài khoản Cloud: '+s.error.message,'error');return;}
-            if(s.data&&s.data.user){await SupabaseDB.client.from('profiles').upsert([{id:s.data.user.id,email:o.email,full_name:o.name,role:'teacher',teacher_code:o.code,school:o.school||'THCS & THPT Vĩnh Hòa'}],{onConflict:'id'});}
+            const sbUrl=(typeof SupabaseDB.getUrl==='function'?SupabaseDB.getUrl():'')||SupabaseDB.client.supabaseUrl||'';
+            const sbKey=(typeof SupabaseDB.getKey==='function'?SupabaseDB.getKey():'')||SupabaseDB.client.supabaseKey||'';
+            if(!sbUrl||!sbKey){showToast('Thiếu cấu hình URL/Key Supabase để tạo tài khoản Cloud.','error');return;}
+            const mk=window.supabase.createClient(sbUrl,sbKey,{auth:{persistSession:false,autoRefreshToken:false,detectSessionInUrl:false}});
+            const s=await mk.auth.signUp({email,password:o.password,options:{data:{full_name:o.name,role:'teacher',teacher_code:o.code,school:o.school}}});
+            if(s.error){
+                if(/already registered|already exists/i.test(String(s.error.message||''))){
+                    const r2=await SupabaseDB.client.rpc('hv_admin_set_password',{p_email:email,p_password:o.password});
+                    if(!r2.error){showToast('Tài khoản đã có trên Cloud, đã đồng bộ mật khẩu mới ✓','success');return;}
+                }
+                showToast('Không tạo được tài khoản Cloud: '+s.error.message,'error');return;
+            }
+            if(s.data&&s.data.user){
+                const up=await SupabaseDB.client.from('profiles').upsert([{id:s.data.user.id,email,full_name:o.name,role:'teacher',teacher_code:o.code,school:o.school||'THCS & THPT Vĩnh Hòa'}],{onConflict:'id'});
+                if(up.error)console.warn('profiles upsert',up.error);
+            }
             showToast('Đã tạo tài khoản Cloud cho giáo viên ✓','success');
         }catch(err){showToast('Không tạo được tài khoản Cloud: '+(err&&err.message||err),'error');}
-        return;
     }
-    if(/PGRST202|Could not find the function|does not exist/i.test(m)){showToast('Cloud chưa có hàm đặt lại mật khẩu — hãy chạy lại tệp supabase_setup.sql','error');return;}
-    if(/quản trị viên/i.test(m)){showToast('Tài khoản admin chưa có quyền "superadmin" trên Cloud — xem hướng dẫn SQL','error');return;}
-    showToast('Không đổi được mật khẩu trên Cloud: '+m,'error');
 }

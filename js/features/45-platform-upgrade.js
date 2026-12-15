@@ -1,7 +1,7 @@
-/* Physics Hub 6.2.5.43 — platform reliability, multi-model AI client, exports and diagnostics */
+/* Physics Hub 6.2.5.44 — platform reliability, multi-model AI client, exports and diagnostics */
 (function () {
   'use strict';
-  const APP_VERSION = '6.2.5.43';
+  const APP_VERSION = '6.2.5.44';
   const ROUTE_KEY = 'hv_ai_provider_order';
   const DEFAULT_ROUTE = 'openai,anthropic,gemini,deepseek,groq,mistral,openrouter';
   const allowedProviders = ['openai', 'anthropic', 'gemini', 'deepseek', 'groq', 'mistral', 'openrouter'];
@@ -95,54 +95,41 @@
   };
   window.HVAIRouter = HVAIRouter;
 
-  if (typeof GeminiAI !== 'undefined') {
-    GeminiAI.hasKey = function () { return HVAIRouter.available(); };
-    GeminiAI.generate = async function (opts) {
-      if (!HVAIRouter.available()) throw new Error('AI Router chưa sẵn sàng. Đăng nhập và kiểm tra Supabase Edge Function.');
-      return HVAIRouter.generate(opts || {});
-    };
-    GeminiAI.chat = async function (opts) {
-      if (!HVAIRouter.available()) throw new Error('AI Router chưa sẵn sàng. Đăng nhập và kiểm tra Supabase Edge Function.');
-      return HVAIRouter.chat(opts || {});
-    };
-  }
-
-  /* Prevent the old Gemini panel from claiming readiness just because a public fallback exists. */
+  // Physics Hub 6.2.5.44 routes every GeminiAI task through the authenticated
+  // gemini-proxy in js/core/04-ai-auth.js. Keep HVAIRouter as a separate legacy
+  // diagnostic/optional router; it must not replace the shared GeminiAI client.
   const oldRefreshGeminiUI = window.refreshGeminiUI;
   window.refreshGeminiUI = function () {
     if (typeof oldRefreshGeminiUI === 'function') oldRefreshGeminiUI();
     const status = document.getElementById('geminiStatus');
-    if (!status) return;
-    if (HVAIRouter.available()) {
-      status.innerHTML = '<span class="text-cyan-800 font-bold"><i class="fa-solid fa-shield-halved"></i> Đã có phiên Supabase. Bấm “Kiểm tra tuyến” để xác nhận mô hình và API key đang hoạt động.</span>';
-    } else if (typeof GeminiAI !== 'undefined' && GeminiAI.getApiKey()) {
-      status.innerHTML = '<span class="text-amber-700 font-bold"><i class="fa-solid fa-key"></i> Đã lưu khóa Gemini dự phòng trên thiết bị này.</span>';
+    if (!status || typeof GeminiAI === 'undefined') return;
+    if (GeminiAI.getApiKey && GeminiAI.getApiKey()) {
+      status.innerHTML = '<span class="text-amber-700 font-bold"><i class="fa-solid fa-key"></i> Đã lưu khóa Gemini dự phòng trên thiết bị này; ưu tiên gemini-proxy khi có phiên Supabase.</span>';
+    } else if (GeminiAI.hasKey && GeminiAI.hasKey()) {
+      status.innerHTML = '<span class="text-emerald-700 font-bold"><i class="fa-solid fa-shield-halved"></i> Đã đăng nhập Supabase. AI ưu tiên Gemini 4 Hydrogen qua gemini-proxy.</span>';
     } else {
-      status.innerHTML = '<span class="text-amber-700 font-bold"><i class="fa-solid fa-circle-info"></i> Chưa có khóa Gemini cục bộ; hãy đăng nhập và cấu hình AI Router.</span>';
+      status.innerHTML = '<span class="text-amber-700 font-bold"><i class="fa-solid fa-circle-info"></i> Đăng nhập Supabase hoặc cấu hình khóa Gemini cá nhân.</span>';
     }
   };
   window.testGeminiConfig = async function () {
     const status = document.getElementById('geminiStatus');
     if (!status) return;
-    status.textContent = 'Đang kiểm tra AI Router trên Supabase…';
+    status.textContent = 'Đang kiểm tra Gemini 4 Hydrogen qua gemini-proxy…';
     try {
-      const answer = await HVAIRouter.generate({ prompt: 'Trả lời đúng một từ: OK', temperature: 0, maxTokens: 8, task: 'general' });
-      status.textContent = HVAIRouter.available() ? 'AI Router đã phản hồi: ' + hvText(answer).slice(0, 60) : 'AI Router chưa sẵn sàng.';
-      showToast('AI Router đã phản hồi.', 'success');
+      const answer = await GeminiAI.generate({ prompt: 'Trả lời đúng một từ: OK', temperature: 0, maxTokens: 8 });
+      status.textContent = 'Gemini đã phản hồi: ' + hvText(answer).slice(0, 60);
+      showToast('Gemini proxy đã phản hồi.', 'success');
     } catch (err) {
-      status.textContent = 'AI Router lỗi: ' + (err.message || err);
-      showToast('Kiểm tra AI Router thất bại: ' + (err.message || ''), 'error');
+      status.textContent = 'Gemini proxy lỗi: ' + (err.message || err);
+      showToast('Kiểm tra Gemini proxy thất bại: ' + (err.message || ''), 'error');
     }
   };
 
+  // Compatibility bridge for legacy callers using callAI(systemPrompt,userPrompt,options).
   window.callAI = async function (systemPrompt, userPrompt, options) {
     options = options || {};
-    try {
-      return await HVAIRouter.generate({ systemPrompt, prompt: userPrompt, ...options, task: hvTaskFrom(userPrompt, systemPrompt, options.task) });
-    } catch (routerError) {
-      HVAIRouter.lastError = routerError;
-      throw routerError;
-    }
+    if (typeof GeminiAI === 'undefined' || !GeminiAI.hasKey()) throw new Error('AI chưa sẵn sàng: đăng nhập Supabase hoặc cấu hình khóa Gemini cá nhân.');
+    return GeminiAI.generate({ systemPrompt: systemPrompt || '', prompt: userPrompt || '', ...options });
   };
 
   window.saveHVAIRouterConfig = function () {
