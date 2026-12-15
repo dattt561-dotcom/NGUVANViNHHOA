@@ -1,29 +1,29 @@
-KHTN HUB 6.0.0 — INTELLIGENCE EDITION
+PHYSICS HUB 6.2.5.41 — PHYSICS SUBJECT EDITION
 
-CÁCH TRIỂN KHAI WEBSITE
-1. Giải nén ZIP.
-2. Upload toàn bộ nội dung trong thư mục gốc (index.html, css/, js/, sw.js, ...) lên thư mục gốc EdgeOne.
-3. Giữ nguyên cấu trúc thư mục. Không upload thư mục bọc ngoài.
-4. Xóa cache PWA/Service Worker hoặc tải lại cứng sau khi deploy.
+1. ĐỊNH HƯỚNG SẢN PHẨM
+- Sản phẩm đã chuyển từ cách trình bày đa môn KHTN sang nền tảng chuyên môn môn Vật lí.
+- Tên hiển thị, trang giới thiệu, menu khám phá, trợ lý AI, thư viện mẫu, câu hỏi nhanh, sơ đồ tư duy, flashcard, phiếu thí nghiệm, KHBD và nội dung thuyết minh được chuẩn hóa theo môn Vật lí.
+- Học liệu minh họa tập trung vào cơ học, động lực học, năng lượng, điện học, từ học, dao động, sóng và quang học.
 
-NÂNG CẤP NỔI BẬT
-- GSAP 3.15.1 + ScrollTrigger, Lenis 1.3.30; đồng bộ Lenis với GSAP ticker.
-- Chuyển động có fallback native, hỗ trợ reduced motion và ưu tiên scroll gốc trên touch.
-- AI Router server-side: OpenAI, Anthropic Claude, Gemini, DeepSeek, Groq, Mistral, OpenRouter; tự động chuyển nhà cung cấp khi lỗi/quota/timeout.
-- API key nhà cung cấp lưu ở Supabase Edge Function Secrets, không nhúng vào frontend.
-- Có giới hạn lượt gọi AI theo phiên/tài khoản và xác thực session học sinh/phụ huynh.
-- Cải thiện nhập Excel (nhận diện riêng TX1–TX4, kiểm tra điểm 0–10, bỏ dòng trùng, tối đa 10.000 dòng/lượt và ghi Cloud theo lô), xuất sổ điểm theo phạm vi lớp, xuất sơ đồ tư duy PDF/SVG, xuất KHBD PDF/Print, backup v3 có SHA-256 và báo cáo chẩn đoán.
-- Tăng cường phân quyền chấm bài, nhập/xuất dữ liệu và xem thông tin tài khoản; backup giáo viên giới hạn theo lớp phụ trách, reset hệ thống chỉ superadmin.
+2. TƯƠNG THÍCH DỮ LIỆU CŨ
+- Giữ nguyên tên bảng/cột Supabase, khóa localStorage/sessionStorage, channel realtime, DOM IDs và enum legacy để không làm mất liên kết dữ liệu đang chạy.
+- Giá trị loại bài cũ `Tự luận KHTN` / `TU_LUAN_KHTN` vẫn được đọc; nhãn giao diện hiển thị là `Tự luận Vật lí`.
+- Backup cũ `khtn-hub-backup` vẫn được nhập; backup mới dùng `physics-hub-backup`.
+- Bản ghi KHBD cũ có môn KHTN/Khoa học tự nhiên được hiển thị là Vật lí khi mở chỉnh sửa. Không tự động ghi hàng loạt dữ liệu cũ lên Supabase. Giáo viên xác nhận rồi lưu để cập nhật bản ghi.
+- Tên tài sản/cached key cũ được giữ nếu là định danh kỹ thuật, không hiển thị trong giao diện.
 
-AI ROUTER — BẮT BUỘC THIẾT LẬP RIÊNG
-1. Chạy phần SQL 6.0.0 được thêm ở cuối supabase_setup.sql (hoặc supabase/ai_router_setup.sql) trong Supabase SQL Editor.
-2. Deploy Edge Function từ thư mục dự án: supabase functions deploy ai-orchestrator --no-verify-jwt
-3. Cấu hình API key + model ID cho những provider muốn sử dụng trong Supabase Edge Function Secrets. Không có key/model thì provider đó sẽ được bỏ qua trong chuỗi. Mặc định CORS chỉ cho phép domain EdgeOne đã biết; domain riêng phải cập nhật AI_ALLOWED_ORIGINS.
-4. Xem hướng dẫn chi tiết trong AI_ROUTER_SETUP_6.0.0.md.
-5. Khi triển khai bằng domain riêng, thêm domain vào AI_ALLOWED_ORIGINS trong Supabase Secrets.
+3. CẬP NHẬT
+- Sao lưu toàn bộ website đang chạy trước khi thay.
+- Giải nén ZIP; chép nội dung thư mục `PHYSICS_HUB_6.2.5.41` vào thư mục gốc website, không lồng thêm thư mục.
+- Giữ cấu trúc `index.html`, `css/`, `js/`, `supabase/`, `tools/`.
+- Kiểm thử trên staging trước khi cập nhật production; sau khi tải đủ tệp hãy hard refresh/xóa cache cũ. Service Worker dùng namespace `hv-6.2.5.41`.
 
-LƯU Ý
-- Website tĩnh có thể deploy riêng, nhưng đa mô hình AI chỉ hoạt động đầy đủ sau khi SQL + Edge Function + Secrets được cấu hình.
-- Gemini key cá nhân trên trình duyệt chỉ là fallback tương thích, không dùng API key dùng chung trong localStorage. Tuyến chính là Edge Function đã xác thực.
-- Backup hệ thống có thông tin tài khoản học sinh/phụ huynh; lưu trữ và chia sẻ file cẩn thận.
-- 120 FPS không thể ép trên mọi thiết bị; GSAP/Lenis đồng bộ theo nhịp làm tươi màn hình thực tế.
+4. PHẠM VI BẢO TOÀN
+- `js/pages/12-teacher-assignments.js` giữ nguyên byte so với nền 6.2.5.40.
+- Không đổi parser/AST splitter, engine chấm điểm server-side, Exam Runner, queue nộp bài offline, Audio Listening, MTEF/OLE decoder, kho câu hỏi Cloud hoặc Supabase schema/RLS/RPC.
+- Không cần SQL migration mới. Không ghi dữ liệu production, không commit GitHub và không deploy EdgeOne trong build này.
+
+5. GIỚI HẠN
+- Nội dung mẫu và quiz minh họa là bộ mẫu giảng dạy; giáo viên cần rà soát mức độ/chương trình trước khi dùng chính thức.
+- Tên khóa legacy còn xuất hiện trong mã vì tương thích dữ liệu, không phải tên môn hiển thị.
+- Cần kiểm thử staging với dữ liệu thực tế trước khi đưa lên website chính.

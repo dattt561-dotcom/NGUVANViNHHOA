@@ -1,5 +1,5 @@
-/* Physics Hub – Service Worker 6.2.5.30 (giới hạn cache, hạn dùng TTL, Navigation Preload, Background Sync) */
-const VERSION = 'hv-6.2.5.30';
+/* Physics Hub – Service Worker 6.2.5.43 (Physics subject edition + MTEF/OLE integrity) */
+const VERSION = 'hv-6.2.5.43';
 const SHELL_CACHE = 'hv-shell-' + VERSION;
 const ASSET_CACHE = 'hv-assets-' + VERSION;
 const SHELL = [
@@ -12,49 +12,63 @@ const SHELL = [
   './css/06-materials.css?v=ec65457f',
   './css/07-hubs.css?v=39adb494',
   './css/08-workspace.css?v=bf0144fc',
-  './css/09-intro.css?v=91aab36a',
+  './css/09-intro.css?v=5a61154f',
   './css/10-focus-login.css?v=c667d3f4',
   './css/11-perf-modern.css?v=bddbb8d0',
-  './css/12-smooth.css?v=a42d02fa',
-  './css/13-device-adaptive.css?v=61bdc412',
-  './js/core/01-boot.js?v=204d9dfa',
+  './css/12-smooth.css?v=2d569543',
+  './css/13-device-adaptive.css?v=f547301b',
+  './css/14-exam-editor.css?v=6ce29dc6',
+  './css/15-question-bank.css?v=c7793830',
+  './css/16-physics-formula-library.css?v=f18a0807',
+  './css/17-thcs-essay-physics-keyboard.css?v=bda20eb6',
+  './js/core/01-boot.js?v=a91cd680',
   './js/core/02-storage-sound-theme.js?v=691c941b',
   './js/core/03-supabase.js?v=a139ddc4',
-  './js/core/04-ai-auth.js?v=bea353f1',
-  './js/core/05-ui-realtime-intro.js?v=f2184599',
-  './js/pages/10-nav-tabs.js?v=69604aad',
-  './js/pages/11-student-submit.js?v=5826cc01',
+  './js/core/04-ai-auth.js?v=8911f423',
+  './js/core/05-ui-realtime-intro.js?v=6fc4b184',
+  './js/pages/10-nav-tabs.js?v=5b75b459',
+  './js/pages/11-student-submit.js?v=50432528',
   './js/pages/12-teacher-assignments.js?v=4925d9ca',
   './js/pages/13-classes-accounts.js?v=bb0efc59',
-  './js/pages/14-grading.js?v=5eb6d7f0',
-  './js/pages/15-dashboard-khbd.js?v=2011617a',
-  './js/pages/16-import-admin.js?v=f3fec578',
-  './js/pages/17-library-chat.js?v=4738a69d',
-  './js/pages/18-anticheat-exam.js?v=c5895f5d',
-  './js/pages/19-games-voice.js?v=45a5c2f2',
-  './js/pages/20-social.js?v=1437c2b3',
-  './js/pages/21-analytics.js?v=b00f25f2',
-  './js/pages/22-landing-init.js?v=66e34f91',
-  './js/features/30-community.js?v=8d53b141',
-  './js/features/31-feedback-pwa.js?v=92633e27',
-  './js/features/32-effects-landing.js?v=18a0b142',
+  './js/pages/14-grading.js?v=e681e24c',
+  './js/pages/15-dashboard-khbd.js?v=07793b85',
+  './js/pages/16-import-admin.js?v=04df125b',
+  './js/pages/17-library-chat.js?v=73dc79d6',
+  './js/pages/18-anticheat-exam.js?v=c3da9789',
+  './js/pages/19-games-voice.js?v=d70bfba6',
+  './js/pages/20-social.js?v=324769d9',
+  './js/pages/21-analytics.js?v=2934c597',
+  './js/pages/22-landing-init.js?v=60e88729',
+  './js/features/30-community.js?v=285be8a5',
+  './js/features/31-feedback-pwa.js?v=342e79af',
+  './js/features/32-effects-landing.js?v=2159fdd7',
   './js/features/33-accounts-session.js?v=dd4e1e3e',
-  './js/features/34-materials.js?v=d4492f32',
-  './js/features/35-hubs.js?v=8a47b8de',
+  './js/features/34-materials.js?v=eccd08ef',
+  './js/features/35-hubs.js?v=99ea2c70',
   './js/features/36-realtime-assignments.js?v=9ac0ba45',
   './js/features/37-workspace-worklog.js?v=0ab78b4f',
   './js/features/38-focus-timer.js?v=0088b0e7',
   './js/features/39-perf-extras.js?v=d814ede4',
   './js/features/40-modern-apis.js?v=6890b5fe',
-  './js/features/41-login-sync-password.js?v=07f84e52',
+  './js/features/41-login-sync-password.js?v=86c667f2',
   './js/features/42-gpu-bg.js?v=fc26e278',
-  './js/features/43-device-runtime.js?v=7c00fc85',
-  './js/features/44-motion-system.js?v=4d7b382f',
-  './js/features/45-platform-upgrade.js?v=405e172f',
+  './js/features/43-device-runtime.js?v=a0d9ef4b',
+  './js/features/44-motion-system.js?v=eceef89a',
+  './js/features/45-platform-upgrade.js?v=ad03bd14',
   './js/features/46-exam-workflow.js?v=fcc69082',
-  './js/features/47-assignment-exam-sync.js?v=de54a009',
-  './js/features/48-import-format-adapters.js?v=a74409c4',
-  './js/core/99-sw-register.js?v=db93564c'
+  './js/features/47-assignment-exam-sync.js?v=75f8cf6e',
+  './js/features/48-import-format-adapters.js?v=e8fd2c54',
+  './js/features/49-exam-submit-queue.js?v=13f44211',
+  './js/features/50-exam-editor-matrix-export.js?v=16146e9e',
+  './js/features/51-audio-listening.js?v=118b1790',
+  './js/features/52-document-intelligence.js?v=9b6cb53b',
+  './js/features/53-teacher-question-bank.js?v=15779f9e',
+  './js/features/54-cycle-aware-repair.js?v=390ab1c9',
+  './js/features/55-answer-key-context-bridge.js?v=d5a2c075',
+  './js/features/56-mtef-equation-integrity.js?v=960ad9d2',
+  './js/features/57-physics-formula-library.js?v=5cd55b89',
+  './js/features/58-thcs-essay-physics-keyboard.js?v=c48cd7d2',
+  './js/core/99-sw-register.js?v=d6f4e471'
 ];
 const MAX_ASSETS = 80;                    // số tệp tối đa trong cache tài nguyên
 const TTL = 7 * 24 * 3600 * 1000;         // hạn dùng cache tài nguyên: 7 ngày
@@ -93,6 +107,12 @@ self.addEventListener('sync', function (e) {
   if (e.tag === 'hv-wl') {
     e.waitUntil(self.clients.matchAll({ includeUncontrolled: true }).then(function (cs) {
       cs.forEach(function (c) { c.postMessage({ t: 'flush' }); });
+    }));
+  } else if (e.tag === 'hv-exam-submissions') {
+    // Submission payloads live in IndexedDB; an authenticated page performs the RPC.
+    // The worker never stores/replays Supabase or student session credentials.
+    e.waitUntil(self.clients.matchAll({ includeUncontrolled: true }).then(function (cs) {
+      cs.forEach(function (c) { c.postMessage({ t: 'flush-exam-submissions' }); });
     }));
   }
 });
