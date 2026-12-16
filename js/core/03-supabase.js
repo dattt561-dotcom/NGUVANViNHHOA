@@ -47,7 +47,7 @@ const SupabaseDB = {
         if(!this.client) this.init();
         if(!this.client) return {ok:false, error:'Chưa cấu hình Supabase'};
         try{
-            const { data, error } = await this.client.auth.signInWithPassword({ email, password });
+            const authRes = typeof hvWithRetryBackoff==='function' ? await hvWithRetryBackoff(()=>this.client.auth.signInWithPassword({ email, password }), {timeoutMs:10000,maxRetries:3}) : await this.client.auth.signInWithPassword({ email, password }); const { data, error } = authRes;
             if(error) throw error;
             this.authUser = data.user;
             let profile=null;
@@ -357,20 +357,50 @@ const SupabaseDB = {
         }catch(_){}
         return false;
     },
+    _lazyLoaded:{},
+    async ensureLazyTables(tables){
+        const list = (Array.isArray(tables) ? tables : [tables]).filter(t => t && !this._lazyLoaded[t]);
+        if(!list.length || !this.online) return true;
+        const ok = await this._doSync(list);
+        if(ok) list.forEach(t => { this._lazyLoaded[t] = true; });
+        return ok;
+    },
     async pullAll(only){
         if(!this.client) this.init();
         if(!this.client) return {ok:false, data:{}, errors:[{table:'Supabase',code:'NO_CLIENT',message:'Chưa khởi tạo được Supabase client'}]};
-        const out = {}; let any = false; const errors = [];
         const full = !only && this._needFull();
-        const names = only || (full ? ['classes','students','assignments','submissions','teachers','student_accounts'].concat(this.TABLES_X) : ['community_posts']);
+        // 0 truy vấn nặng khi chưa đăng nhập
+        if(!only && !full) return { ok:true, data:{}, errors:[] };
+        const out = {}; let any = false; const errors = [];
+        const me = (typeof currentUser!=='undefined' && currentUser) || window.currentUser || null;
+        const isStu = !!(me && me.role === 'student' && me.classId);
+        const stuClassId = isStu ? String(me.classId) : '';
+        const stuId = isStu && me.studentId ? String(me.studentId) : '';
+        const names = only || (isStu
+            ? ['classes','students','assignments','submissions']
+            : ['classes','students','assignments','submissions','teachers','student_accounts'].concat(this.TABLES_X));
         await Promise.all(names.map(async function(t){
             try{
-                const q = SupabaseDB.client.from(t).select('*');
+                if(isStu && t === 'assignments'){
+                    const rows = await SupabaseDB.loadStudentAssignments(stuClassId);
+                    out[t] = rows || []; any = true; return;
+                }
+                let q = null;
+                if(isStu && t === 'classes'){
+                    q = SupabaseDB.client.from('classes').select('id,name,code,teacher_code,grade,created_at').eq('id', stuClassId);
+                } else if(isStu && t === 'students'){
+                    q = SupabaseDB.client.from('students').select('id,name,class_id,tx1,tx2,tx3,tx4,gk,ck,tbm,nhan_xet,rubric_scores,target,b1,b2,b3,b4,b5').eq('class_id', stuClassId);
+                } else if(isStu && t === 'submissions' && stuId){
+                    q = SupabaseDB.client.from('submissions').select('id,student_id,student_name,assignment_id,class_id,content,type,topic,score,comment,graded_by,graded_at,attachments,status,created_at,data').eq('student_id', stuId);
+                } else {
+                    q = SupabaseDB.client.from(t).select('*');
+                }
                 const pullSignal = hvPullSignal(t);
                 const request = pullSignal && typeof q.abortSignal === 'function' ? q.abortSignal(pullSignal) : q;
                 const { data, error } = await request;
                 if(error){ errors.push({table:t,code:error.code||'',status:error.status||'',message:error.message||'Truy vấn thất bại'}); return; }
                 out[t] = data || []; any = true;
+                if(only) SupabaseDB._lazyLoaded[t] = true;
             }catch(e){ errors.push({table:t,code:e&&e.code||'',status:e&&e.status||'',message:e&&e.message||String(e)}); }
         }));
         this.lastPullErrors = errors;
@@ -552,9 +582,47 @@ const SupabaseDB = {
     },
     _rt:{}, _rtRetry:0,
     startRealtime(){
+        const me = (typeof currentUser!=='undefined' && currentUser) || window.currentUser || null;
+        if(!me) return false;
         if(!this.client) this.init();
         if(!this.client || !this.online) return false;
         const self = this;
+        if(me.role === 'student' && me.classId){
+            const chName = 'hv-student-class-' + String(me.classId);
+            if(self._rt[chName]) { try{ this.startPresence(); }catch(_){} return true; }
+            try{
+                let ch = self.client.channel(chName);
+                ch = ch.on('postgres_changes', { event:'*', schema:'public', table:'assignments', filter:'class_id=eq.' + String(me.classId) }, function(payload){
+                    clearTimeout(self._rtTimers.assignments);
+                    const jitter = 200 + Math.floor(Math.random() * 601);
+                    self._rtTimers.assignments = setTimeout(async function(){
+                        try{ await self.syncTable('assignments'); }catch(_){}
+                        try{ self.renderers.assignments(payload); }catch(_){}
+                    }, jitter);
+                });
+                if(me.studentId){
+                    ch = ch.on('postgres_changes', { event:'*', schema:'public', table:'submissions', filter:'student_id=eq.' + String(me.studentId) }, function(payload){
+                        clearTimeout(self._rtTimers.submissions);
+                        const jitter = 200 + Math.floor(Math.random() * 601);
+                        self._rtTimers.submissions = setTimeout(async function(){
+                            try{ await self.syncTable('submissions'); }catch(_){}
+                            try{ self.renderers.submissions(payload); }catch(_){}
+                        }, jitter);
+                    });
+                }
+                ch.subscribe(function(status){
+                    if(status==='SUBSCRIBED') self._rtRetry = 0;
+                    if(status==='CHANNEL_ERROR' || status==='TIMED_OUT' || status==='CLOSED'){
+                        try{ self.client.removeChannel(ch); }catch(_){}
+                        delete self._rt[chName];
+                        if(self._rtRetry < 4){ self._rtRetry++; setTimeout(function(){ try{ self.startRealtime(); }catch(_){} }, 4000 + Math.floor(Math.random()*1500)); }
+                    }
+                });
+                self._rt[chName] = ch;
+            }catch(e){ console.warn('student startRealtime', e); }
+            try{ this.startPresence(); }catch(_){}
+            return true;
+        }
         const groups = [
             ['hv-realtime', ['teachers','students','classes','submissions','assignments','discussions','chat_messages','khbd']],
             ['hv-realtime-extra', ['rewards','schedule','grade_history']],

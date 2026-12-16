@@ -88,3 +88,82 @@ let audioUnlocked = false;
 let chatWidgetOpen = false;
 let chatWidgetHistory = [];
 
+/* ========== SINGLE SOURCE OF TRUTH: STUDENT INTERNAL EMAIL & RETRY BACKOFF ========== */
+function hvSlugifyStudentToken(value) {
+    let s = String(value == null ? '' : value).trim();
+    if (!s) return '';
+    s = s.replace(/[đĐ]/g, ch => ch === 'Đ' ? 'D' : 'd');
+    try { s = s.normalize('NFD').replace(/[\u0300-\u036f]/g, ''); } catch (_) {}
+    return s.toLowerCase()
+        .replace(/[^a-z0-9]+/g, '.')
+        .replace(/\.{2,}/g, '.')
+        .replace(/^\.+|\.+$/g, '');
+}
+function hvResolveStudentAuthEmail(rawInput, classCode) {
+    const raw = String(rawInput == null ? '' : rawInput).trim().replace(/\s+/g, ' ');
+    if (!raw) return '';
+    if (raw.indexOf('@') >= 0) return raw.toLowerCase();
+    const nameSlug = hvSlugifyStudentToken(raw);
+    const classSlug = hvSlugifyStudentToken(String(classCode == null ? '' : classCode).trim().replace(/\s+/g, ''));
+    if (!nameSlug || !classSlug) return '';
+    return 'hs.' + nameSlug + '.' + classSlug + '@student.physicshub.local';
+}
+window.hvSlugifyStudentToken = hvSlugifyStudentToken;
+window.hvResolveStudentAuthEmail = hvResolveStudentAuthEmail;
+
+function hvIsRetryableNetworkError(err) {
+    if (!err) return false;
+    const status = Number(err.status || err.statusCode || (err.cause && err.cause.status) || 0);
+    if ([408, 425, 429, 500, 502, 503, 504].includes(status)) return true;
+    const name = String(err.name || '');
+    if (name === 'AbortError' || name === 'TimeoutError') return true;
+    const msg = String(err.message || err.details || err || '').toLowerCase();
+    if (/invalid login credentials|already registered|user already|wrong password|email not confirmed/i.test(msg)) return false;
+    return /failed to fetch|networkerror|network request failed|load failed|timeout|timed out|aborted|429|502|503|504|too many requests|rate limit|temporarily unavailable|econnreset/i.test(msg);
+}
+
+async function hvWithRetryBackoff(fn, options) {
+    const opts = options || {};
+    const maxRetries = Number.isFinite(Number(opts.maxRetries)) ? Math.max(0, Number(opts.maxRetries)) : 3;
+    const timeoutMs = Number.isFinite(Number(opts.timeoutMs)) ? Math.max(1000, Number(opts.timeoutMs)) : 10000;
+    const delays = Array.isArray(opts.delays) && opts.delays.length ? opts.delays : [350, 900, 1800];
+    const shouldRetry = typeof opts.shouldRetry === 'function' ? opts.shouldRetry : hvIsRetryableNetworkError;
+    let lastError = null;
+    for (let attempt = 0; attempt <= maxRetries; attempt++) {
+        const controller = typeof AbortController !== 'undefined' ? new AbortController() : null;
+        let timer = null;
+        try {
+            const timeoutPromise = new Promise(function (_, reject) {
+                timer = setTimeout(function () {
+                    try { if (controller) controller.abort(); } catch (_) {}
+                    const te = new Error('Kết nối máy chủ quá thời gian (' + Math.round(timeoutMs / 1000) + 's).');
+                    te.name = 'TimeoutError';
+                    te.status = 504;
+                    reject(te);
+                }, timeoutMs);
+            });
+            const result = await Promise.race([
+                Promise.resolve().then(function () { return fn(controller ? controller.signal : undefined, attempt); }),
+                timeoutPromise
+            ]);
+            clearTimeout(timer);
+            return result;
+        } catch (err) {
+            clearTimeout(timer);
+            lastError = err;
+            if (attempt >= maxRetries || !shouldRetry(err)) throw err;
+            const base = delays[Math.min(attempt, delays.length - 1)] || 1800;
+            const jitter = Math.floor(Math.random() * 401);
+            const waitMs = base + jitter;
+            if (typeof opts.onRetry === 'function') {
+                try { opts.onRetry(attempt + 1, maxRetries, waitMs, err); } catch (_) {}
+            }
+            await new Promise(function (resolve) { setTimeout(resolve, waitMs); });
+        }
+    }
+    throw lastError;
+}
+window.hvIsRetryableNetworkError = hvIsRetryableNetworkError;
+window.hvWithRetryBackoff = hvWithRetryBackoff;
+window.withRetryBackoff = hvWithRetryBackoff;
+
