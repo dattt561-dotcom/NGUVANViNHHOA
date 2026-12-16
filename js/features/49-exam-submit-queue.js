@@ -47,23 +47,39 @@
     return out;
   }
 
+  function slimAttachmentsList(list) {
+    if (!Array.isArray(list)) return [];
+    return list.slice(0, 12).map(function (att) {
+      if (!att || typeof att !== 'object') return null;
+      var out = { name: stableString(att.name).slice(0, 160), type: stableString(att.type), size: Number(att.size) || 0 };
+      if (att.bucket && att.path) { out.bucket = att.bucket; out.path = att.path; }
+      else if (att.url) { out.url = att.url; }
+      else if (typeof att.dataUrl === 'string' && att.dataUrl.length <= 140000) { out.dataUrl = att.dataUrl; }
+      return out;
+    }).filter(Boolean);
+  }
+
   function sanitizePayload(payload) {
     payload = payload && typeof payload === 'object' ? payload : {};
     var id = stableString(payload.id);
     var assignmentId = stableString(payload.assignment_id || payload.assignmentId);
     if (!id || !assignmentId) throw new Error('Bài thi ngoại tuyến thiếu mã bài nộp hoặc mã đề.');
-    return {
+    var out = {
       id: id,
       assignment_id: assignmentId,
+      student_id: stableString(payload.student_id || payload.studentId) || null,
+      class_id: stableString(payload.class_id || payload.classId) || null,
       content: String(payload.content || ''),
       type: String(payload.type || ''),
       topic: String(payload.topic || ''),
-      attachments: Array.isArray(payload.attachments) ? payload.attachments : [],
+      attachments: slimAttachmentsList(payload.attachments),
       mcqAnswers: payload.mcqAnswers && typeof payload.mcqAnswers === 'object' ? payload.mcqAnswers : {},
       // Essay evidence is explicitly allow-listed: only the compressed image
       // metadata/data URL is persisted; no auth/session tokens or answer keys.
       essayAttachments: safeEssayAttachments(payload.essayAttachments)
     };
+    if (payload.antiCheat && typeof payload.antiCheat === 'object') out.antiCheat = payload.antiCheat;
+    return out;
   }
 
   function openDb() {
@@ -166,12 +182,21 @@
         try {
           if (window.navigator.onLine === false) break;
           var token = user.sessionToken || user.session_token || null;
-          var response = await db.client.rpc('hv_grade_and_submit', {
-            p_token: token,
-            p_payload: sanitizePayload(row.payload)
-          });
-          if (response.error) throw response.error;
-          var receipt = response.data || {};
+          var runSubmitRpc = async function () {
+            var res = await db.client.rpc('hv_grade_and_submit', {
+              p_token: token,
+              p_payload: sanitizePayload(row.payload)
+            });
+            if (res && res.error) throw res.error;
+            return res;
+          };
+          var response = typeof window.hvWithRetryBackoff === 'function'
+            ? await window.hvWithRetryBackoff(runSubmitRpc, { maxRetries: 3, timeoutMs: 10000 })
+            : await Promise.race([
+                runSubmitRpc(),
+                new Promise(function (_, reject) { setTimeout(function () { reject(new Error('Quá thời gian 10s khi đồng bộ bài nộp')); }, 10000); })
+              ]);
+          var receipt = (response && response.data) || {};
           if (receipt.ok !== true || String(receipt.submission_id || '') !== String(row.id)) {
             throw new Error('Máy chủ chưa xác nhận đúng mã bài nộp ngoại tuyến.');
           }
@@ -243,7 +268,22 @@
     return flushPromise;
   };
 
-  window.addEventListener('online', function () { window.hvFlushExamSubmissionQueue(); });
+  var retryTimer = null;
+  window.hvScheduleExamQueueRetry = function (baseDelayMs) {
+    if (retryTimer) { clearTimeout(retryTimer); retryTimer = null; }
+    var jitter = 300 + Math.floor(Math.random() * 1201); // 300-1500ms random jitter
+    var wait = Math.max(0, Number(baseDelayMs) || 0) + jitter;
+    retryTimer = setTimeout(function () {
+      retryTimer = null;
+      if (window.navigator && window.navigator.onLine !== false) {
+        window.hvFlushExamSubmissionQueue().then(function (res) {
+          if (res && res.remaining > 0) window.hvScheduleExamQueueRetry(2500);
+        }).catch(function () {});
+      }
+    }, wait);
+  };
+
+  window.addEventListener('online', function () { window.hvScheduleExamQueueRetry(0); });
   window.addEventListener('focus', function () { if (!document.hidden) window.hvFlushExamSubmissionQueue(); });
   document.addEventListener('visibilitychange', function () { if (!document.hidden) window.hvFlushExamSubmissionQueue(); });
   if (window.navigator && window.navigator.serviceWorker) {

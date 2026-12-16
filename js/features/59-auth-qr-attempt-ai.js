@@ -11,27 +11,29 @@
   var db = function () { return window.SupabaseDB || null; };
   var toast = function (message, type) { if (typeof window.showToast === 'function') window.showToast(message, type || 'info'); };
   var escape = function (value) { return typeof window.escapeHtml === 'function' ? window.escapeHtml(String(value == null ? '' : value)) : String(value == null ? '' : value).replace(/[&<>"']/g, function (c) { return ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]); }); };
-  function slug(value) {
-    var s = String(value || '').trim();
-    try { s = s.normalize('NFD').replace(/[\u0300-\u036f]/g, ''); } catch (_) {}
-    return s.replace(/[đĐ]/g, function (x) { return x === 'Đ' ? 'D' : 'd'; }).toLowerCase().replace(/[^a-z0-9]+/g, '.').replace(/^\.+|\.+$/g, '').replace(/\.{2,}/g, '.');
+  if (typeof window.hvResolveStudentAuthEmail !== 'function') {
+    window.hvSlugifyStudentToken = function (value) {
+      var s = String(value == null ? '' : value).trim().replace(/[đĐ]/g, function (x) { return x === 'Đ' ? 'D' : 'd'; });
+      try { s = s.normalize('NFD').replace(/[\u0300-\u036f]/g, ''); } catch (_) {}
+      return s.toLowerCase().replace(/[^a-z0-9]+/g, '.').replace(/\.{2,}/g, '.').replace(/^\.+|\.+$/g, '');
+    };
+    window.hvResolveStudentAuthEmail = function (rawInput, classCode) {
+      var raw = String(rawInput == null ? '' : rawInput).trim().replace(/\s+/g, ' ');
+      if (!raw) return '';
+      if (raw.indexOf('@') >= 0) return raw.toLowerCase();
+      var nameSlug = window.hvSlugifyStudentToken(raw), classSlug = window.hvSlugifyStudentToken(String(classCode || '').trim().replace(/\s+/g, ''));
+      if (!nameSlug || !classSlug) return '';
+      return 'hs.' + nameSlug + '.' + classSlug + '@student.physicshub.local';
+    };
   }
-  window.hvResolveStudentAuthEmail = function (rawInput, classCode) {
-    var raw = String(rawInput || '').trim();
-    if (raw.indexOf('@') >= 0) return raw.toLowerCase();
-    var nameSlug = slug(raw), classSlug = slug(String(classCode || ''));
-    if (!nameSlug || !classSlug) return '';
-    return 'hs.' + nameSlug + '.' + classSlug + '@student.physicshub.local';
-  };
 
   // Student account form: names are accepted in the same text field as emails.
   function applyAuthForm() {
     var login = $('loginEmail'), reg = $('regStudentEmail'), regPass = $('regStudentPassword');
-    if (login) { login.type = 'text'; login.placeholder = 'Họ và tên hoặc email'; login.setAttribute('autocomplete', 'username'); }
-    if (reg) { reg.type = 'text'; reg.placeholder = 'Họ và tên hoặc email'; reg.setAttribute('autocomplete', 'username'); }
+    if (login) { login.type = 'text'; login.placeholder = 'Họ và tên học sinh (hoặc email GV)'; login.setAttribute('autocomplete', 'username'); login.setAttribute('inputmode', 'text'); }
+    if (reg) { reg.required = false; reg.removeAttribute('required'); var regWrap = reg.closest('.auth-field'); if (regWrap) { regWrap.style.display = 'none'; regWrap.hidden = true; } }
     if (regPass) { regPass.minLength = 6; regPass.setAttribute('minlength', '6'); }
-    var labels = document.querySelectorAll('label[for="loginEmail"],label[for="regStudentEmail"]');
-    labels.forEach(function (label) { label.textContent = label.htmlFor === 'loginEmail' ? 'TÀI KHOẢN HỌC SINH / EMAIL' : 'TÀI KHOẢN HỌC SINH (HỌ TÊN HOẶC EMAIL)'; });
+    var loginLabel = document.querySelector('label[for="loginEmail"]'); if (loginLabel) loginLabel.textContent = 'HỌ VÀ TÊN (HOẶC EMAIL GIÁO VIÊN)';
     var regPassLabel = document.querySelector('label[for="regStudentPassword"]'); if (regPassLabel) regPassLabel.textContent = 'MẬT KHẨU RIÊNG (TỐI THIỂU 6 KÝ TỰ)';
     // Both password fields already have native eye toggles; ensure accessible labels remain present.
     ['loginPassword', 'regStudentPassword'].forEach(function (id) { var input = $(id); var btn = input && input.parentElement && input.parentElement.querySelector('.password-toggle'); if (btn) { btn.type = 'button'; btn.setAttribute('aria-label', 'Hiện hoặc ẩn mật khẩu'); } });

@@ -661,7 +661,7 @@
           var path = 'student-essays/' + safeNameSegment(classId) + '/' + safeNameSegment(studentId) + '/' + safeNameSegment(assignmentId) + '/' + safeNameSegment(submissionId) + '/essay_' + index + '_' + (Date.now() + i) + '.jpg';
           try {
             var blob = await (await fetch(item.dataUrl)).blob();
-            var up = await db.client.storage.from('assessment-files').upload(path, blob, { contentType: 'image/jpeg', upsert: false, cacheControl: '3600' });
+            var up = await Promise.race([db.client.storage.from('assessment-files').upload(path, blob, { contentType: 'image/jpeg', upsert: false, cacheControl: '3600' }), new Promise(function (_, reject) { setTimeout(function () { reject(new Error('Storage upload timeout')); }, 10000); })]);
             if (!up.error) { record.bucket = 'assessment-files'; record.path = path; uploaded = true; }
           } catch (uploadError) { console.warn('[PhysicsHub] Essay photo Storage upload denied; use compressed JSON fallback', uploadError); }
         }
