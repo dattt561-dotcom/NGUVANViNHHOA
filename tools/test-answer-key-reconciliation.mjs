@@ -170,7 +170,7 @@ console.log('PASS: multi-code table extraction and code-scoped conflicts, explic
 const teacherSource = fs.readFileSync(new URL('../js/pages/12-teacher-assignments.js', import.meta.url), 'utf8');
 const parserStart = teacherSource.indexOf('function hvXmlDecode');
 const parserEnd = teacherSource.indexOf('function hvCompressImage', parserStart);
-const astStart = teacherSource.indexOf('/* ======================================================================\n * PHYSICS HUB 6.2.5.12', parserEnd);
+const astStart = teacherSource.indexOf('/* ======================================================================\n * PHYSICS HUB 6.2.5.52', parserEnd);
 const runtimeStart = teacherSource.indexOf('/* Runtime adapters: AST -> exam builder / split-screen import workspace. */', astStart);
 assert.ok(parserStart >= 0 && parserEnd > parserStart && astStart > parserEnd && runtimeStart > astStart, 'real parser source sections found');
 const parserSource = teacherSource.slice(parserStart, parserEnd) + '\n' + teacherSource.slice(astStart, runtimeStart);

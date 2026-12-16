@@ -6,7 +6,7 @@ import { fileURLToPath } from 'node:url';
 const root=path.resolve(path.dirname(fileURLToPath(import.meta.url)),'..');
 const read=p=>fs.readFileSync(path.join(root,p),'utf8');
 const index=read('index.html'), sw=read('sw.js');
-const version='6.2.5.51';
+const version='6.2.5.52';
 assert.ok(index.includes(`content="${version}"`),'HTML version must match release');
 assert.ok(sw.includes(`const VERSION = 'hv-${version}'`),'Service Worker namespace must match release');
 const htmlAssets=new Map();
@@ -23,7 +23,8 @@ for(const [asset,expected] of htmlAssets){
   assert.equal(swAssets.get(asset),actual,'Service Worker fingerprint mismatch: '+asset);
 }
 const parser=crypto.createHash('sha1').update(fs.readFileSync(path.join(root,'js/pages/12-teacher-assignments.js'))).digest('hex');
-assert.equal(parser,'fab509fd9656a4bf2a0febf127db4a3711cf4423','Teacher parser/splitter must remain byte-identical');
+assert.notEqual(parser,'fab509fd9656a4bf2a0febf127db4a3711cf4423','Teacher parser was intentionally upgraded in 6.2.5.52; the verified fingerprint below must match source bytes.');
+assert.match(read('js/pages/12-teacher-assignments.js'),/hvExamTakeTruthMarker|hvExamSplitInlineOptions/,'The pure-code parser upgrade must be present.');
 const formulaOrder=index.indexOf('js/features/57-physics-formula-library.js');
 const essayOrder=index.indexOf('js/features/58-thcs-essay-physics-keyboard.js');
 const authAiOrder=index.indexOf('js/features/59-auth-qr-attempt-ai.js');

@@ -14,7 +14,7 @@ const here=path.dirname(fileURLToPath(import.meta.url));
 const full=fs.readFileSync(path.resolve(here,'../js/pages/12-teacher-assignments.js'),'utf8');
 const start=full.indexOf('function hvXmlDecode');
 const end=full.indexOf('function hvCompressImage',start);
-const astStart=full.indexOf('/* ======================================================================\n * PHYSICS HUB 6.2.5.12',end);
+const astStart=full.indexOf('/* ======================================================================\n * PHYSICS HUB 6.2.5.52',end);
 const runtimeStart=full.indexOf('/* Runtime adapters: AST -> exam builder / split-screen import workspace. */',astStart);
 assert(start>=0&&end>start&&astStart>end&&runtimeStart>astStart,'Parser AST source boundaries missing.');
 assert.equal((full.match(/function hvExamDeterministicParse\s*\(/g)||[]).length,1,'There must be exactly one canonical parser entry point.');
@@ -41,7 +41,7 @@ vm.runInContext(parserSource+`\nglobalThis.__api={
   hvExamInvariantAudit,hvExamPdfRunningHeaderFilter,hvExamBuildPdfAST,hvExamGroupTFBuilderCards,hvPdfFindColumns,hvPdfRows,hvPdfRowsToText,
   hvPdfColorHex,hvPdfDetectGridTables,hvPdfComposeScriptRuns,hvExamParseAnswerKey,hvExamToTF,
   hvExamExportGoogleFormsQuiz,hvExamMixVariants,hvExamExportRunner,hvOMMLNodeToLatex,hvExamStyles,
-  hvExamSplitInlineOptions,hvExamTableLooksLikeAnswer,hvResolveZipPath,parseAnswerTables,hvExamMapAnswerTableRecords,hvExamNormalizeLatex,
+  hvExamSplitInlineOptions,hvExamTakeTruthMarker,hvExamTableLooksLikeAnswer,hvResolveZipPath,parseAnswerTables,hvExamMapAnswerTableRecords,hvExamNormalizeLatex,
   hvCfbReadStream,hvMtefToLatex,hvMtefLegacyToLatex,hvExtractMtefLatex,hvExamRichHTML,hvExamPreviewStemHTML,hvExamStripStyle,hvExamSplitDocxParagraph,hvExamDisplayText,hvExamTextRichHTML,hvRenderExamMath,hvExamQuestionStart,hvExamQuestionStartMatch,hvExamPostFlattenBlocks,hvExamMathSourceHTML,sanitizeLatexForKatex,hvMtefMapChar
 };`,context);
 const api=context.__api;
@@ -73,6 +73,15 @@ assert(docx.tables.every(t=>t.answerArea),'Tables that follow the HẾT marker m
 const breaksXml=`<w:document xmlns:w="w"><w:body><w:p><w:r><w:t>alpha</w:t><w:br/><w:t>beta</w:t><w:cr/><w:t>gamma</w:t></w:r></w:p></w:body></w:document>`;
 assert.equal(api.hvDocxXmlToBlocks(breaksXml).text,'alpha\nbeta\ngamma','w:br and w:cr must survive as line boundaries.');
 
+// DOCX legacy font conversion must work for direct run fonts, paragraph styles and document defaults.
+context.window.HVDocumentIntelligence={convertLegacyVietnamese(value,font){return /VnTime/i.test(font)?String(value).replaceAll('Aµ','À'):/VNI-Times/i.test(font)?String(value).replaceAll('AØ','À'):String(value);}};
+const directLegacy=api.hvDocxXmlToBlocks('<w:document xmlns:w="w"><w:body><w:p><w:r><w:rPr><w:rFonts w:ascii=".VnTime" w:hAnsi=".VnTime"/></w:rPr><w:t>Aµ</w:t></w:r></w:p></w:body></w:document>');
+assert.equal(directLegacy.text,'À','DOCX direct run .VnTime must convert to Unicode.');
+const styledLegacy=api.hvDocxXmlToBlocks('<w:document xmlns:w="w"><w:body><w:p><w:pPr><w:pStyle w:val="LegacyBody"/></w:pPr><w:r><w:t>Aµ</w:t></w:r></w:p></w:body></w:document>','<w:styles xmlns:w="w"><w:style w:type="paragraph" w:styleId="LegacyBody"><w:rPr><w:rFonts w:ascii=".VnTime" w:hAnsi=".VnTime"/></w:rPr></w:style></w:styles>');
+assert.equal(styledLegacy.text,'À','DOCX paragraph style .VnTime must convert to Unicode.');
+const defaultLegacy=api.hvDocxXmlToBlocks('<w:document xmlns:w="w"><w:body><w:p><w:r><w:t>Aµ</w:t></w:r></w:p></w:body></w:document>','<w:styles xmlns:w="w"><w:docDefaults><w:rPrDefault><w:rPr><w:rFonts w:ascii=".VnTime"/></w:rPr></w:rPrDefault></w:docDefaults></w:styles>');
+assert.equal(defaultLegacy.text,'À','DOCX document default .VnTime must convert to Unicode.');
+
 // Suite 2 — Hierarchical grammar: three sections, one TF card with four subitems, shared context.
 const parsed=api.hvExamDeterministicParse(docx.text,{ast:docx.ast,tables:docx.tables});
 assert.equal(parsed.schema_version,'physics-hub-exam-ast/1.0');
@@ -92,6 +101,11 @@ assert.equal(parsed.groups[0].questions.length,2,'Shared context group must own 
 assert.deepEqual(Array.from(tf.subitems,s=>s.is_correct),[false,true,true,false]);
 const shorts=parsed.questions.filter(q=>q.type==='SHORT_ANSWER');
 assert.deepEqual(Array.from(shorts,q=>q.correct_answer),['9.63','2.4']);
+assert.deepEqual(Array.from(api.hvExamSplitInlineOptions('Diện tích $S=ab$A. Một B. Hai C. Ba D. Bốn')),['Diện tích $S=ab$','A. Một','B. Hai','C. Ba','D. Bốn']);
+assert.equal(api.hvExamTakeTruthMarker('Mệnh đề -> Đúng').content,'Mệnh đề');
+assert.equal(api.hvExamTakeTruthMarker('Mệnh đề -> Đúng').is_correct,true);
+assert.equal(api.hvExamTakeTruthMarker('Mệnh đề (Sai)').content,'Mệnh đề');
+assert.equal(api.hvExamTakeTruthMarker('Mệnh đề (Sai)').is_correct,false);
 assert(!parsed.questions.some(q=>q.text.includes('Giám thị không giải thích thêm')));
 const noEndMarker=api.hvExamDeterministicParse('PHẦN I\nCâu 1. Chọn đáp án.\nA. Một\nB. Hai\nC. Ba\nD. Bốn\n1-B',{});
 assert.deepEqual(Array.from(noEndMarker.questions[0].correct_answers),['B'],'A compact text answer key at the tail must be detected even without HẾT.');
@@ -316,12 +330,12 @@ context.window.katex.renderToString=()=>'<span class=\"katex-error\">red error</
 assert.equal(await api.hvRenderExamMath(errorMarkupRoot),true,'KaTeX error markup must trigger the plain-text fallback even without an exception.');
 assert.equal(errorMarkupNode.textContent,'120\\cos 100','Fallback text must be sanitized and must not retain PUA characters or red markup.');
 
-// Suite 17 — Lower-case prose mentioning "câu 18" is never a question boundary; question labels are case-sensitive.
+// Suite 17 — Section instruction paragraphs are not question boundaries; valid question labels are case-insensitive.
 const examInstruction='PHẦN I. Thí sinh trả lời từ câu 1 đến câu 18. Mỗi câu hỏi thí sinh chỉ chọn một phương án.';
 assert.equal(api.hvExamQuestionStart(examInstruction),null,'Lower-case "câu 18" inside section instructions must not be classified as a question.');
 assert.equal(api.hvExamQuestionStartMatch(examInstruction),null);
 assert(api.hvExamQuestionStartMatch('Câu 18: Câu hỏi cuối')!==null);
-assert.equal(api.hvExamQuestionStartMatch('câu 18: chữ thường'),null,'Only uppercase Câu/Bài/Question starts are recognized.');
+assert(api.hvExamQuestionStartMatch('câu 18: chữ thường')!==null,'Question labels must be recognized case-insensitively.');
 
 // Suite 18 — Post-flatten splitting and floating picture transfer into Câu 12/Câu 13.
 const splitParagraph=api.hvExamSplitDocxParagraph('Câu 11: Thân câu 11. [img:$image12$]Câu 12: Thân câu 12.\n[img:$image13$]\nCâu 13: Thân câu 13.');
@@ -482,7 +496,7 @@ assert(full.includes('function hvExamBuildAssignmentQuestions()')&&full.includes
 assert(full.includes('var classTeachersData ='),'The assignment page must defensively declare classTeachersData before any class/Realtime callback can run.');
 const indexHtml=fs.readFileSync(path.resolve(here,'../index.html'),'utf8'),serviceWorker=fs.readFileSync(path.resolve(here,'../sw.js'),'utf8');
 assert(indexHtml.includes('js/features/47-assignment-exam-sync.js?v=')&&serviceWorker.includes('47-assignment-exam-sync.js?v='),'The new Exam Runner/Auth/Realtime bridge must be loaded and precached.');
-assert(indexHtml.includes('content="6.2.5.51"')&&serviceWorker.includes("hv-6.2.5.51"),'The service-worker cache version must be bumped for the teacher and student clients.');
+assert(indexHtml.includes('content="6.2.5.52"')&&serviceWorker.includes("hv-6.2.5.52"),'The service-worker cache version must be bumped for the teacher and student clients.');
 assert(full.includes('loadStudentAssignments(classId)')&&full.includes('},10000);'),'Student assignments must be refreshed periodically from the same secured Supabase view fallback.');
 // Suite 25 — Student visibility must distinguish an empty class from a legacy/stale Auth session.
 const accessCheckStart=full.indexOf('async function hvCheckStudentAssignmentAccess');

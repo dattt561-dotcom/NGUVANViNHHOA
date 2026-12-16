@@ -12,6 +12,11 @@ assert.ok(api, 'document intelligence API should install');
 assert.equal(window.__HV_DOCUMENT_INTELLIGENCE_637, true, 'document intelligence idempotency guard should use one matching version key');
 vm.runInNewContext(source, sandbox, { filename: '52-document-intelligence.js' });
 assert.equal(window.HVDocumentIntelligence, api, 'loading the module twice must not wrap the import pipeline twice');
+assert.equal(api.convertLegacyVietnamese('Aµ',' .VnTime '), 'À', 'TCVN3 conversion must use the explicit .VnTime font');
+assert.equal(api.convertLegacyVietnamese('AØ','VNI-Times'), 'À', 'VNI conversion must use the explicit VNI-Times font');
+assert.equal(api.convertLegacyVietnamese('AØ','Arial'), 'AØ', 'unknown fonts must never be guessed as VNI');
+assert.equal(api.cleanExtractedText('A\u0000B\r\n  C'), 'A B\nC', 'control chars and line endings must be normalized without merging adjacent words');
+assert.equal(api.sanitizeLatex('\\text{-}+\\text{;}+\\text{=}+\\left (x\\right )'), '-+;+=+'+'\\left(x\\right)', 'MathTeX literal operators and left/right wrappers must be normalized');
 
 const frac = api.mathMLToLatex('<math xmlns="http://www.w3.org/1998/Math/MathML"><mfrac><mi>x</mi><mn>2</mn></mfrac></math>')[0];
 assert.equal(frac, '\\frac{x}{2}');
