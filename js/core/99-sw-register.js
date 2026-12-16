@@ -2,7 +2,7 @@
 (function(){
     if(!('serviceWorker' in navigator)||!/^https?:$/.test(location.protocol))return;
     window.addEventListener('load',function(){
-        navigator.serviceWorker.register(new URL('sw.js',location.href),{updateViaCache:'none'})
+        navigator.serviceWorker.register(new URL('sw.js',new URL('.',document.baseURI||location.href)),{updateViaCache:'none'})
             .then(function(registration){
                 if(!registration)return;
                 registration.addEventListener('updatefound',function(){
@@ -10,7 +10,7 @@
                     if(!nw)return;
                     nw.addEventListener('statechange',function(){
                         if(nw.state==='installed'&&navigator.serviceWorker.controller){
-                            if(typeof window.hvShowUpdateBar==='function')window.hvShowUpdateBar('mới');
+                            if(typeof window.hvCheckUpdate==='function')window.hvCheckUpdate(true);
                         }
                     });
                 });
