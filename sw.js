@@ -1,5 +1,5 @@
 /* Physics Hub – Service Worker 6.2.5.46 (auth, QR, attempt policy and AI proxy) */
-const VERSION = 'hv-6.2.5.50-update-btn';
+const VERSION = 'hv-6.2.5.51-sw-hardened';
 const SHELL_CACHE = 'hv-shell-' + VERSION;
 const ASSET_CACHE = 'hv-assets-' + VERSION;
 const SHELL = [
@@ -71,7 +71,7 @@ const SHELL = [
   './js/features/58-thcs-essay-physics-keyboard.js?v=b5a2022c',
   './js/features/59-auth-qr-attempt-ai.js?v=9dab377b',
   './js/features/60-teacher-pro-analytics.js?v=c7fe84c2',
-  './js/core/99-sw-register.js?v=28974117'
+  './js/core/99-sw-register.js?v=ea9d0d23'
 ];
 const MAX_ASSETS = 80;                    // số tệp tối đa trong cache tài nguyên
 const TTL = 7 * 24 * 3600 * 1000;         // hạn dùng cache tài nguyên: 7 ngày
@@ -80,21 +80,41 @@ const NEVER_CACHE = ['supabase.co', 'supabase.in', 'generativelanguage.googleapi
 const STATIC_HOSTS = ['cdn.tailwindcss.com', 'cdnjs.cloudflare.com', 'cdn.jsdelivr.net', 'fonts.googleapis.com', 'fonts.gstatic.com'];
 
 self.addEventListener('install', function (e) {
-  e.waitUntil(
-    caches.open(SHELL_CACHE).then(function (c) {
-      return Promise.all(SHELL.map(function (u) { return c.add(u).catch(function () {}); }));
-    }).then(function () { return self.skipWaiting(); })
-  );
+  e.waitUntil((async function () {
+    try {
+      const c = await caches.open(SHELL_CACHE);
+      // Precache HTML with cache:'no-store' first, then batch shell assets gently
+      await Promise.all(['./', './index.html'].map(async function (u) {
+        try {
+          const r = await fetch(u, { cache: 'no-store' });
+          if (r && r.ok) await c.put(u, r);
+        } catch (_) {}
+      }));
+      for (let i = 0; i < SHELL.length; i += 8) {
+        const batch = SHELL.slice(i, i + 8).filter(function (u) { return u !== './' && u !== './index.html'; });
+        await Promise.all(batch.map(function (u) {
+          return fetch(u, { cache: 'no-cache' }).then(function (r) {
+            if (r && r.ok) return c.put(u, r);
+          }).catch(function () {});
+        }));
+      }
+    } catch (_) {}
+    await self.skipWaiting();
+  })());
 });
 
 self.addEventListener('activate', function (e) {
   e.waitUntil((async function () {
     const keys = await caches.keys();
     await Promise.all(keys.filter(function (k) {
-      return (k.indexOf('hv-shell-') === 0 && k !== SHELL_CACHE) || (k.indexOf('hv-assets-') === 0 && k !== ASSET_CACHE);
+      return k !== SHELL_CACHE && k !== ASSET_CACHE;
     }).map(function (k) { return caches.delete(k); }));
-    if (self.registration.navigationPreload) { try { await self.registration.navigationPreload.enable(); } catch (_) {} }
+    if (self.registration.navigationPreload) { try { await self.registration.navigationPreload.disable(); } catch (_) {} }
     await self.clients.claim();
+    try {
+      const cs = await self.clients.matchAll({ type: 'window', includeUncontrolled: true });
+      cs.forEach(function (client) { client.postMessage({ t: 'sw-updated', version: VERSION }); });
+    } catch (_) {}
   })());
 });
 
@@ -154,13 +174,15 @@ self.addEventListener('fetch', function (e) {
   if (url.protocol !== 'http:' && url.protocol !== 'https:') return;
   if (NEVER_CACHE.some(function (h) { return url.hostname.indexOf(h) !== -1; })) return;
 
-  // Trang HTML: mạng trước (có Navigation Preload), mất mạng mới dùng cache
-  if (req.mode === 'navigate') {
+  // Trang HTML: luôn bypass HTTP cache (no-store) để nhận bản mới nhất ngay, mất mạng mới dùng cache
+  if (req.mode === 'navigate' || (url.origin === self.location.origin && (url.pathname === '/' || /\/index\.html$/i.test(url.pathname)))) {
     e.respondWith((async function () {
       try {
-        const pre = await e.preloadResponse;
-        const res = pre || await fetch(req);
-        if (res && res.ok) { const copy = res.clone(); caches.open(SHELL_CACHE).then(function (c) { c.put('./', copy); }); }
+        const res = await fetch(new Request(req.url, { cache: 'no-store', credentials: 'same-origin' }));
+        if (res && res.ok) {
+          const c1 = res.clone(), c2 = res.clone();
+          caches.open(SHELL_CACHE).then(function (c) { c.put('./', c1); c.put('./index.html', c2); }).catch(function () {});
+        }
         return res;
       } catch (_) {
         return streamResponse((await caches.match(req)) || (await caches.match('./')) || (await caches.match('./index.html')));
@@ -202,9 +224,9 @@ self.addEventListener('fetch', function (e) {
     return;
   }
 
-  // Tệp cùng origin khác: mạng trước
+  // Tệp cùng origin khác (không có ?v=): mạng trước với no-store
   if (url.origin === self.location.origin) {
-    e.respondWith(fetch(req).then(function (res) {
+    e.respondWith(fetch(req, { cache: 'no-store' }).then(function (res) {
       if (res && res.ok) { const copy = res.clone(); caches.open(SHELL_CACHE).then(function (c) { c.put(req, copy); }); }
       return res;
     }).catch(function () { return caches.match(req); }));
