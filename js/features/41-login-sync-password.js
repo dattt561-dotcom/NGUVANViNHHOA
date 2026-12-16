@@ -60,6 +60,13 @@ async function hvCheckUpdate(){
 }
 async function hvReloadFresh(){
     try{if(typeof hvDraftSave==='function')hvDraftSave();}catch(_){}
+    try{if(window.showToast)window.showToast('Đang cập nhật phiên bản mới...','info');}catch(_){}
+    try{
+        if(typeof caches!=='undefined'&&caches.keys){
+            const keys=await caches.keys();
+            await Promise.all(keys.map(function(k){return caches.delete(k);}));
+        }
+    }catch(_){}
     try{
         if(navigator.serviceWorker){
             const registration=await navigator.serviceWorker.getRegistration();
@@ -82,6 +89,7 @@ async function hvReloadFresh(){
     target.searchParams.set('_hv_refresh',String(Date.now()));
     location.replace(target.href);
 }
+window.hvReloadFresh=hvReloadFresh;
 function hvShowUpdateBar(version){
     if(hvUpdShown||document.getElementById('hvUpdateBar'))return;
     hvUpdShown=true;

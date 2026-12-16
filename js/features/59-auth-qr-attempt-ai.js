@@ -135,6 +135,49 @@
       });
     } catch(e) { console.warn('[PhysicsHub] Không tải được email liên kết trong roster:',e); }
   }
+  async function unlinkAllStudentsInClass(cls, btn) {
+    if (!cls || !cls.id) return;
+    var client = db() && db().client;
+    if (!client) { toast('Chưa kết nối Supabase.', 'error'); return; }
+    var linkedIds = [];
+    try {
+      var res = await client.rpc('hv_teacher_list_student_accounts', { p_class_id: String(cls.id) });
+      if (res.error) throw res.error;
+      linkedIds = (res.data || []).filter(function (r) { return !!r.auth_id && r.student_id; }).map(function (r) { return String(r.student_id); });
+    } catch (err) {
+      toast('Không tải được danh sách liên kết: ' + (err && err.message || err), 'error');
+      return;
+    }
+    if (!linkedIds.length) {
+      toast('Lớp ' + cls.name + ' chưa có học sinh nào liên kết tài khoản.', 'info');
+      return;
+    }
+    var runAll = async function () {
+      var origText = btn ? btn.innerHTML : '';
+      if (btn) { btn.disabled = true; btn.style.opacity = '0.65'; btn.textContent = 'Đang gỡ 0/' + linkedIds.length + '...'; }
+      var okCount = 0, failCount = 0;
+      try {
+        for (var i = 0; i < linkedIds.length; i += 5) {
+          var chunk = linkedIds.slice(i, i + 5);
+          var results = await Promise.all(chunk.map(function (sid) {
+            return client.rpc('hv_teacher_reset_student_claim', { p_class_id: String(cls.id), p_student_id: sid });
+          }));
+          results.forEach(function (r) { if (r && !r.error) okCount++; else failCount++; });
+          if (btn) btn.textContent = 'Đang gỡ ' + Math.min(i + chunk.length, linkedIds.length) + '/' + linkedIds.length + '...';
+        }
+        toast('Đã gỡ liên kết ' + okCount + '/' + linkedIds.length + ' tài khoản; tên và điểm cũ vẫn được giữ.' + (failCount ? ' (' + failCount + ' lỗi)' : ''), failCount ? 'warning' : 'success');
+        await refreshStudentAccounts(cls.id);
+        if (typeof window.hv47RefreshRosterStatus === 'function') window.hv47RefreshRosterStatus(cls.id);
+        if (typeof window.hvLoadRosterStatus === 'function') window.hvLoadRosterStatus(cls.id);
+      } finally {
+        if (btn) { btn.disabled = false; btn.style.opacity = ''; btn.innerHTML = origText; }
+      }
+    };
+    var title = 'Gỡ tất cả liên kết (' + linkedIds.length + ' HS)';
+    var desc = 'Giữ nguyên toàn bộ học sinh và điểm cũ của lớp ' + cls.name + '. Tất cả ' + linkedIds.length + ' học sinh đã liên kết sẽ phải đăng nhập/đăng ký lại để vào lớp.';
+    if (window.showConfirm) window.showConfirm(title, desc, runAll);
+    else if (confirm(title + '\n' + desc)) runAll();
+  }
   function installRosterActions() {
     var host=$('cmStudentsView'); if(!host||host.dataset.hvShareReady)return;host.dataset.hvShareReady='1';
     host.addEventListener('click',function(event){
@@ -150,7 +193,7 @@
     });
   }
   var oldRenderCmStudents = window.renderCmStudents;
-  if(typeof oldRenderCmStudents==='function')window.renderCmStudents=function(){var out=oldRenderCmStudents.apply(this,arguments);var cls=activeClass();if(cls){setTimeout(function(){installRosterActions();refreshStudentAccounts(cls.id);var header=$('cmStudentsView')&&$('cmStudentsView').firstElementChild;if(header&&!header.querySelector('[data-hv-invite-copy]')){var bar=document.createElement('div');bar.className='hv-invite-tools';bar.innerHTML='<button type="button" data-hv-invite-copy>Copy link mời vào lớp</button><button type="button" data-hv-invite-qr>Hiện mã QR</button>';header.appendChild(bar);bar.addEventListener('click',function(e){if(e.target.closest('[data-hv-invite-copy]'))copyText(inviteUrl(cls),'Đã copy link mời lớp '+cls.name+'.');if(e.target.closest('[data-hv-invite-qr]'))openQr('Mã QR vào lớp '+cls.name,inviteUrl(cls));});}} ,0);}return out;};
+  if(typeof oldRenderCmStudents==='function')window.renderCmStudents=function(){var out=oldRenderCmStudents.apply(this,arguments);var cls=activeClass();if(cls){setTimeout(function(){installRosterActions();refreshStudentAccounts(cls.id);var header=$('cmStudentsView')&&$('cmStudentsView').firstElementChild;if(header&&!header.querySelector('[data-hv-invite-copy]')){var bar=document.createElement('div');bar.className='hv-invite-tools';bar.innerHTML='<button type="button" data-hv-invite-copy>Copy link mời vào lớp</button><button type="button" data-hv-invite-qr>Hiện mã QR</button><button type="button" data-hv-unlink-all style="color:#b91c1c;border-color:#fecaca;background:#fef2f2;"><i class="fa-solid fa-link-slash mr-1"></i>Gỡ tất cả liên kết</button>';header.appendChild(bar);bar.addEventListener('click',function(e){if(e.target.closest('[data-hv-invite-copy]'))copyText(inviteUrl(cls),'Đã copy link mời lớp '+cls.name+'.');if(e.target.closest('[data-hv-invite-qr]'))openQr('Mã QR vào lớp '+cls.name,inviteUrl(cls));var unlinkBtn=e.target.closest('[data-hv-unlink-all]');if(unlinkBtn)unlinkAllStudentsInClass(cls,unlinkBtn);});}} ,0);}return out;};
 
   // Explicit class/exam links + clone action on each teacher assignment card.
   function assignmentLink(a){var cls=dataList('classesData','classesData').find(function(c){return String(c.id)===String(a.classId||a.class_id);});return baseUrl({class:cls&&cls.code||'',exam:String(a.id||'')});}
