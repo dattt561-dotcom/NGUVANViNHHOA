@@ -5,11 +5,21 @@ if (typeof window !== 'undefined') window.classTeachersData = classTeachersData;
 var hvAssignmentSourceRaw='';
 var hvAssignmentInlineImages=[];
 var hvAssignmentSourceAST={type:'exam-document',format:'mixed',blocks:[],metadata:{}};
-window.HV_ASSIGNMENT_PARSER_BUILD='6.2.5.12-production-parser';
+window.HV_ASSIGNMENT_PARSER_BUILD='6.2.5.52-pure-js-ast-parser';
 function renderAssignments(){ if(!isTeacherRole())return; const vis=getVisibleClassIds(); let filtered=assignmentsData.filter(a=>vis.includes(a.classId)); filtered.sort((a,b)=>new Date(b.createdAt||0)-new Date(a.createdAt||0)); let open=0,urg=0,exp=0; const all=assignmentsData.filter(a=>vis.includes(a.classId)); all.forEach(a=>{const s=computeDeadlineStatus(a.deadline).code;if(s==='OPEN')open++;else if(s==='URGENT')urg++;else exp++;}); document.getElementById('stat-assign-total').innerText=all.length;document.getElementById('stat-assign-open').innerText=open;document.getElementById('stat-assign-urgent').innerText=urg;document.getElementById('stat-assign-expired').innerText=exp; renderTeacherStudentStatus(); const grid=document.getElementById('assignmentsGrid'); if(!filtered.length){grid.innerHTML='<div class="col-span-full glass-card rounded-3xl p-12 text-center"><h3 class="font-bold">Chưa có bài.</h3></div>';return;} grid.innerHTML=filtered.map(a=>{const st=computeDeadlineStatus(a.deadline);const subm=submissionsData.filter(s=>s.assignmentId===a.id).length;const total=getStudentsByClass(a.classId).length;const pct=total?Math.round((subm/total)*100):0;return `<div class="profile-card p-5 space-y-3 flex flex-col ${st.code==='URGENT'?'urgent-deadline':''}"><div class="flex justify-between items-start gap-2"><span class="bg-red-50 text-cyan-800 border border-cyan-200 text-[10px] font-extrabold px-2 py-0.5 rounded-lg uppercase">${a.type}</span><span class="text-[10px] font-extrabold px-2 py-0.5 rounded-full border ${st.code==='EXPIRED'?'bg-paper-100 text-ink-500':st.code==='URGENT'?'bg-rose-100 text-rose-700':'bg-emerald-100 text-emerald-700'}">${st.label}</span></div><h3 class="font-black text-base leading-tight">${escapeHtml(a.title)}</h3><p class="text-xs text-ink-600 italic">${escapeHtml(a.topic)}</p>${a.answerKey?'<p class="text-[10px] font-bold text-emerald-700 bg-emerald-50 inline-block px-2 py-0.5 rounded-full"><i class="fa-solid fa-key mr-1"></i>Đã có đáp án GV</p>':''}<div class="space-y-1 pt-2 border-t border-ink-100 text-[11px]"><div><i class="fa-solid fa-calendar-day text-cyan-600 w-4"></i> ${formatDeadline(a.deadline)}</div><div><i class="fa-solid fa-school text-blue-500 w-4"></i> ${getClassLabel(a.classId)}</div><div><i class="fa-solid fa-paper-plane text-blue-500 w-4"></i> Giao lúc ${formatCreated(a.createdAt)} <span class="hv-ago" data-ts="${hvParseDate(a.createdAt)||''}">(${hvAgo(a.createdAt)})</span></div></div><div class="space-y-1.5 pt-2 border-t border-ink-100"><div class="flex justify-between text-[10px] font-bold"><span>Tiến độ</span><span class="text-cyan-700">${subm}/${total} (${pct}%)</span></div><div class="w-full h-1.5 bg-paper-100 rounded-full overflow-hidden"><div class="h-full bg-gradient-to-r from-red-500 to-emerald-500" style="width:${pct}%"></div></div></div><div class="flex gap-1.5 pt-1"><button onclick="openEditAssignmentModal('${a.id}')" class="flex-1 btn-ghost text-cyan-800 text-[11px] font-bold py-1.5 rounded-lg"><i class="fa-solid fa-pen mr-1"></i>Sửa</button><button onclick="deleteAssignment('${a.id}')" class="bg-rose-50 text-rose-700 text-[11px] font-bold py-1.5 px-2.5 rounded-lg"><i class="fa-solid fa-trash"></i></button></div></div>`;}).join(''); }
 function hvSetStudentStatusClassFilter(cid){window.hvStudentStatusClassFilter=String(cid||'ALL');renderTeacherStudentStatus();}
 function renderTeacherStudentStatus(){const c=document.getElementById('teacherStudentStatusGrid');if(!c)return;const vis=getVisibleClassIds();const allList=studentsData.filter(s=>vis.includes(s.classId));let activeCid=String(window.hvStudentStatusClassFilter||'ALL');if(activeCid!=='ALL'&&!vis.map(String).includes(activeCid)){activeCid='ALL';window.hvStudentStatusClassFilter='ALL';}const pillsEl=document.getElementById('teacherStudentStatusClassPills');if(pillsEl){const visClasses=(typeof getVisibleClasses==='function'?getVisibleClasses():classesData.filter(x=>vis.includes(x.id)));const pillCls=(cid,label,cnt,onCnt)=>{const act=String(activeCid)===String(cid);return `<button type="button" onclick="hvSetStudentStatusClassFilter('${escapeHtml(String(cid))}')" class="text-[11px] font-bold px-2.5 py-1 rounded-full border transition ${act?'bg-cyan-700 text-white border-cyan-700 shadow-sm':'bg-paper-50 text-ink-600 border-ink-200 hover:border-cyan-400'}">${escapeHtml(label)} <span class="opacity-80">(${onCnt}/${cnt})</span></button>`;};const totalOn=allList.filter(s=>onlineStudents.has(s.id)).length;let pHtml=pillCls('ALL','Tất cả',allList.length,totalOn);visClasses.forEach(cl=>{const sub=allList.filter(s=>String(s.classId)===String(cl.id));const on=sub.filter(s=>onlineStudents.has(s.id)).length;pHtml+=pillCls(cl.id,cl.name||cl.id,sub.length,on);});pillsEl.innerHTML=pHtml;}const list=(activeCid==='ALL'?allList:allList.filter(s=>String(s.classId)===activeCid)).slice().sort((a,b)=>Number(onlineStudents.has(b.id))-Number(onlineStudents.has(a.id)));const onlineCount=list.filter(s=>onlineStudents.has(s.id)).length;const badge=document.getElementById('onlineCountBadge');if(badge)badge.innerText=`${onlineCount}/${list.length} online`;if(!list.length){c.innerHTML='<p class="text-xs italic text-ink-400 col-span-full text-center py-4">Chưa có HS trong lớp này.</p>';return;}c.innerHTML=list.map(s=>{const isOn=onlineStudents.has(s.id);const cls=getClassById(s.classId);const init=(s.name||'').split(' ').map(n=>n[0]).slice(-2).join('').toUpperCase();return `<div class="flex items-center gap-2.5 p-2.5 rounded-xl border transition ${isOn?'bg-emerald-50 border-emerald-200':'bg-paper-50 border-ink-100'}"><div class="w-9 h-9 rounded-full flex items-center justify-center text-white font-bold text-[11px] shrink-0" style="background:${isOn?'linear-gradient(135deg,#10b981,#059669)':'linear-gradient(135deg,#94a3b8,#64748b)'}">${init}</div><div class="flex-1 min-w-0"><p class="text-xs font-bold truncate">${escapeHtml(s.name)}</p><p class="text-[10px] text-ink-500 truncate">${cls?.name||''} • ${s.id}</p></div><span class="status-badge ${isOn?'online':'offline'}">${isOn?'<span class="online-dot"></span> Online':'<span class="offline-dot"></span> Offline'}</span></div>`;}).join('');}
-function onAssignTypeChange(){const info=hvAssignmentTypeInfo(document.getElementById('assignmentType').value);document.getElementById('mcqBuilder').classList.toggle('hidden',!info.mcq);document.getElementById('tfBuilder').classList.toggle('hidden',!info.tf);}
+function onAssignTypeChange(event){
+    const typeEl=document.getElementById('assignmentType');if(!typeEl)return;
+    const info=hvAssignmentTypeInfo(typeEl.value),mcq=document.getElementById('mcqBuilder'),tf=document.getElementById('tfBuilder'),short=document.getElementById('shortAnswerBuilder');
+    if(mcq)mcq.classList.toggle('hidden',!info.mcq);if(tf)tf.classList.toggle('hidden',!info.tf);if(short)short.classList.toggle('hidden',!info.short);
+    if(info.mixed&&event&&event.isTrusted&&!window.__hvMixedAutoAnalysis){
+      window.__hvMixedAutoAnalysis=true;
+      const raw=String(hvAssignmentSourceRaw||document.getElementById('assignmentDescription')?.value||'').trim();
+      if(raw){Promise.resolve().then(()=>hvAnalyzeAssignmentSource({auto:true,openWorkspace:true,tables:hvAssignmentSourceTables,images:hvAssignmentSourceImages,warnings:hvAssignmentSourceWarnings})).finally(()=>{window.__hvMixedAutoAnalysis=false;});}
+      else{const picker=document.getElementById('assignmentSourceFiles');if(picker){picker.click();setTimeout(()=>{window.__hvMixedAutoAnalysis=false;},1500);}else window.__hvMixedAutoAnalysis=false;}
+    }
+}
 function addMCQ(){mcqList.push({text:'',options:['','','',''],correct:-1,points:1});renderMCQBuilder();}
 function addTF(){tfList.push({text:'',correct:null,points:1});renderTFBuilder();}
 function hvMCQHasCorrect(q){return Array.isArray(q.correct)?q.correct.length>0:Number.isInteger(q.correct)&&q.correct>=0;}
@@ -66,11 +76,11 @@ function renderTFBuilder(){
 }
 
 /* ===== Word / Ảnh -> nội dung đề (không dùng thư viện ngoài) ===== */
-/* ===== PHYSICS HUB EXAM PARSER 6.2.5.12 — AST-BASED SELF-HEALING EXAM ENGINE ===== */
+/* ===== PHYSICS HUB EXAM PARSER 6.2.5.52 — AST-BASED SELF-HEALING EXAM ENGINE ===== */
 var hvAssignmentSourceTables=[];
 var hvAssignmentSourceImages=[];
 var hvAssignmentSourceWarnings=[];
-window.HV_ASSIGNMENT_PARSER_BUILD='6.2.5.12-production-parser';
+window.HV_ASSIGNMENT_PARSER_BUILD='6.2.5.52-pure-js-ast-parser';
 
 async function hvInflateRaw(u8){
     if(typeof DecompressionStream==='undefined')throw new Error('Trình duyệt chưa hỗ trợ giải nén ZIP/OOXML.');
@@ -144,6 +154,34 @@ function hvOMMLNodeToLatex(node){
 }
 function hvOMMLToLatex(node){const value=hvOMMLNodeToLatex(node).trim();return value?'$'+value+'$':'';}
 function hvExamStyleMarker(styles){const unique=[...new Set(styles.filter(Boolean))];return unique.length?'⟦HVSTYLE:'+unique.join(',')+'⟧':'';}
+function hvDocxFontFromProperties(properties){const fonts=properties&&hvXmlChildren(properties,'rFonts')[0];return fonts?(hvXmlAttr(fonts,'ascii')||hvXmlAttr(fonts,'hAnsi')||hvXmlAttr(fonts,'eastAsia')||hvXmlAttr(fonts,'cs')||''):'';}
+function hvDocxBuildFontMap(stylesXml){
+    const map={styles:Object.create(null),defaultFont:''};if(!stylesXml)return map;
+    try{
+        const tree=hvXmlTree(stylesXml),defaults=hvXmlFind(tree,'rPrDefault');
+        map.defaultFont=hvDocxFontFromProperties(defaults&&hvXmlChildren(defaults,'rPr')[0]);
+        hvXmlDescendants(tree,'style').forEach(style=>{
+            const id=hvXmlAttr(style,'styleId');if(!id)return;
+            const rPr=hvXmlChildren(style,'rPr')[0],basedOn=hvXmlAttr(hvXmlChildren(style,'basedOn')[0],'val');
+            map.styles[id]={font:hvDocxFontFromProperties(rPr),basedOn:basedOn||''};
+        });
+    }catch(err){console.warn('[PhysicsHub] DOCX style font map skipped',err);}
+    return map;
+}
+function hvDocxResolveStyleFont(styleId,fontMap,depth){
+    if(!fontMap||!styleId||depth>12)return '';const entry=fontMap.styles&&fontMap.styles[styleId];
+    if(!entry)return '';return entry.font||hvDocxResolveStyleFont(entry.basedOn,fontMap,(depth||0)+1);
+}
+function hvDocxParagraphFontContext(paragraph,fontMap){
+    const pPr=hvXmlChildren(paragraph,'pPr')[0],pStyle=hvXmlAttr(hvXmlChildren(pPr||{},'pStyle')[0],'val')||'';
+    return {fontMap:fontMap||null,paragraphStyle:pStyle,defaultFont:fontMap&&fontMap.defaultFont||''};
+}
+function hvDocxRunFontName(run,context){
+    const rp=hvXmlChildren(run,'rPr')[0],direct=hvDocxFontFromProperties(rp);if(direct)return direct;
+    const runStyle=hvXmlAttr(hvXmlChildren(rp||{},'rStyle')[0],'val')||'';
+    const map=context&&context.fontMap;
+    return hvDocxResolveStyleFont(runStyle,map,0)||hvDocxResolveStyleFont(context&&context.paragraphStyle,map,0)||(context&&context.defaultFont)||'';
+}
 function hvDocxRunStyles(run){
     const rp=hvXmlChildren(run,'rPr')[0],styles=[];if(!rp)return styles;
     for(const nm of ['b','bCs']){const x=hvXmlChildren(rp,nm)[0];if(x&& !/^(?:0|false|off|none)$/i.test(hvXmlAttr(x,'val')||'1')){styles.push('bold');break;}}
@@ -156,15 +194,15 @@ function hvDocxRunStyles(run){
     if(va==='superscript'||va==='subscript')styles.push('vert='+va);
     return styles;
 }
-function hvDocxCellText(cell,imageRefs){
+function hvDocxCellText(cell,imageRefs,fontMap){
     const out=[];
     const visit=(node)=>{
         for(const child of hvXmlChildren(node)){
             if(child.localName==='p'){
-                const line=hvXmlChildren(child).map(c=>hvDocxInlineText(c,imageRefs)).join('').replace(/[\t ]+/g,' ').trim();
+                const fontContext=hvDocxParagraphFontContext(child,fontMap);const line=hvXmlChildren(child).map(c=>hvDocxInlineText(c,imageRefs,fontContext)).join('').replace(/[\t ]+/g,' ').trim();
                 if(line)out.push(line);
             }else if(child.localName==='tbl'){
-                const rows=hvXmlChildren(child,'tr').map(row=>hvXmlChildren(row,'tc').map(tc=>hvDocxCellText(tc,imageRefs)));
+                const rows=hvXmlChildren(child,'tr').map(row=>hvXmlChildren(row,'tc').map(tc=>hvDocxCellText(tc,imageRefs,fontMap)));
                 rows.forEach(row=>out.push(row.filter(Boolean).join('\t')));
             }else if(['sdt','sdtContent','customXml','ins','smartTag','dir','bdo'].includes(child.localName))visit(child);
         }
@@ -339,9 +377,10 @@ async function hvConvertMetafile(bytes){
 }
 async function hvExtractDocxFile(file){
     const zip=await hvReadZip(await file.arrayBuffer()),docXml=await zip.get('word/document.xml');if(!docXml)throw new Error('Không tìm thấy word/document.xml.');
+    const stylesBytes=await zip.get('word/styles.xml'),stylesXml=stylesBytes?new TextDecoder().decode(stylesBytes):'';
     const relBytes=await zip.get('word/_rels/document.xml.rels'),relTree=relBytes?hvXmlTree(new TextDecoder().decode(relBytes)):null,rels={};
     if(relTree)hvXmlDescendants(relTree,'Relationship').forEach(r=>{const id=hvXmlAttr(r,'Id'),target=hvXmlAttr(r,'Target'),mode=hvXmlAttr(r,'TargetMode');if(id&&target&&mode!=='External')rels[id]=target;});
-    const parsed=hvDocxXmlToBlocks(new TextDecoder().decode(docXml)),images=[],imageById=new Map(),warnings=[];
+    const parsed=hvDocxXmlToBlocks(new TextDecoder().decode(docXml),stylesXml),images=[],imageById=new Map(),warnings=[];
     const imageIds=[...new Set(parsed.imageRefs||[])],oleIds=[...new Set(parsed.oleIds||[])];
     for(const rid of imageIds){
         const target=rels[rid];if(!target){const item={id:rid,missing:true,name:rid};images.push(item);imageById.set(rid,item);continue;}
@@ -401,6 +440,9 @@ function hvLoadMathJaxFallback() {
 }
 function sanitizeLatexForKatex(latex){
     let tex=String(latex==null?'':latex).replace(/[\u0000-\u001F\u007F\uE000-\uF8FF\uFFFD]/g,' ');
+    try{if(window.HVDocumentIntelligence?.sanitizeLatex)tex=window.HVDocumentIntelligence.sanitizeLatex(tex);}catch(_){}
+    tex=tex.replace(/\\text\s*\{\s*-\s*\}/g,'-').replace(/\\text\s*\{\s*;\s*\}/g,';').replace(/\\text\s*\{\s*=\s*\}/g,'=')
+      .replace(/\\left\s*/g,'').replace(/\\right\s*/g,'');
     // MathType sometimes drops the command slash after the "BS" magnetic-field prefix.
     tex=tex.replace(/\b(BS)(arcsin|arccos|arctan|sin|cos|tan|cot|ln|log|lg)\b/gi,(_,base,fn)=>base+'\\'+fn);
     // A MathType spacing glyph may leave a blank between a numeric coefficient and its operator.
@@ -525,9 +567,7 @@ function hvExamMapAnswerTableRecords(parsedTables,questions){
     const source=parsedTables||{records:[]},qs=Array.isArray(questions)?questions:[];
     const mcqQuestions=qs.filter(q=>['SINGLE_CHOICE','MULTIPLE_CHOICE'].includes(q.type)).sort((a,b)=>(a.section_index-b.section_index)||(a.sourceOrder-b.sourceOrder));
     const tfQuestions=qs.filter(q=>q.type==='TRUE_FALSE').sort((a,b)=>(a.section_index-b.section_index)||(a.sourceOrder-b.sourceOrder));
-    const explicitShortSections=qs.filter(q=>q.type==='ESSAY'&&/trả\s*lời\s*ngắn|short\s*answer/i.test(String(q.section_title||'')));
-    const remainingEssay=qs.filter(q=>q.type==='ESSAY'&&!explicitShortSections.includes(q));
-    const shortQuestions=(explicitShortSections.length?explicitShortSections:remainingEssay).sort((a,b)=>(a.section_index-b.section_index)||(a.sourceOrder-b.sourceOrder));
+    const shortQuestions=qs.filter(q=>q.type==='SHORT_ANSWER'||(q.type==='ESSAY'&&/trả\s*lời\s*ngắn|short\s*answer|đáp\s*số/i.test(String(q.section_title||'')))).sort((a,b)=>(a.section_index-b.section_index)||(a.sourceOrder-b.sourceOrder));
     const records=[];let mcqCount=0,tfCount=0,shortCount=0;
     (source.records||[]).forEach(record=>{
         const q=record.type==='mcq'?mcqQuestions[record.slot]:record.type==='tf'?tfQuestions[record.slot]:shortQuestions[record.slot];
@@ -575,14 +615,16 @@ function hvExamParseAnswerKey(source,tables){
             }
         }
         if(hasMultiCodeHeader)return;
-        // Horizontal 2-row key (and multiple successive number/answer row pairs).
+        // Horizontal 2-row keys, with optional leading Câu / Đáp án header cells.
         for(let ri=0;ri<rows.length-1;ri++){
-            const nums=rows[ri],answers=rows[ri+1];
-            if(nums.length<2||nums.length!==answers.length||!nums.every(isNumberCell))continue;
-            const values=nums.map((n,i)=>({n:String(n).replace(/^Câu\s*/i,''),v:answers[i]}));
-            const ids=values.map(x=>Number(x.n));
-            const ascending=ids.every((n,i)=>i===0||n===ids[i-1]+1);
-            if(ascending)values.forEach(x=>addPair(x.n,x.v,null,origin+'-horizontal'));
+            const nums=rows[ri],answers=rows[ri+1];if(nums.length<2||nums.length!==answers.length)continue;
+            const numberStart=/^(?:câu|cau|question|số câu|so cau)$/i.test(nums[0]||'')?1:0;
+            const answerStart=/^(?:đáp án|dap an|answer|đáp án đúng)$/i.test(answers[0]||'')?1:0;
+            if(nums.length-numberStart!==answers.length-answerStart)continue;
+            const values=nums.slice(numberStart).map((n,i)=>({n:String(n).replace(/^Câu\s*/i,''),v:answers.slice(answerStart)[i]}));
+            if(!values.every(x=>isNumberCell(x.n)))continue;
+            const ids=values.map(x=>Number(x.n)),ascending=ids.every((n,i)=>i===0||n===ids[i-1]+1);
+            if(ascending)values.forEach(x=>addPair(x.n,x.v,null,origin+'-horizontal-header'));
         }
         // Vertical two-column key: each row is [question number, answer].
         if(rows.length>=2&&rows.every(row=>row.length===2&&isNumberCell(row[0])&&hvExamValueType(row[1]))){const ids=rows.map(row=>Number(String(row[0]).replace(/^Câu\s*/i,'')));const sequential=ids.every((n,i)=>i===0||n===ids[i-1]+1);if(sequential)rows.forEach(row=>addPair(row[0],row[1],null,origin+'-vertical-row'));}
@@ -631,21 +673,38 @@ function hvExamOutlierOption(options){
     if(ranked.length<2||ranked[0][1]<2||ranked[0][1]!==options.length-1)return null;const out=signatures.filter(x=>x.style!==ranked[0][0]);return out.length===1?out[0].label:null;
 }
 function hvExamSplitInlineOptions(line){
-    const source=String(line||'').replace(/\u00a0/g,' '),out=[];const re=/\s+(?=(?:⟦HVSTYLE:[^⟧]*⟧\s*)*(?:\*\s*|\[\s*[xX]\s*\]\s*|[✓✔]\s*)?[A-H][.)]\s+)/g;let start=0,m;
-    while((m=re.exec(source))){const prefix=source.slice(start,m.index).trimEnd();if(/(?:\[x\]|\*|[✓✔])$/i.test(prefix))continue;const piece=source.slice(start,m.index).trim();if(piece)out.push(piece);start=m.index+m[0].length;}
-    const hadUppercaseOptions=out.length>0;const last=source.slice(start).trim();
-    if(hadUppercaseOptions){if(last)out.push(last);return out;}
-    // Lower-case a)–h) denote true/false statements, not A)–H) multiple-choice options.
-    const tf=[],tfRe=/\s+(?=(?:⟦HVSTYLE:[^⟧]*⟧\s*)*[a-h][)]\s+)/g;start=0;
-    while((m=tfRe.exec(source))){const piece=source.slice(start,m.index).trim();if(piece)tf.push(piece);start=m.index+m[0].length;}
-    const tfLast=source.slice(start).trim();if(tfLast)tf.push(tfLast);
-    return tf.length?tf:[source.trim()].filter(Boolean);
+    const source=String(line||'').replace(/\u00a0/g,' '),out=[];
+    // Protect the whitespace between [x] and its option label so a leading
+    // Word run-style marker cannot be detached from the marked answer.
+    const scan=source.replace(/(\[\s*[xX]\s*\])\s+(?=[A-H][.)]\s+)/g,'$1\u0000');
+    const restore=value=>String(value||'').replace(/\u0000/g,' ');
+    let start=0,m;
+    const re=/(?:\s+(?=(?:⟦HVSTYLE:[^⟧]*⟧\s*)*(?:\*\s*|\[\s*[xX]\s*\]\s*|[✓✔]\s*)?[A-H][.)]\s+)|(?<=\$)(?=(?:⟦HVSTYLE:[^⟧]*⟧\s*)*(?:\*\s*|\[\s*[xX]\s*\]\s*|[✓✔]\s*)?[A-H][.)]\s+))/g;
+    while((m=re.exec(scan))){
+      const isWhitespace=!!m[0],boundary=m.index+(isWhitespace?m[0].length:0),piece=scan.slice(start,m.index).trim();
+      if(piece)out.push(restore(piece));start=boundary;
+      if(!m[0])re.lastIndex=m.index+1;
+    }
+    const last=scan.slice(start).trim();if(out.length){if(last)out.push(restore(last));return out;}
+    const tf=[],tfRe=/\s+(?=(?:⟦HVSTYLE:[^⟧]*⟧\s*)*[a-h][).]\s+)/gi;start=0;
+    while((m=tfRe.exec(scan))){const piece=scan.slice(start,m.index).trim();if(piece)tf.push(restore(piece));start=m.index+m[0].length;}
+    const tail=scan.slice(start).trim();if(tail)tf.push(restore(tail));
+    return tf.length?tf:[restore(scan.trim())].filter(Boolean);
 }
 function hvExamQuestionStart(line){
     const s=String(line||'').replace(/^(?:\[img:\$[^$]+\$\]\s*)+/,'');
     return s.match(/^(?:Câu|Bài|Question)\s+\d+\s*[:.]/)||s.match(/^(\d{1,3})[.)]\s+/);
 }
-function hvExamCleanLines(source){return String(source||'').replace(/\r\n?/g,'\n').replace(/\u00a0/g,' ').replace(/[\t\f\v]+/g,' ').split('\n').map(x=>x.replace(/[ ]{2,}/g,' ').trim()).filter(Boolean);}
+function hvExamCleanLines(source){
+    let text=String(source||'');try{if(window.HVDocumentIntelligence?.cleanExtractedText)text=window.HVDocumentIntelligence.cleanExtractedText(text);}catch(_){}
+    const lines=text.replace(/\r\n?/g,'\n').replace(/\u00a0/g,' ').replace(/[\t\f\v]+/g,' ').split('\n').map(x=>x.replace(/[ ]{2,}/g,' ').trim()).filter(Boolean),out=[];
+    lines.forEach(line=>{if(out.length&&/-$/.test(out[out.length-1])&&/^[a-zà-ỹ]/iu.test(line)&&!hvExamQuestionStartMatch(line)){out[out.length-1]=out[out.length-1].slice(0,-1)+line;}else out.push(line);});return out;
+}
+function hvExamTakeTruthMarker(value){
+    const text=String(value||''),patterns=[/\s*(?:->|→|=>|➜|⇒)\s*(Đúng|Sai|True|False)\s*$/i,/\s*-\s*(Đúng|Sai|True|False)\s*$/i,/\s*\((Đúng|Sai|True|False)\)\s*$/i,/\s*\[(Đ|S|T|F)\]\s*$/i];
+    for(const re of patterns){const m=text.match(re);if(m){const v=String(m[1]).toLowerCase();return {content:text.slice(0,m.index).trim(),is_correct:['đúng','true','đ','t'].includes(v)};}}
+    return {content:text.trim(),is_correct:null};
+}
 function hvPdfColorHex(value,mode){
     if(typeof value==='string'){
         const m=value.match(/#?([0-9a-f]{6})/i);if(m)return m[1].toLowerCase();
@@ -796,7 +855,9 @@ async function hvReadPDFTextForHub(file){
         const colorHints=await hvPdfGetTextColorHints(page,operatorList);
         (tc.items||[]).filter(x=>String(x.str||'').trim()).forEach((it,index)=>{
             const tr=it.transform||[1,0,0,1,0,0],fontHeight=Math.hypot(tr[2]||0,tr[3]||0)||Number(it.height)||10;
-            items.push({text:String(it.str),x0:Number(tr[4]||0),x1:Number(tr[4]||0)+Number(it.width||0),width:Number(it.width||0),y:Number(tr[5]||0),height:fontHeight,fontName:String(it.fontName||''),color:it.color||colorHints[index]||null});
+            const pdfFont=tc.styles&&tc.styles[it.fontName]||{},fontName=String(pdfFont.fontFamily||it.fontName||'');
+            const raw=String(it.str),text=window.HVDocumentIntelligence?.convertLegacyVietnamese?window.HVDocumentIntelligence.convertLegacyVietnamese(raw,fontName):raw;
+            items.push({text,x0:Number(tr[4]||0),x1:Number(tr[4]||0)+Number(it.width||0),width:Number(it.width||0),y:Number(tr[5]||0),height:fontHeight,fontName,color:it.color||colorHints[index]||null});
         });
         let vector=[];try{vector=await hvPdfGetVectorLines(page,operatorList);}catch(_){}
         const composedItems=hvPdfComposeScriptRuns(items);items.splice(0,items.length,...composedItems);
@@ -852,7 +913,7 @@ async function handleAssignmentSourceSelect(e){
     const files=Array.from(e.target.files||[]);e.target.value='';if(!files.length)return;hvAssignmentSourceRaw='';hvAssignmentSourceTables=[];hvAssignmentSourceImages=[];hvAssignmentSourceWarnings=[];
     const status=document.getElementById('assignmentSourceFileList'),progress=document.getElementById('assignmentParserStatus');if(files.length>8){showToast('Mỗi lần chọn tối đa 8 tệp nguồn.','error');return;}
     const title=document.getElementById('assignmentTitle');if(title&&!title.value.trim())title.value=String(files[0].name||'Đề từ tài liệu').replace(/\.[^.]+$/,'').slice(0,160);
-    let extracted=0,failed=[],names=[];if(progress)progress.textContent='Parser 6.2.5.12 · đang dựng AST XML/layout · không gọi AI/LLM…';
+    let extracted=0,failed=[],names=[];if(progress)progress.textContent='Parser 6.2.5.52 · đang dựng AST XML/layout · không gọi AI/LLM…';
     for(let fileIndex=0;fileIndex<files.length;fileIndex++){const f=files[fileIndex];try{
         if(f.size>50*1024*1024)throw new Error('Tệp vượt quá 50 MB.');
         const result=await hvExtractAssignmentText(f),imageIdMap=new Map();
@@ -927,7 +988,7 @@ function hvExamWorkspaceEnsure(){
     root.innerHTML=`
       <div class="hv-import-shell" role="dialog" aria-modal="true" aria-label="Biên tập đề đã phân tích">
         <header class="hv-import-head">
-          <div class="min-w-0"><div class="hv-import-kicker">PHYSICS HUB · AST PRODUCTION PARSER 6.2.5.12</div><h2 id="hvImportTitle">Biên tập đề từ tài liệu</h2><p id="hvImportStats">Đang chuẩn bị câu hỏi…</p></div>
+          <div class="min-w-0"><div class="hv-import-kicker">PHYSICS HUB · AST PRODUCTION PARSER 6.2.5.52</div><h2 id="hvImportTitle">Biên tập đề từ tài liệu</h2><p id="hvImportStats">Đang chuẩn bị câu hỏi…</p></div>
           <button type="button" id="hvImportClose" class="hv-import-iconbtn" aria-label="Đóng"><i class="fa-solid fa-xmark"></i></button>
         </header>
         <nav class="hv-import-mobile-tabs" aria-label="Chuyển vùng xem"><button type="button" data-hv-pane="questions" class="active">Câu hỏi & đáp án</button><button type="button" data-hv-pane="source">Đề gốc đã đọc</button></nav>
@@ -1009,10 +1070,10 @@ function hvOpenExamImportWorkspace(parsed){
 
 
 /* ======================================================================
- * PHYSICS HUB 6.2.5.12 — PRODUCTION EXAM PARSER ENGINE
+ * PHYSICS HUB 6.2.5.52 — PRODUCTION EXAM PARSER ENGINE
  * Deterministic only: XML / PDF layout / Regex / local OCR. No LLM calls.
  * ====================================================================== */
-window.HV_ASSIGNMENT_PARSER_BUILD = '6.2.5.12-production-parser';
+window.HV_ASSIGNMENT_PARSER_BUILD = '6.2.5.52-pure-js-ast-parser';
 
 function hvExamAstNode(type, fields) {
     return Object.assign({ type, children: [], warnings: [], source: { kind: 'unknown' } }, fields || {});
@@ -1051,7 +1112,7 @@ function hvExamSplitDocxParagraph(value) {
     }
     return out.filter(Boolean);
 }
-function hvDocxInlineText(node, imageRefs) {
+function hvDocxInlineText(node, imageRefs, fontContext) {
     if (!node) return '';
     const n=node.localName||'', qname=String(node.name||'');
     // Never read free XML text nodes: wp:posOffset and other DrawingML values
@@ -1063,8 +1124,8 @@ function hvDocxInlineText(node, imageRefs) {
     if(n==='br'||n==='cr')return '\n';
     if(n==='oMath'||n==='oMathPara')return hvOMMLToLatex(node);
     if(n==='r'){
-        const styles=hvDocxRunStyles(node),marker=hvExamStyleMarker(styles.filter(x=>!x.startsWith('vert=')));
-        let content=hvXmlChildren(node).filter(c=>!['rPr','lastRenderedPageBreak'].includes(c.localName)).map(c=>hvDocxInlineText(c,imageRefs)).join('');
+        const styles=hvDocxRunStyles(node),marker=hvExamStyleMarker(styles.filter(x=>!x.startsWith('vert='))),fontName=hvDocxRunFontName(node,fontContext);
+        let content=hvXmlChildren(node).filter(c=>!['rPr','lastRenderedPageBreak'].includes(c.localName)).map(c=>{if(c.localName==='t'){const raw=hvXmlText(c);return window.HVDocumentIntelligence?.convertLegacyVietnamese?window.HVDocumentIntelligence.convertLegacyVietnamese(raw,fontName):raw;}return hvDocxInlineText(c,imageRefs,fontContext);}).join('');
         if(styles.includes('vert=superscript'))content=content?'^{'+content+'}':'';
         else if(styles.includes('vert=subscript'))content=content?'_{'+content+'}':'';
         return marker+content;
@@ -1080,14 +1141,14 @@ function hvDocxInlineText(node, imageRefs) {
         imageRefs.oleIds=imageRefs.oleIds||[];imageRefs.olePairs=imageRefs.olePairs||[];
         oleIds.forEach(id=>{if(!imageRefs.oleIds.includes(id))imageRefs.oleIds.push(id);imageRefs.olePairs.push({previewId:previewIds[0]||null,oleId:id});});
         previewIds.forEach(id=>{if(!imageRefs.includes(id))imageRefs.push(id);});
-        const textBoxes=hvXmlDescendants(node,'txbxContent').flatMap(tb=>hvXmlDescendants(tb,'p').map(par=>hvXmlChildren(par).map(c=>hvDocxInlineText(c,imageRefs)).join('')).filter(Boolean));
+        const textBoxes=hvXmlDescendants(node,'txbxContent').flatMap(tb=>hvXmlDescendants(tb,'p').map(par=>hvXmlChildren(par).map(c=>hvDocxInlineText(c,imageRefs,hvDocxParagraphFontContext(par,fontContext&&fontContext.fontMap))).join('')).filter(Boolean));
         const markers=previewIds.length?previewIds:oleIds;return markers.map(id=>'[img:$'+id+'$]').join('')+(textBoxes.length?'\n'+textBoxes.join('\n'):'');
     }
     if(['rPr','pPr','sectPr','proofErr','bookmarkStart','bookmarkEnd','commentRangeStart','commentRangeEnd','lastRenderedPageBreak'].includes(n))return '';
-    return hvXmlChildren(node).map(c=>hvDocxInlineText(c,imageRefs)).join('');
+    return hvXmlChildren(node).map(c=>hvDocxInlineText(c,imageRefs,fontContext)).join('');
 }
-function hvDocxXmlToBlocks(xml) {
-    const tree = hvXmlTree(xml), body = hvXmlFind(tree, 'body');
+function hvDocxXmlToBlocks(xml, stylesXml) {
+    const tree = hvXmlTree(xml), body = hvXmlFind(tree, 'body'), fontMap=hvDocxBuildFontMap(stylesXml);
     if (!body) throw new Error('DOCX không có word/document.xml/body.');
     const text = [], tables = [], tablesAfterDapAn = [], imageRefs = [], astBlocks = [];
     let position = 0, inAnswer = false, answerMarkerOrder = -1, lastQuestionBlock = -1;
@@ -1098,7 +1159,7 @@ function hvDocxXmlToBlocks(xml) {
     const collectAnswerTableNodes = container => {
         for (const child of hvXmlChildren(container)) {
             if (child.localName === 'p') {
-                const paragraphText = hvExamStripStyle(hvXmlChildren(child).map(c=>hvDocxInlineText(c,[])).join('')).trim();
+                const paragraphText = hvExamStripStyle(hvXmlChildren(child).map(c=>hvDocxInlineText(c,[],hvDocxParagraphFontContext(child,fontMap))).join('')).trim();
                 if (/ĐÁP\s*ÁN\b/i.test(paragraphText) || /BẢNG\s+ĐÁP\s+ÁN\b/i.test(paragraphText) || /ANSWER\s+KEY\b/i.test(paragraphText)) afterDapAnParagraph = true;
             } else if (child.localName === 'tbl') {
                 if (afterDapAnParagraph) answerTableNodes.add(child);
@@ -1108,9 +1169,10 @@ function hvDocxXmlToBlocks(xml) {
     };
     collectAnswerTableNodes(body);
     const emitParagraph = p => {
-        const raw = hvXmlChildren(p).map(c => hvDocxInlineText(c, imageRefs)).join('');
+        const fontContext=hvDocxParagraphFontContext(p,fontMap);
+        const raw = hvXmlChildren(p).map(c => hvDocxInlineText(c, imageRefs,fontContext)).join('');
         const runMetadata = hvXmlDescendants(p,'r').map(run=>{
-            const styles=hvDocxRunStyles(run),content=hvXmlChildren(run).filter(c=>!['rPr','lastRenderedPageBreak'].includes(c.localName)).map(c=>hvDocxInlineText(c,[])).join('');
+            const styles=hvDocxRunStyles(run),content=hvXmlChildren(run).filter(c=>!['rPr','lastRenderedPageBreak'].includes(c.localName)).map(c=>hvDocxInlineText(c,[],fontContext)).join('');
             return {text:hvExamStripStyle(content),styles,verticalAlign:styles.find(x=>x==='vert=superscript'||x==='vert=subscript')?.split('=')[1]||null};
         }).filter(x=>x.text||x.styles.length);
         const formulas = hvXmlDescendants(p,'oMath').map(math=>({latex:hvOMMLToLatex(math),source:'omml'})).filter(x=>x.latex);
@@ -1126,7 +1188,7 @@ function hvDocxXmlToBlocks(xml) {
         // Shape/text-box contents are included by hvDocxInlineText in XML order.
     };
     const emitTable = tbl => {
-        const rows = hvXmlChildren(tbl, 'tr').map(row => hvXmlChildren(row, 'tc').map(cell => hvDocxCellText(cell, imageRefs)));
+        const rows = hvXmlChildren(tbl, 'tr').map(row => hvXmlChildren(row, 'tc').map(cell => hvDocxCellText(cell, imageRefs,fontMap)));
         if (!rows.length) return;
         const plainRows = rows.map(row => row.map(x => hvExamStripStyle(x)));
         const flat = plainRows.flat();
@@ -1250,12 +1312,10 @@ function hvExamMapSectionOrdinal(sectionTitle) {
     if(!m)return 0;const x=m[1].toUpperCase();const map={I:1,II:2,III:3,IV:4,V:5,VI:6,VII:7,VIII:8,IX:9,X:10};return Number(map[x]||x)||0;
 }
 function hvExamQuestionStartMatch(line) {
-    const s=String(line||'').trim();
-    const imagePrefix=(s.match(/^(?:\[img:\$[^$]+\$\]\s*)+/)||[''])[0];
-    const body=s.slice(imagePrefix.length);
-    const match=body.match(/^(?:Câu|Bài|Question)\s+(\d+)\s*[:.]\s*(.*)$/);
-    if(match){match[2]=(imagePrefix+match[2]).trim();return match;}
-    const numbered=body.match(/^(\d{1,3})[.)]\s+(.+)$/);
+    const s=String(line||'').trim(),imagePrefix=(s.match(/^(?:\[img:\$[^$]+\$\]\s*)+/)||[''])[0],body=s.slice(imagePrefix.length);
+    const match=body.match(/^(?:Câu(?:\s+hỏi)?|Bài(?:\s+tập)?|Question(?:\s+No\.?)?)\s*(\d{1,3})\s*[:.)-]?\s*(.*)$/i);
+    if(match){match[2]=(imagePrefix+String(match[2]||'').trim()).trim();return match;}
+    const numbered=body.match(/^(\d{1,3})[.)]\s*(.+)$/);
     if(numbered){numbered[2]=(imagePrefix+numbered[2]).trim();return numbered;}
     return null;
 }
@@ -1418,7 +1478,7 @@ function hvExamBuildHierarchicalAST(astOrSource, options) {
         if(sec){close();flushGroup();sectionIndex++;sectionTitle=('PHẦN '+sec[1]+' '+(sec[2]||'')).trim();sections.push({section_index:sectionIndex,title:sectionTitle,groups:[],questions:[]});return;}
         const leadingImages=(clean.match(/^(?:\[img:\$[^$]+\$\]\s*)+/)||[''])[0];
         const lineWithoutImages=clean.slice(leadingImages.length).trim();
-        if(/^(?:Câu hỏi chùm|Nhóm câu hỏi|Đọc đoạn(?:\s+văn)?(?:\s+sau)?|Sử dụng thông tin(?:\s+sau)?|Dựa vào(?:\s+(?:thông tin|đoạn|hình|bảng|dữ liệu))?(?:\s+sau)?|Cho thông tin(?:\s+sau)?)/i.test(lineWithoutImages)){setGroupLine((leadingImages+' '+lineWithoutImages).trim());return;}
+        if(/^(?:Câu hỏi chùm|Nhóm câu hỏi|Đọc đoạn(?:\s+văn)?(?:\s+sau)?|Đọc hiểu|Read(?:ing)?\s+(?:the\s+)?(?:passage|text)|Use the following|Based on the following|For questions?\s+\d+|Sử dụng thông tin(?:\s+sau)?|Dựa vào(?:\s+(?:thông tin|đoạn|hình|bảng|dữ liệu))?(?:\s+sau)?|Cho thông tin(?:\s+sau)?)/i.test(lineWithoutImages)){setGroupLine((leadingImages+' '+lineWithoutImages).trim());return;}
         const qmatch=hvExamQuestionStartMatch(clean);
         if(qmatch){close();const n=Number(qmatch[1]),tail=String(qmatch[2]||'').trim();current={id:'q-'+sectionIndex+'-'+n+'-'+sourceOrder,section_index:sectionIndex,section_title:sectionTitle,questionIndex:n,
             sourceIndex:n,sourceOrder:sourceOrder++,source_key:sectionIndex+':'+n,type:'',text:'',raw:[line],_bodyLines:tail?[tail]:[],subitems:[],options:[],correct_answers:[],explanation:'',warnings:[],conflicts:[],confidence_score:.55,group_context:group&&(!group.range||(n>=group.range.from&&n<=group.range.to))?group.context:''};
@@ -1442,7 +1502,7 @@ function hvExamBuildHierarchicalAST(astOrSource, options) {
             fragments.forEach(fragment=>{
                 let labelLine=String(fragment).replace(/^(?:\s*⟦HVSTYLE:[^⟧]*⟧\s*)+/,'');const explicit=/^\s*(?:\*|\[x\]|[✓✔])/i.test(labelLine);labelLine=labelLine.replace(/^\s*(?:\*\s*|\[x\]\s*|[✓✔]\s*)/i,'');
                 const upper=labelLine.match(/^\s*([A-H])[.)]\s*(.*)$/);if(upper){mcq.push({label:upper[1].toUpperCase(),content:hvExamCleanRichText(upper[2]),raw:fragment,explicit,styles:hvExamStyles(fragment)});return;}
-                const lower=labelLine.match(/^\s*([a-h])[).]\s*(.*)$/);if(lower){tf.push({label:lower[1].toLowerCase(),content:hvExamCleanRichText(lower[2]),raw:fragment});return;}
+                const lower=labelLine.match(/^\s*([a-h])[).]\s*(.*)$/);if(lower){const truth=hvExamTakeTruthMarker(lower[2]);tf.push({label:lower[1].toLowerCase(),content:hvExamCleanRichText(truth.content),raw:fragment,is_correct:truth.is_correct});return;}
                 stem.push(hvExamCleanRichText(fragment));
             });
         });
@@ -1452,9 +1512,10 @@ function hvExamBuildHierarchicalAST(astOrSource, options) {
             const labels=mcq.map(o=>o.label),expected=labels.map((_,i)=>String.fromCharCode(65+i));
             if(mcq.length<2||mcq.length>8||new Set(labels).size!==labels.length||labels.join(',')!==expected.join(','))q.warnings.push('OPTION_COUNT_MISMATCH');
         }else if(tf.length){
-            q.type='TRUE_FALSE';q.legacyType='tf';q.subitems=tf.map((x,i)=>({...x,index:i,is_correct:null,correct_answers:[]}));
+            q.type='TRUE_FALSE';q.legacyType='tf';q.subitems=tf.map((x,i)=>({...x,index:i,is_correct:typeof x.is_correct==='boolean'?x.is_correct:null,correct_answers:typeof x.is_correct==='boolean'?[x.is_correct?'Đúng':'Sai']:[]}));
             const expected=['a','b','c','d'];if(q.subitems.length!==4||q.subitems.some((x,i)=>x.label!==expected[i]))q.warnings.push('TF_SUBITEM_COUNT_MISMATCH');
-        }else{q.type='ESSAY';q.legacyType='essay';q.correct_answer='';}
+        }else if(/trả\s*lời\s*ngắn|short\s*answer|short\s*response|đáp\s*số|điền\s*kết\s*quả/i.test(String(q.section_title||''))){q.type='SHORT_ANSWER';q.legacyType='fill';q.correct_answer='';}
+        else{q.type='ESSAY';q.legacyType='essay';q.correct_answer='';}
         delete q._bodyLines;delete q._explanationMode;
     });
     // The two fixed answer tables are parsed as a dedicated stage, not inferred
@@ -1497,10 +1558,14 @@ function hvExamResolveVotes(questions, answerMap, options) {
             const found=hvExamFindKeyRecords(q,records,'tf',questions);if(found.ambiguous)q.warnings.push('AMBIGUOUS_ANSWER_KEY');
             if(found.records.length){const tf=hvExamToTF(found.records[0].token);if(tf){q.subitems.forEach(s=>{s.is_correct=tf[s.label]??null;s.correct_answers=s.is_correct===null?[]:[s.is_correct?'Đúng':'Sai'];});q.answer_source=found.records[0].origin;}}
             const missing=q.subitems.some(s=>s.is_correct===null);if(missing)q.warnings.push('MISSING_ANSWER_KEY');q.answer_status=missing?'UNRESOLVED':'RESOLVED';q.confidence_score=missing?.45:.92;
-        }else if(q.type==='ESSAY'){
+        }else if(q.type==='ESSAY'||q.type==='SHORT_ANSWER'){
             const found=hvExamFindKeyRecords(q,records,'short',questions);if(found.ambiguous)q.warnings.push('AMBIGUOUS_ANSWER_KEY');
-            if(found.records.length){q.type='SHORT_ANSWER';q.legacyType='fill';q.correct_answer=String(found.records[0].token).replace(',','.');q.answer=q.correct_answer;q.answer_source=found.records[0].origin;q.answer_status='RESOLVED';q.confidence_score=.92;}
-            else q.confidence_score=.58;
+            if(found.records.length){
+                if(q.type==='ESSAY'){q.type='SHORT_ANSWER';q.legacyType='fill';}
+                q.correct_answer=String(found.records[0].token).replace(',','.');q.answer=q.correct_answer;q.answer_source=found.records[0].origin;q.answer_status='RESOLVED';q.confidence_score=.92;
+            }else if(q.type==='SHORT_ANSWER'){
+                q.warnings.push('MISSING_ANSWER_KEY');q.answer_status='UNRESOLVED';q.confidence_score=.45;
+            }else q.confidence_score=.58;
         }
         q.confidence=q.confidence_score;q.warnings=[...new Set(q.warnings||[])];
     });
@@ -1577,6 +1642,8 @@ window.HVExamBuildAST=hvExamBuildTextAST;
 window.parseAnswerTables=parseAnswerTables;
 window.hvExamMapAnswerTableRecords=hvExamMapAnswerTableRecords;
 window.hvExamNormalizeLatex=hvExamNormalizeLatex;
+window.hvExamQuestionStartMatch=hvExamQuestionStartMatch;
+window.hvExamTakeTruthMarker=hvExamTakeTruthMarker;
 
 function hvExamDeterministicParse(source, options) {
     options=options||{};const t0=(typeof performance!=='undefined'&&performance.now)?performance.now():Date.now();
@@ -1646,7 +1713,7 @@ handleAssignmentSourceSelect = async function(e) {
     if(files.length>8){showToast('Mỗi lần chọn tối đa 8 tệp nguồn.','error');return;}
     const title=document.getElementById('assignmentTitle');if(title&&!title.value.trim())title.value=String(files[0].name||'Đề từ tài liệu').replace(/\.[^.]+$/,'').slice(0,160);
     let extracted=0,failed=[],names=[];
-    if(progress)progress.textContent='Parser 6.2.5.12 · đang dựng Document AST và phân tích cấu trúc…';
+    if(progress)progress.textContent='Parser 6.2.5.52 · đang dựng Document AST và phân tích cấu trúc…';
     for(let fileIndex=0;fileIndex<files.length;fileIndex++){
         const f=files[fileIndex];
         try{
@@ -1691,7 +1758,13 @@ hvAnalyzeAssignmentSource = function(options) {
     try{
         const ast=options.ast||((hvAssignmentSourceAST?.blocks?.length)?hvAssignmentSourceAST:null);
         const parsed=hvExamDeterministicParse(source,{ast,tables:options.tables||hvAssignmentSourceTables,images:options.images||hvAssignmentSourceImages,warnings:options.warnings||hvAssignmentSourceWarnings,examCode:options.examCode||null,onSurgicalHeal:window.HV_EXAM_ON_SURGICAL_HEAL});
-        if(!parsed.questions.length){if(progress)progress.textContent='Không tìm được cấu trúc câu hỏi. Kiểm tra XML/layout/OCR; không cần API key hoặc AI.';if(options.openWorkspace!==false)hvOpenExamImportWorkspace(parsed);return false;}
+        if(!parsed.questions.length){
+            const fallbackText=source.trim();
+            parsed.questions=[{id:'fallback-unresolved-'+Date.now(),type:'ESSAY',legacyType:'essay',section_index:1,section_title:'Nội dung cần rà soát',questionIndex:1,sourceOrder:0,text:fallbackText,options:[],subitems:[],correct_answer:'',shared_context:'',warnings:['PARSER_UNRESOLVED_REVIEW_REQUIRED'],confidence_score:.1,answer_status:'UNRESOLVED'}];
+            parsed.sections=[{section_index:1,title:'Nội dung cần rà soát thủ công',questions:parsed.questions,questionIds:parsed.questions.map(q=>q.id),groups:[]}];
+            parsed.warnings=[...(parsed.warnings||[]),'PARSER_UNRESOLVED_REVIEW_REQUIRED'];
+            if(progress)progress.textContent='Không tách được cấu trúc an toàn; đã giữ nguyên toàn bộ nội dung thành câu Tự luận cần rà soát (đánh dấu vàng).';
+        }
         hvApplyParsedQuestions(parsed);
         const mcq=parsed.questions.filter(q=>['SINGLE_CHOICE','MULTIPLE_CHOICE'].includes(q.type)).length;
         const tfStatements=parsed.questions.filter(q=>q.type==='TRUE_FALSE').reduce((n,q)=>n+(q.subitems?.length||0),0);
@@ -1703,14 +1776,30 @@ hvAnalyzeAssignmentSource = function(options) {
         if(progress)progress.textContent='AST hoàn tất: '+parsed.questions.length+' card · '+mcq+' trắc nghiệm · '+tfStatements+' mệnh đề đúng/sai · '+short+' trả lời ngắn · '+essay+' tự luận. '+(keySummary?'Đã đọc '+keySummary+' bản ghi đáp án. ':'')+(tableDiag.answerTableCount?'Đã đọc '+tableDiag.answerTableCount+' bảng sau ĐÁP ÁN ('+tableDiag.answerCells+' ô dữ liệu). ':'')+codeNote+(parsed.conflicts.length?parsed.conflicts.length+' xung đột đáp án. ':'')+(needsReview?needsReview+' câu cần rà soát. ':'')+' '+parsed.timings.parse_ms+' ms.';
         if(options.openWorkspace!==false)hvOpenExamImportWorkspace(parsed);
         showToast('Đã dựng '+parsed.questions.length+' câu hỏi từ Document AST bằng engine thuần code.','success');return true;
-    }catch(err){const detail=String(err&&err.message||err||'Lỗi không xác định');if(progress)progress.textContent='AST Parser: '+detail;showToast('Bộ đọc đề: '+detail,'error');return false;}
+    }catch(err){
+        const detail=String(err&&err.message||err||'Lỗi không xác định');
+        const fallbackText=source.trim();
+        const fallbackQuestion={id:'fallback-parser-error-'+Date.now(),type:'ESSAY',legacyType:'essay',section_index:1,section_title:'Nội dung cần rà soát',questionIndex:1,sourceOrder:0,text:fallbackText,options:[],subitems:[],correct_answer:'',shared_context:'',warnings:['PARSER_UNRESOLVED_REVIEW_REQUIRED','PARSER_STAGE_ERROR'],confidence_score:.1,answer_status:'UNRESOLVED'};
+        const fallbackParsed={schema_version:'physics-hub-exam-ast/1.0',exam_title:'Nội dung cần rà soát',questions:[fallbackQuestion],sections:[{section_index:1,title:'Nội dung cần rà soát thủ công',questions:[fallbackQuestion],questionIds:[fallbackQuestion.id],groups:[]}],groups:[],answerMap:{records:[],available_exam_codes:[]},conflicts:[],warnings:['PARSER_UNRESOLVED_REVIEW_REQUIRED',detail],timings:{parse_ms:0}};
+        try{
+            hvApplyParsedQuestions(fallbackParsed);
+            if(options.openWorkspace!==false)hvOpenExamImportWorkspace(fallbackParsed);
+            if(progress)progress.textContent='Parser gặp cấu trúc không tương thích ('+detail+'). Đã giữ nguyên văn bản vào câu Tự luận cần rà soát; kiểm tra phần được đánh dấu vàng.';
+            showToast('Không phân tích trọn vẹn; nội dung gốc đã được giữ để giáo viên rà soát.','warning');
+            return true;
+        }catch(fallbackError){
+            console.error('[PhysicsHub] Safe parser fallback failed',fallbackError);
+            if(progress)progress.textContent='Không thể dựng câu hỏi tự động. Nội dung gốc vẫn còn trong tệp nguồn và mô tả đề. Lỗi: '+detail;
+            showToast('Bộ đọc đề chưa thể dựng cấu trúc này; văn bản nguồn được giữ nguyên.','error');return false;
+        }
+    }
     finally{if(button){button.disabled=false;button.textContent=button.dataset.oldText||'Phân tích lại tệp';}}
 };
 
 hvApplyParsedQuestions = function(parsed) {
     const qs=Array.isArray(parsed)?parsed:(parsed&&Array.isArray(parsed.questions)?parsed.questions:[]);
     if(!qs.length)throw new Error('Không nhận diện được câu hỏi có cấu trúc.');
-    const mcq=[],tf=[],shortAnswers=[],other=[],answerNotes=[],rubrics=[];
+    const mcq=[],tf=[],shortAnswers=[],essays=[],answerNotes=[],rubrics=[];
     qs.forEach((q,i)=>{
         const seq=i,type=String(q.type||'').toUpperCase(),text=hvExamInlineMathTypeMarkers(hvExamCleanRichText(q.text||''),hvAssignmentSourceImages);if(!text&&type!=='TRUE_FALSE')return;
         const warnings=Array.isArray(q.warnings)?q.warnings:[],confidence=Number(q.confidence_score??q.confidence)||0,points=1;
@@ -1732,17 +1821,15 @@ hvApplyParsedQuestions = function(parsed) {
             shortAnswers.push({text,correctAnswer:answer,points,sharedContext:hvExamInlineMathTypeMarkers(hvExamCleanRichText(q.shared_context||q.group_context||''),hvAssignmentSourceImages),parserNeedsReview:!answer||confidence<.85||warnings.length>0,parserConfidence:confidence,parserWarnings:warnings,parserConflicts:q.conflicts||[],parserSeq:seq,parserCardKey:q.id,parserSectionIndex:q.section_index,questionIndex:q.questionIndex,sourceImageRefs:(text.match(/\[img:\$([^$]+)\$\]/g)||[]).map(x=>x.slice(6,-2))});
             if(answer)answerNotes.push('Phần '+q.section_index+' · Câu '+q.questionIndex+': '+answer);if(q.explanation)rubrics.push('Câu '+q.questionIndex+': '+q.explanation);
         }else{
-            const answer=String(q.correct_answer||'').trim();
-            other.push('Phần '+q.section_index+' · Câu '+q.questionIndex+' · Tự luận\n'+text+(answer?'\nĐáp án tham khảo: '+answer:''));
-            if(answer)answerNotes.push('Phần '+q.section_index+' · Câu '+q.questionIndex+': '+answer);if(q.explanation)rubrics.push('Câu '+q.questionIndex+': '+q.explanation);
+            essays.push({...q,id:String(q.id||('essay-'+seq)),type:'ESSAY',legacyType:'essay',text,points:Number(q.points)||1,shared_context:hvExamCleanRichText(q.shared_context||q.group_context||''),correct_answer:String(q.correct_answer||''),parserSeq:seq,parserCardKey:q.id,parserNeedsReview:confidence<.85||warnings.length>0,parserConfidence:confidence,parserWarnings:warnings});
+            const answer=String(q.correct_answer||'').trim();if(answer)answerNotes.push('Phần '+q.section_index+' · Câu '+q.questionIndex+': '+answer);if(q.explanation)rubrics.push('Câu '+q.questionIndex+': '+q.explanation);
         }
     });
-    if(!mcq.length&&!tf.length&&!shortAnswers.length&&!other.length)throw new Error('Không có câu hỏi hợp lệ.');
+    if(!mcq.length&&!tf.length&&!shortAnswers.length&&!essays.length)throw new Error('Không có câu hỏi hợp lệ.');
     mcqList=mcq;tfList=tf;hvShortAnswerList=shortAnswers;window.hvShortAnswerList=hvShortAnswerList;
     hvAssignmentInlineImages=(parsed.images||hvAssignmentSourceImages||[]).filter(im=>im&&im.id&&im.dataUrl&&!im.mathLatex);
-    const typeEl=document.getElementById('assignmentType');if(typeEl){if([mcq.length,tf.length,shortAnswers.length].filter(Boolean).length>1)typeEl.value='Hỗn hợp';else if(mcq.length)typeEl.value='Trắc nghiệm';else if(tf.length)typeEl.value='Đúng/Sai';else if(shortAnswers.length)typeEl.value='Trả lời ngắn';else typeEl.value='Tự luận KHTN';}
+    const typeEl=document.getElementById('assignmentType');if(typeEl){const kinds=[mcq.length,tf.length,shortAnswers.length,essays.length].filter(Boolean).length;if(kinds>=2)typeEl.value='Hỗn hợp';else if(mcq.length)typeEl.value='Trắc nghiệm';else if(tf.length)typeEl.value='Đúng/Sai';else if(shortAnswers.length)typeEl.value='Trả lời ngắn';else typeEl.value='Tự luận KHTN';}
     onAssignTypeChange();renderMCQBuilder();renderTFBuilder();window.renderShortAnswerBuilder?.();renderAssignmentAttachList();
-    if(other.length)appendAssignmentContent('\n\n'+other.join('\n\n'),'assignmentDescription');
     const key=document.getElementById('assignmentAnswerKey');if(key&&answerNotes.length)key.value=(key.value?key.value+'\n':'')+'ĐÁP ÁN TRÍCH TỪ AST — GIÁO VIÊN KIỂM TRA:\n'+answerNotes.join('\n');
     const rubric=document.getElementById('assignmentRubricGuide');if(rubric&&rubrics.length)rubric.value=(rubric.value?rubric.value+'\n':'')+rubrics.join('\n');
     const topic=document.getElementById('assignmentTopic');if(topic&&!topic.value.trim())topic.value=String(parsed.exam_title||'Đề trích xuất từ tài liệu').slice(0,180);
@@ -1753,6 +1840,7 @@ hvApplyParsedQuestions = function(parsed) {
 var hvOpenExamImportWorkspace_62511 = hvOpenExamImportWorkspace;
 hvOpenExamImportWorkspace = function(parsed) {
     hvOpenExamImportWorkspace_62511(parsed);
+    try{window.hvPhysicsEssayEditorRefresh?.();}catch(_){}
     const root=document.getElementById('hvExamImportWorkspace');if(!root)return;
     const list=root.querySelector('#hvImportQuestionList'),cards=list?.querySelectorAll('.hv-import-card');if(!cards)return;
     const questions=parsed?.questions||[];
@@ -1778,7 +1866,8 @@ function hvAssignmentTypeInfo(value){
     const mcq=mixed||['TRAC_NGHIEM','SINGLE_CHOICE','MULTIPLE_CHOICE','MCQ'].includes(key);
     const tf=mixed||['DUNG_SAI','TRUE_FALSE','TRUEFALSE','TF'].includes(key);
     const short=mixed||['TRA_LOI_NGAN','SHORT_ANSWER','SHORTANSWER'].includes(key);
-    return {raw,key,mixed,mcq,tf,short,canonical:mixed?'Hỗn hợp':raw};
+    const essay=mixed||['TU_LUAN','TU_LUAN_KHTN','ESSAY','ESSAY_QUESTION'].includes(key);
+    return {raw,key,mixed,mcq,tf,short,essay,canonical:mixed?'Hỗn hợp':raw};
 }
 function hvResolveAssignmentClassId(value){
     const raw=String(value==null?'':value).trim();if(!raw)return '';
