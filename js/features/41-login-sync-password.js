@@ -90,6 +90,7 @@ async function hvReloadFresh(){
     location.replace(target.href);
 }
 window.hvReloadFresh=hvReloadFresh;
+window.hvShowUpdateBar=hvShowUpdateBar;
 function hvShowUpdateBar(version){
     if(hvUpdShown||document.getElementById('hvUpdateBar'))return;
     hvUpdShown=true;
@@ -106,7 +107,7 @@ function hvShowUpdateBar(version){
     dismiss.addEventListener('click',function(){hvRememberDismissedVersion(version);bar.remove();hvUpdShown=false;});
     bar.append(label,update,dismiss);document.body.appendChild(bar);
 }
-setTimeout(hvCheckUpdate,5000);setInterval(hvCheckUpdate,600000);
+setTimeout(hvCheckUpdate,1500);setInterval(hvCheckUpdate,600000);
 document.addEventListener('visibilitychange',function(){if(!document.hidden){hvUpdLast=0;hvCheckUpdate();}});
 /* ----- Thuộc tính bàn phím cho ô đăng nhập (không tự viết hoa / sửa chính tả / thêm dấu cách) ----- */
 (function(){
