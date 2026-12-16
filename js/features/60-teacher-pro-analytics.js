@@ -1,4 +1,4 @@
-/* Physics Hub 6.2.5.45 — Teacher Pro live score, leaderboard and competency analytics.
+/* Physics Hub 6.2.5.51 — Teacher Pro live score, leaderboard and competency analytics.
    Vanilla JS / SVG / Canvas only. All sensitive result reads go through teacher-only RPCs. */
 (function (window, document) {
   'use strict';

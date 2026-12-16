@@ -17,9 +17,9 @@ async function hvSignInRobust(email,pass){
     for(const x of c){const r=await SupabaseDB.signIn(x.e,x.p);if(r&&r.ok)return r;last=r;}
     return last||{ok:false,error:'Sai thông tin'};
 }
-/* ----- Kiểm tra cập nhật thống nhất: chỉ thông báo khi HTML trên máy chủ thực sự mới hơn ----- */
+/* ----- Kênh cập nhật: kiểm tra HTML đã triển khai, an toàn với GitHub Pages/subpath ----- */
 let hvUpdLast=0,hvUpdShown=false;
-const HV_UPDATE_DISMISS_KEY='hv_update_dismissed_version';
+const HV_UPDATE_DISMISS_KEY='hv_update_dismissed_version_v2';
 function hvGetCurrentBuildVersion(){
     const meta=document.querySelector('meta[name="hv-version"]');
     return String(meta&&meta.content||'0.0.0').trim();
@@ -33,71 +33,106 @@ function hvCompareBuildVersions(a,b){
     }
     return 0;
 }
+function hvGetSiteIndexUrl(){
+    // Resolve from the active document directory (not origin root) so /owner/repo/ works.
+    const base=new URL('.',document.baseURI||location.href);
+    const url=new URL('index.html',base);
+    url.searchParams.set('_hv_version_probe',String(Date.now()));
+    return url;
+}
+function hvReadRemoteBuildVersion(html){
+    const tag=String(html||'').match(/<meta\b(?=[^>]*\bname\s*=\s*["']hv-version["'])[^>]*>/i);
+    if(!tag)return '';
+    const content=tag[0].match(/\bcontent\s*=\s*["']([^"']+)["']/i);
+    const version=content?content[1].trim():'';
+    return /^\d+(?:\.\d+){1,5}$/.test(version)?version:'';
+}
 function hvReadDismissedVersion(){try{return localStorage.getItem(HV_UPDATE_DISMISS_KEY)||'';}catch(_){return '';}}
 function hvRememberDismissedVersion(v){try{localStorage.setItem(HV_UPDATE_DISMISS_KEY,String(v));}catch(_){}}
-async function hvCheckUpdate(){
+async function hvCheckUpdate(force){
     try{
-        if(navigator.onLine===false||document.hidden||Date.now()-hvUpdLast<60000)return;
+        if(navigator.onLine===false||document.hidden)return;
+        if(!force&&Date.now()-hvUpdLast<45000)return;
         hvUpdLast=Date.now();
         const localVersion=hvGetCurrentBuildVersion();
-        const updateUrl=new URL('/index.html',location.origin);
-        updateUrl.searchParams.set('_hv_version_probe',String(Date.now()));
-        const opts={cache:'no-store',credentials:'same-origin',headers:{'Cache-Control':'no-cache, no-store, max-age=0','Pragma':'no-cache'}};
-        if(typeof AbortSignal!=='undefined'&&typeof AbortSignal.timeout==='function')opts.signal=AbortSignal.timeout(10000);
+        const updateUrl=hvGetSiteIndexUrl();
+        const opts={cache:'no-store',credentials:'same-origin',redirect:'follow',headers:{'Cache-Control':'no-cache, no-store, max-age=0','Pragma':'no-cache'}};
+        if(typeof AbortSignal!=='undefined'&&typeof AbortSignal.timeout==='function')opts.signal=AbortSignal.timeout(12000);
         const response=await fetch(updateUrl.href,opts);
-        if(!response.ok)return;
-        const html=await response.text();
-        const match=html.match(/<meta\s+name=["']hv-version["']\s+content=["']([\d.]+)["']/i)||html.match(/<meta\s+content=["']([\d.]+)["']\s+name=["']hv-version["']/i);
-        if(!match)return;
-        const remoteVersion=match[1].trim();
+        if(!response.ok)throw new Error('HTTP '+response.status+' khi kiểm tra index.html');
+        const remoteVersion=hvReadRemoteBuildVersion(await response.text());
+        if(!remoteVersion)throw new Error('HTML trên hosting không có meta hv-version hợp lệ');
         if(hvCompareBuildVersions(remoteVersion,localVersion)<=0){
             const old=document.getElementById('hvUpdateBar');if(old)old.remove();
-            hvUpdShown=false;return;
+            hvUpdShown=false;return {available:false,localVersion:localVersion,remoteVersion:remoteVersion};
         }
-        if(hvReadDismissedVersion()===remoteVersion||hvUpdShown)return;
-        hvShowUpdateBar(remoteVersion);
-    }catch(error){console.debug('Physics Hub update check skipped:',error&&error.message||error);}
+        if(hvReadDismissedVersion()!==remoteVersion&&!hvUpdShown)hvShowUpdateBar(remoteVersion);
+        return {available:true,localVersion:localVersion,remoteVersion:remoteVersion};
+    }catch(error){console.debug('Physics Hub update check skipped:',error&&error.message||error);return {available:false,error:error};}
+}
+async function hvWaitForServiceWorker(registration,worker,timeoutMs){
+    if(!worker||worker.state==='activated')return true;
+    return new Promise(function(resolve){
+        let finished=false;
+        const sw=navigator.serviceWorker;
+        const previousController=sw&&sw.controller;
+        const timer=setTimeout(function(){finish(worker.state==='activated');},timeoutMs||10000);
+        const finish=function(ok){
+            if(finished)return;finished=true;clearTimeout(timer);
+            try{worker.removeEventListener('statechange',onState);}catch(_){}
+            try{sw.removeEventListener('controllerchange',onControllerChange);}catch(_){}
+            resolve(!!ok);
+        };
+        const onState=function(){
+            if(worker.state==='activated')finish(true);
+            else if(worker.state==='redundant')finish(false);
+        };
+        const onControllerChange=function(){
+            if(sw&&sw.controller&&sw.controller!==previousController)finish(true);
+        };
+        try{worker.addEventListener('statechange',onState);}catch(_){}
+        try{sw&&sw.addEventListener('controllerchange',onControllerChange);}catch(_){}
+        // The bundled worker already calls skipWaiting() during install; this also
+        // supports deployments where a prior worker is waiting for user activation.
+        if(registration&&registration.waiting===worker||worker.state==='installed'){
+            try{worker.postMessage('SKIP_WAITING');}catch(_){}
+        }
+        onState();
+    });
 }
 async function hvReloadFresh(){
     try{if(typeof hvDraftSave==='function')hvDraftSave();}catch(_){}
-    try{if(window.showToast)window.showToast('Đang cập nhật phiên bản mới...','info');}catch(_){}
+    try{if(window.showToast)window.showToast('Đang tải bản Physics Hub mới nhất...','info');}catch(_){}
+    // Ask the browser to fetch the latest worker before reloading. updateViaCache:none
+    // is also set at registration time, so a stale HTTP-cached sw.js is not reused.
     try{
-        if(typeof caches!=='undefined'&&caches.keys){
-            const keys=await caches.keys();
-            await Promise.all(keys.map(function(k){return caches.delete(k);}));
-        }
-    }catch(_){}
-    try{
-        if(navigator.serviceWorker){
+        if(navigator.serviceWorker&&typeof navigator.serviceWorker.getRegistration==='function'){
             const registration=await navigator.serviceWorker.getRegistration();
             if(registration){
-                await registration.update().catch(function(){});
-                const waiting=registration.waiting;
-                if(waiting){
-                    await new Promise(function(resolve){
-                        let finished=false;
-                        const done=function(){if(finished)return;finished=true;navigator.serviceWorker.removeEventListener('controllerchange',done);resolve();};
-                        navigator.serviceWorker.addEventListener('controllerchange',done,{once:true});
-                        waiting.postMessage('SKIP_WAITING');
-                        setTimeout(done,1600);
-                    });
-                }
+                try{await registration.update();}catch(_){}
+                const worker=registration.waiting||registration.installing;
+                if(worker)await hvWaitForServiceWorker(registration,worker,10000);
             }
         }
     }catch(_){}
+    // Cache rotation belongs to the new worker's activate handler. Do not delete
+    // caches here: on an old tab that could also remove the just-installed version's
+    // precache before the navigation reload has a chance to use it.
     const target=new URL(location.href);
     target.searchParams.set('_hv_refresh',String(Date.now()));
     location.replace(target.href);
 }
 window.hvReloadFresh=hvReloadFresh;
+window.hvCheckUpdate=hvCheckUpdate;
 window.hvShowUpdateBar=hvShowUpdateBar;
 function hvShowUpdateBar(version){
-    if(hvUpdShown||document.getElementById('hvUpdateBar'))return;
+    const old=document.getElementById('hvUpdateBar');
+    if(old){const label=old.querySelector('[data-hv-update-label]');if(label)label.textContent='Có bản cập nhật '+version;hvUpdShown=true;return;}
     hvUpdShown=true;
     const bar=document.createElement('div');bar.id='hvUpdateBar';
     bar.setAttribute('role','status');bar.setAttribute('aria-live','polite');
     bar.style.cssText='position:fixed;left:50%;bottom:max(16px,env(safe-area-inset-bottom));transform:translateX(-50%);z-index:100080;display:flex;align-items:center;gap:10px;max-width:min(94vw,520px);padding:10px 12px 10px 16px;border:1px solid rgba(31,91,116,.18);border-radius:14px;background:#fff;color:#173c50;box-shadow:0 8px 28px rgba(28,65,82,.18);font:600 13px/1.35 Inter,system-ui,sans-serif';
-    const label=document.createElement('span');label.textContent='Có bản cập nhật '+version;
+    const label=document.createElement('span');label.setAttribute('data-hv-update-label','');label.textContent='Có bản cập nhật '+version;
     const update=document.createElement('button');update.type='button';update.textContent='Cập nhật';
     update.style.cssText='border:0;border-radius:9px;background:#267f9c;color:white;padding:8px 11px;font:700 12px Inter,system-ui,sans-serif;white-space:nowrap';
     update.addEventListener('click',hvReloadFresh);
@@ -105,10 +140,12 @@ function hvShowUpdateBar(version){
     dismiss.setAttribute('aria-label','Bỏ qua phiên bản này');
     dismiss.style.cssText='border:0;background:transparent;color:#547080;padding:7px 5px;font:600 12px Inter,system-ui,sans-serif;white-space:nowrap';
     dismiss.addEventListener('click',function(){hvRememberDismissedVersion(version);bar.remove();hvUpdShown=false;});
-    bar.append(label,update,dismiss);document.body.appendChild(bar);
+    bar.append(label,update,dismiss);(document.body||document.documentElement).appendChild(bar);
 }
-setTimeout(hvCheckUpdate,1500);setInterval(hvCheckUpdate,600000);
-document.addEventListener('visibilitychange',function(){if(!document.hidden){hvUpdLast=0;hvCheckUpdate();}});
+setTimeout(function(){hvCheckUpdate(true);},1500);
+setInterval(function(){hvCheckUpdate(false);},600000);
+document.addEventListener('visibilitychange',function(){if(!document.hidden)hvCheckUpdate(true);});
+window.addEventListener('online',function(){hvCheckUpdate(true);});
 /* ----- Thuộc tính bàn phím cho ô đăng nhập (không tự viết hoa / sửa chính tả / thêm dấu cách) ----- */
 (function(){
     const set=function(id,attrs){const e=document.getElementById(id);if(!e)return;Object.keys(attrs).forEach(function(k){e.setAttribute(k,attrs[k]);});};
