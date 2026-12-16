@@ -281,7 +281,7 @@ async function hvAdminTeacherAuth(o){
             const sbKey=(typeof SupabaseDB.getKey==='function'?SupabaseDB.getKey():'')||SupabaseDB.client.supabaseKey||'';
             if(!sbUrl||!sbKey){showToast('Thiếu cấu hình URL/Key Supabase để tạo tài khoản Cloud.','error');return;}
             const mk=window.supabase.createClient(sbUrl,sbKey,{auth:{persistSession:false,autoRefreshToken:false,detectSessionInUrl:false}});
-            const s=await mk.auth.signUp({email,password:o.password,options:{data:{full_name:o.name,role:'teacher',teacher_code:o.code,school:o.school}}});
+            const s=await mk.auth.signUp({email,password:o.password,options:{data:{full_name:o.name,role:String(o.code||'').toLowerCase()==='bogiaoduc'?'superadmin':'teacher',teacher_code:o.code,school:o.school}}});
             if(s.error){
                 if(/already registered|already exists/i.test(String(s.error.message||''))){
                     const r2=await SupabaseDB.client.rpc('hv_admin_set_password',{p_email:email,p_password:o.password});
@@ -290,7 +290,8 @@ async function hvAdminTeacherAuth(o){
                 showToast('Không tạo được tài khoản Cloud: '+s.error.message,'error');return;
             }
             if(s.data&&s.data.user){
-                const up=await SupabaseDB.client.from('profiles').upsert([{id:s.data.user.id,email,full_name:o.name,role:'teacher',teacher_code:o.code,school:o.school||'THCS & THPT Vĩnh Hòa'}],{onConflict:'id'});
+                const teacherRole=String(o.code||'').toLowerCase()==='bogiaoduc'?'superadmin':'teacher';
+                const up=await SupabaseDB.client.from('profiles').upsert([{id:s.data.user.id,email,full_name:o.name,role:teacherRole,teacher_code:o.code,school:o.school||'THCS & THPT Vĩnh Hòa'}],{onConflict:'id'});
                 if(up.error)console.warn('profiles upsert',up.error);
             }
             showToast('Đã tạo tài khoản Cloud cho giáo viên ✓','success');

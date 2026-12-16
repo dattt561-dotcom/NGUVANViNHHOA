@@ -1,4 +1,4 @@
-/* PHYSICS HUB 6.2.5.39 — pure-code document intelligence: XY-Cut, MathML and geometric answer marks.
+/* PHYSICS HUB 6.2.5.52 — pure-code document intelligence: XY-Cut, MathML and geometric answer marks.
  * This module decorates the existing parser output. It does not replace the question splitter or grader.
  */
 (function (window, document) {
@@ -6,13 +6,47 @@
   if (!window || window.__HV_DOCUMENT_INTELLIGENCE_637) return;
   window.__HV_DOCUMENT_INTELLIGENCE_637 = true;
 
+  // TCVN3/VNI character maps adapted from anhskohbo/u-convert (MIT, 2014).
+  // Only convert when the source document explicitly declares a known legacy font.
+  var LEGACY_UNICODE = ["À", "Á", "Â", "Ã", "È", "É", "Ê", "Ì", "Í", "Ò", "Ó", "Ô", "Õ", "Ù", "Ú", "Ý", "à", "á", "â", "ã", "è", "é", "ê", "ì", "í", "ò", "ó", "ô", "õ", "ù", "ú", "ý", "Ă", "ă", "Đ", "đ", "Ĩ", "ĩ", "Ũ", "ũ", "Ơ", "ơ", "Ư", "ư", "Ạ", "ạ", "Ả", "ả", "Ấ", "ấ", "Ầ", "ầ", "Ẩ", "ẩ", "Ẫ", "ẫ", "Ậ", "ậ", "Ắ", "ắ", "Ằ", "ằ", "Ẳ", "ẳ", "Ẵ", "ẵ", "Ặ", "ặ", "Ẹ", "ẹ", "Ẻ", "ẻ", "Ẽ", "ẽ", "Ế", "ế", "Ề", "ề", "Ể", "ể", "Ễ", "ễ", "Ệ", "ệ", "Ỉ", "ỉ", "Ị", "ị", "Ọ", "ọ", "Ỏ", "ỏ", "Ố", "ố", "Ồ", "ồ", "Ổ", "ổ", "Ỗ", "ỗ", "Ộ", "ộ", "Ớ", "ớ", "Ờ", "ờ", "Ở", "ở", "Ỡ", "ỡ", "Ợ", "ợ", "Ụ", "ụ", "Ủ", "ủ", "Ứ", "ứ", "Ừ", "ừ", "Ử", "ử", "Ữ", "ữ", "Ự", "ự", "Ỳ", "ỳ", "Ỵ", "ỵ", "Ỷ", "ỷ", "Ỹ", "ỹ"];
+  var LEGACY_VNI = ["AØ", "AÙ", "AÂ", "AÕ", "EØ", "EÙ", "EÂ", "Ì", "Í", "OØ", "OÙ", "OÂ", "OÕ", "UØ", "UÙ", "YÙ", "aø", "aù", "aâ", "aõ", "eø", "eù", "eâ", "ì", "í", "oø", "où", "oâ", "oõ", "uø", "uù", "yù", "AÊ", "aê", "Ñ", "ñ", "Ó", "ó", "UÕ", "uõ", "Ô", "ô", "Ö", "ö", "AÏ", "aï", "AÛ", "aû", "AÁ", "aá", "AÀ", "aà", "AÅ", "aå", "AÃ", "aã", "AÄ", "aä", "AÉ", "aé", "AÈ", "aè", "AÚ", "aú", "AÜ", "aü", "AË", "aë", "EÏ", "eï", "EÛ", "eû", "EÕ", "eõ", "EÁ", "eá", "EÀ", "eà", "EÅ", "eå", "EÃ", "eã", "EÄ", "eä", "Æ", "æ", "Ò", "ò", "OÏ", "oï", "OÛ", "oû", "OÁ", "oá", "OÀ", "oà", "OÅ", "oå", "OÃ", "oã", "OÄ", "oä", "ÔÙ", "ôù", "ÔØ", "ôø", "ÔÛ", "ôû", "ÔÕ", "ôõ", "ÔÏ", "ôï", "UÏ", "uï", "UÛ", "uû", "ÖÙ", "öù", "ÖØ", "öø", "ÖÛ", "öû", "ÖÕ", "öõ", "ÖÏ", "öï", "YØ", "yø", "Î", "î", "YÛ", "yû", "YÕ", "yõ"];
+  var LEGACY_TCVN3 = ["Aµ", "A¸", "¢", "A·", "EÌ", "EÐ", "£", "I×", "IÝ", "Oß", "Oã", "¤", "Oâ", "Uï", "Uó", "Yý", "µ", "¸", "©", "·", "Ì", "Ð", "ª", "×", "Ý", "ß", "ã", "«", "â", "ï", "ó", "ý", "¡", "¨", "§", "®", "IÜ", "Ü", "Uò", "ò", "¥", "¬", "¦", "­", "A¹", "¹", "A¶", "¶", "¢Ê", "Ê", "¢Ç", "Ç", "¢È", "È", "¢É", "É", "¢Ë", "Ë", "¡¾", "¾", "¡»", "»", "¡¼", "¼", "¡½", "½", "¡Æ", "Æ", "EÑ", "Ñ", "EÎ", "Î", "EÏ", "Ï", "£Õ", "Õ", "£Ò", "Ò", "£Ó", "Ó", "£Ô", "Ô", "£Ö", "Ö", "IØ", "Ø", "IÞ", "Þ", "Oä", "ä", "Oá", "á", "¤è", "è", "¤å", "å", "¤æ", "æ", "¤ç", "ç", "¤é", "é", "¥í", "í", "¥ê", "ê", "¥ë", "ë", "¥ì", "ì", "¥î", "î", "Uô", "ô", "Uñ", "ñ", "¦ø", "ø", "¦õ", "õ", "¦ö", "ö", "¦÷", "÷", "¦ù", "ù", "Yú", "ú", "Yþ", "þ", "Yû", "û", "Yü", "ü"];
+  function convertLegacyVietnamese(value, fontName) {
+    var text=String(value==null?'':value),font=String(fontName||'').trim();
+    var source=/vni[-_. ]?(?:times|helve|book|arial|courier|univer|palatin|bodon|garam)/i.test(font)?LEGACY_VNI
+      :/(?:\.vn(?:time|arial|courier|helvet|avant|century|book|universe|black)|^vn(?:time|arial|courier))/i.test(font)?LEGACY_TCVN3:null;
+    if(!source)return text.normalize?text.normalize('NFC'):text;
+    var map=Object.create(null),keys=[];
+    source.forEach(function(token,i){if(token&&token!==LEGACY_UNICODE[i]){map[token]=LEGACY_UNICODE[i];keys.push(token);}});
+    keys=Array.from(new Set(keys)).sort(function(a,b){return b.length-a.length;});
+    var pattern=new RegExp(keys.map(function(x){return x.replace(/[.*+?^${}()|[\]\\]/g,'\\$&');}).join('|'),'g');
+    var converted=text.replace(pattern,function(token){return map[token]||token;});
+    return converted.normalize?converted.normalize('NFC'):converted;
+  }
+  function cleanExtractedText(value) {
+    var text=String(value==null?'':value).replace(/^\uFEFF/,'').replace(/\r\n?/g,'\n')
+      .replace(/[\u0000-\u0008\u000B\u000C\u000E-\u001F\u007F]/g,' ')
+      .replace(/[\u200B-\u200D\u2060\uFEFF]/g,'').replace(/[\u00A0\u2007\u202F]/g,' ')
+      .replace(/\uFFFD/g,' ').replace(/[ \t]+\n/g,'\n').replace(/\n[ \t]+/g,'\n')
+      .replace(/-[ \t]*\n[ \t]*(?=[a-zà-ỹ])/giu,'').replace(/[ \t]{2,}/g,' ')
+      .replace(/\n{3,}/g,'\n\n').trim();
+    return text.normalize?text.normalize('NFC'):text;
+  }
+
   function cleanLatex(value) {
-    return String(value == null ? '' : value)
+    var text = String(value == null ? '' : value)
       .replace(/[\u0000-\u001F\u007F\uE000-\uF8FF\uFFFD]/g, ' ')
       .replace(/\u00a0/g, ' ')
+      .replace(/\\text\s*\{\s*(-|;|=)\s*\}/g, '$1')
+      .replace(/\\left\s+/g, '\\left')
+      .replace(/\\right\s+/g, '\\right')
       .replace(/(?<!\\)\b(arcsin|arccos|arctan|sin|cos|tan|cot|ln|log|lg)\b/gi, '\\$1 ')
       .replace(/\\(arcsin|arccos|arctan|sin|cos|tan|cot|ln|log|lg)(?=[A-Za-z0-9])/gi, '\\$1 ')
       .replace(/\s{2,}/g, ' ').trim();
+    // Keep source math delimiters balanced without reinterpreting display $$...$$ blocks.
+    var dollars = (text.match(/(?<!\\)\$/g) || []).length;
+    if (dollars % 2 === 1) text += '$';
+    return text.normalize ? text.normalize('NFC') : text;
   }
   function xmlText(value) {
     return String(value || '').replace(/&nbsp;/gi, ' ').replace(/&lt;/gi, '<').replace(/&gt;/gi, '>').replace(/&quot;/gi, '"').replace(/&apos;|&#39;/gi, "'")
@@ -570,6 +604,8 @@
 
   window.HVDocumentIntelligence = {
     sanitizeLatex: cleanLatex,
+    convertLegacyVietnamese: convertLegacyVietnamese,
+    cleanExtractedText: cleanExtractedText,
     mathMLToLatex: mathMLToLatex,
     replaceMathML: replaceMathML,
     xyCutOrder: xyCutOrder,

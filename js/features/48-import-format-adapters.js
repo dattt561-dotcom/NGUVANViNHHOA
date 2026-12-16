@@ -1,4 +1,4 @@
-/* PHYSICS HUB 6.2.5.31 — pure-code import adapters for LaTeX, QTI and Moodle XML.
+/* PHYSICS HUB 6.2.5.52 — pure-code import adapters for LaTeX, QTI and Moodle XML.
  * This module only converts source formats to the existing plain-text/AST input.
  * It deliberately does not replace or alter the exam splitter, answer resolver or grader.
  */
@@ -7,13 +7,13 @@
   if (window.__HV_IMPORT_FORMAT_ADAPTERS_630) return;
   window.__HV_IMPORT_FORMAT_ADAPTERS_630 = true;
 
-  const cleanText = (value) => String(value == null ? '' : value)
-    .replace(/\uFEFF/g, '')
-    .replace(/\r\n?/g, '\n')
-    .replace(/\u00a0/g, ' ')
-    .replace(/[ \t]+\n/g, '\n')
-    .replace(/\n{3,}/g, '\n\n')
-    .trim();
+  const cleanText = (value) => {
+    const raw=String(value==null?'':value);
+    const cleaned=window.HVDocumentIntelligence&&window.HVDocumentIntelligence.cleanExtractedText
+      ?window.HVDocumentIntelligence.cleanExtractedText(raw)
+      :raw.replace(/\uFEFF/g,'').replace(/\r\n?/g,'\n').replace(/\u00a0/g,' ').replace(/[ \t]+\n/g,'\n').replace(/\n{3,}/g,'\n\n').trim();
+    return cleaned.normalize?cleaned.normalize('NFC'):cleaned;
+  };
 
   function decodeEntities(value) {
     return String(value == null ? '' : value)

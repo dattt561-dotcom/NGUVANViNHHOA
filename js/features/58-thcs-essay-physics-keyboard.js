@@ -1,4 +1,4 @@
-/* PHYSICS HUB 6.2.5.44 — THPT/THCS dual-level runner, Physics keyboard and essay workflow.
+/* PHYSICS HUB 6.2.5.44 — unified THCS+THPT exam workflow, Physics keyboard and essay workflow.
  * Additive compatibility layer. The teacher parser/splitter (page 12) and existing
  * Exam Runner/grading RPC signatures are intentionally left untouched.
  */
@@ -7,9 +7,9 @@
   if (!window || !document || window.__HV_PHYSICS_ESSAY_62543) return;
   window.__HV_PHYSICS_ESSAY_62543 = true;
 
-  var APP_VERSION = '6.2.5.44';
+  var APP_VERSION = '6.2.5.52';
   var $ = function (id) { return document.getElementById(id); };
-  var editor = { level: 'THPT', manual: false, gradeSelect: null, essays: [], overrides: Object.create(null), points: Object.create(null), openedId: null };
+  var editor = { level: 'MIXED', manual: false, gradeSelect: null, essays: [], overrides: Object.create(null), points: Object.create(null), openedId: null };
   var imageState = Object.create(null), imageDbPromise = null, activeGrading = null, viewerState = { rotation: 0, zoom: 1, url: '' };
 
   function esc(value) {
@@ -61,38 +61,12 @@
   function normText(value) {
     return String(value || '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/đ/gi, 'd').toLowerCase();
   }
-  function inferGradeLevel() {
-    var classSelect = $('assignmentClass');
-    var classText = classSelect && classSelect.selectedOptions && classSelect.selectedOptions[0]
-      ? classSelect.selectedOptions[0].textContent + ' ' + classSelect.value : (classSelect && classSelect.value || '');
-    var title = $('assignmentTitle') && $('assignmentTitle').value || '';
-    var topic = $('assignmentTopic') && $('assignmentTopic').value || '';
-    var description = $('assignmentDescription') && $('assignmentDescription').value || '';
-    var raw = '';
-    try { if (typeof hvAssignmentSourceRaw !== 'undefined') raw = String(hvAssignmentSourceRaw || ''); } catch (_) {}
-    var all = normText([classText, title, topic, description, raw].join(' '));
-    var cls = normText(classText);
-    var clsLow = /(?:^|\b)(?:lop\s*)?(?:6|7|8|9)\s*[a-z]?\d*(?:\b|$)/i.test(cls);
-    var clsHigh = /(?:^|\b)(?:lop\s*)?(?:10|11|12)\s*[a-z]?\d*(?:\b|$)/i.test(cls);
-    var textLow = /(?:^|\b)lop\s*(?:6|7|8|9)\s*[a-z]?\d*(?:\b|$)/i.test(all);
-    var textHigh = /(?:^|\b)lop\s*(?:10|11|12)\s*[a-z]?\d*(?:\b|$)/i.test(all);
-    if (clsLow) return 'THCS';
-    if (clsHigh) return 'THPT';
-    if (textLow) return 'THCS';
-    if (textHigh) return 'THPT';
-    // An explicit "TỰ LUẬN" assessment title is the requested THCS default.
-    if (/tu luan/.test(normText(title))) return 'THCS';
-    if (/\bthcs\b|khtn|khoa hoc tu nhien/.test(all)) return 'THCS';
-    if (/\bthpt\b/.test(all)) return 'THPT';
-    if (/tra loi ngan|bang dap an.{0,90}(?:\d|so)|dap an.{0,40}(?:\d+[.,]?\d*)/.test(all)) return 'THPT';
-    if (/tu luan/.test(all) && !/thpt|lop\s*(?:10|11|12)/.test(all)) return 'THCS';
-    return 'THPT';
-  }
+  function inferGradeLevel() { return 'MIXED'; }
   function setGradeLevel(level, manual) {
-    editor.level = level === 'THCS' ? 'THCS' : 'THPT';
+    editor.level = 'MIXED';
     if (manual !== false) editor.manual = true;
-    window.hvPhysicsGradeLevel = editor.level;
-    window.hvPhysicsGradeLevelSource = editor.manual ? 'manual' : 'auto';
+    window.hvPhysicsGradeLevel = 'MIXED';
+    window.hvPhysicsGradeLevelSource = 'unified';
     updateGradeToggle();
     renderEssayEditor();
     renderAllQuestionControls();
@@ -101,12 +75,12 @@
   function updateGradeToggle() {
     var node = $('hvPhysicsGradeLevelToggle');
     if (!node) return;
-    node.setAttribute('data-grade-level', editor.level);
-    node.innerHTML = '<span class="hv-grade-level-label">Cấp học</span>' +
-      '<button type="button" data-hv-grade="THPT" aria-pressed="' + (editor.level === 'THPT') + '">THPT · 4 ô</button>' +
-      '<button type="button" data-hv-grade="THCS" aria-pressed="' + (editor.level === 'THCS') + '">THCS · Tự luận</button>' +
-      '<small>' + (editor.manual ? 'Giáo viên đã chọn' : 'Tự nhận diện') + '</small>';
+    node.setAttribute('data-grade-level', 'MIXED');
+    node.innerHTML = '<span class="hv-grade-level-label">Chế độ đề thi</span>' +
+      '<b>THCS + THPT · Hỗn hợp</b>' +
+      '<small>Trắc nghiệm · Đúng/Sai · Trả lời ngắn · Tự luận</small>';
   }
+
 
   var originalBuildQuestions = window.hvExamBuildAssignmentQuestions || (typeof hvExamBuildAssignmentQuestions === 'function' ? hvExamBuildAssignmentQuestions : null);
   function stableQuestionId(q, index) {
@@ -155,20 +129,11 @@
     return index > lastObjective;
   }
   function defaultTypeForQuestion(q, index, questions) {
-    var t = rawQuestionType(q);
-    if (!isFinalSectionQuestion(q, index, questions)) return t;
-    if (editor.level === 'THCS' && ['SHORT_ANSWER', 'FILL', 'NUMERIC_ANSWER'].includes(t)) return 'ESSAY';
-    if (editor.level === 'THPT' && ['ESSAY', 'ESSAY_QUESTION', 'LONG_ANSWER', 'TU_LUAN', 'TU_LUAN_KHTN', 'TU_LUAN_VAT_LI'].includes(t)) return 'SHORT_ANSWER';
-    return t;
+    // One unified exam mode: parser-native type is canonical; never infer a
+    // grade-specific coercion that can turn an essay into a four-box answer.
+    return rawQuestionType(q) || 'ESSAY';
   }
-  function defaultTypeForGrade(type) {
-    // Kept as a narrow type-only helper for old callers; full editor flows use
-    // defaultTypeForQuestion so earlier sections are not converted accidentally.
-    var t = String(type || '').toUpperCase();
-    if (editor.level === 'THCS' && ['SHORT_ANSWER', 'FILL', 'NUMERIC_ANSWER'].includes(t)) return 'ESSAY';
-    if (editor.level === 'THPT' && ['ESSAY', 'ESSAY_QUESTION', 'LONG_ANSWER', 'TU_LUAN', 'TU_LUAN_KHTN', 'TU_LUAN_VAT_LI'].includes(t)) return 'SHORT_ANSWER';
-    return t;
-  }
+  function defaultTypeForGrade(type) { return String(type || '').toUpperCase() || 'ESSAY'; }
   function normalizeTargetType(q, type) {
     var next = Object.assign({}, q || {}), t = String(type || 'ESSAY').toUpperCase();
     next.type = t;
@@ -238,7 +203,7 @@
     var essays = raw.filter(function (q, index) { var id = stableQuestionId(q, index); return String(editor.overrides[id] || defaultTypeForQuestion(q, index, raw)).toUpperCase() === 'ESSAY'; });
     var manual = editor.essays.slice();
     var all = essays.concat(manual);
-    host.innerHTML = '<div class="hv-essay-editor-head"><div><b>Phần cuối · ' + (editor.level === 'THCS' ? 'Tự luận THCS' : 'Trả lời ngắn THPT') + '</b><small>' + all.length + ' câu · giữ nguyên Trắc nghiệm và Đúng/Sai</small></div><button type="button" data-hv-add-essay>＋ Thêm câu cuối</button></div>' +
+    host.innerHTML = '<div class="hv-essay-editor-head"><div><b>Phần cuối · ' + 'Tự luận trong đề hỗn hợp' + '</b><small>' + all.length + ' câu · giữ nguyên Trắc nghiệm và Đúng/Sai</small></div><button type="button" data-hv-add-essay>＋ Thêm câu</button></div>' +
       (all.length ? all.map(function (q, index) {
         var id = stableQuestionId(q, index), isManual = String(id).indexOf('manual-essay-') === 0;
         var sourceIndex = raw.indexOf(q), type = editor.overrides[id] || defaultTypeForQuestion(q, sourceIndex, raw) || (editor.level === 'THCS' ? 'ESSAY' : 'SHORT_ANSWER');
@@ -269,7 +234,10 @@
     addEditorGradeControl();
     renderEssayEditor();
     renderAllQuestionControls();
+    try{if(typeof window.hvRenderExamMath==='function'){var preview=$('hvEditorLivePreview');if(preview)window.hvRenderExamMath(preview);var essay=$('hvPhysicsEssayEditor');if(essay)window.hvRenderExamMath(essay);}}catch(_){}
   }
+
+  window.hvPhysicsEssayEditorRefresh = refreshEditor;
 
   var oldOpenAdd = window.openAddAssignmentModal;
   if (typeof oldOpenAdd === 'function') {
@@ -299,8 +267,8 @@
         if (copy.points != null) editor.points[copy.id] = Number(copy.points);
       });
       var persisted = String(cfg.grade_level || cfg.gradeLevel || a.gradeLevel || '').toUpperCase();
-      editor.manual = persisted === 'THPT' || persisted === 'THCS';
-      setGradeLevel(editor.manual ? persisted : inferGradeLevel(), false);
+      editor.manual = false;
+      setGradeLevel('MIXED', false);
       refreshEditor();
       return result;
     };
@@ -340,7 +308,7 @@
   });
   document.addEventListener('change', function (event) {
     if (event.target && event.target.id === 'assignmentClass') {
-      if (!editor.manual) setGradeLevel(inferGradeLevel(), false);
+      if (!editor.manual) setGradeLevel('MIXED', false);
     }
   });
   var editorObserver = new MutationObserver(function () {
@@ -904,6 +872,7 @@
   window.HVPhysicsEssay43 = {
     inferGradeLevel: inferGradeLevel,
     setGradeLevel: setGradeLevel,
+    importEssays: window.hvPhysicsEssayEditorImport,
     buildQuestionsForSave: buildQuestionsForSave,
     compressImage: compressImage,
     insertAtCaret: insertAtCaret,
@@ -914,5 +883,5 @@
     imageDraftKey: imageDraftKey,
     normalizeText: normText
   };
-  console.info('[PhysicsHub] THCS/THPT essay workflow and Physics keyboard loaded', APP_VERSION);
+  console.info('[PhysicsHub] Unified mixed-exam essay workflow and Physics keyboard loaded', APP_VERSION);
 })(window, document);
