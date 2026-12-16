@@ -80,7 +80,7 @@ tailwind.config = {
 <script defer src="js/core/01-boot.js?v=a91cd680"></script>
 <script defer src="js/core/02-storage-sound-theme.js?v=691c941b"></script>
 <script defer src="js/core/03-supabase.js?v=a139ddc4"></script>
-<script defer src="js/core/04-ai-auth.js?v=8e855ef7"></script>
+<script defer src="js/core/04-ai-auth.js?v=0826a720"></script>
 <script defer src="js/core/05-ui-realtime-intro.js?v=6fc4b184"></script>
 <script defer src="js/pages/10-nav-tabs.js?v=5b75b459"></script>
 <script defer src="js/pages/11-student-submit.js?v=240a56f5"></script>
@@ -579,8 +579,8 @@ tailwind.config = {
             </div>
             <form id="loginForm" onsubmit="handleLogin(event)" class="auth-form">
                 <section id="loginCredentialsStage" class="auth-stage">
-                    <div class="auth-step-label"><span>01</span><div><b>Thông tin tài khoản</b><small>Nhập email và mật khẩu trước. Vai trò sẽ được hỏi ở bước kế tiếp.</small></div></div>
-                    <div class="auth-field"><label for="loginEmail">TÀI KHOẢN HỌC SINH / EMAIL</label><div class="auth-input-wrap"><i class="fa-solid fa-at"></i><input type="text" id="loginEmail" required autocomplete="username" placeholder="Họ và tên hoặc email"></div></div>
+                    <div class="auth-step-label"><span>01</span><div><b>Thông tin tài khoản</b><small>Học sinh nhập Họ và tên + Mật khẩu; Giáo viên nhập Email + Mật khẩu.</small></div></div>
+                    <div class="auth-field"><label for="loginEmail">HỌ VÀ TÊN (HOẶC EMAIL GIÁO VIÊN)</label><div class="auth-input-wrap"><i class="fa-solid fa-user"></i><input type="text" id="loginEmail" required autocomplete="username" inputmode="text" placeholder="Họ và tên học sinh (hoặc email GV)"></div></div>
                     <div class="auth-field"><label for="loginPassword">MẬT KHẨU</label><div class="auth-input-wrap password-wrap"><i class="fa-solid fa-lock"></i><input type="password" id="loginPassword" required autocomplete="current-password" placeholder="Nhập mật khẩu"><button type="button" class="password-toggle" onclick="togglePasswordVisibility('loginPassword', this)" aria-label="Hiện hoặc ẩn mật khẩu"><i class="fa-solid fa-eye"></i></button></div></div>
                     <button type="button" class="auth-primary-btn" onclick="hvProceedToLoginRoles()"><span>Tiếp tục</span><i class="fa-solid fa-arrow-right"></i></button>
                     <p class="auth-switchline">Thông tin đăng nhập được xác minh an toàn qua hệ thống.</p>
@@ -600,7 +600,7 @@ tailwind.config = {
                         <div class="auth-input-wrap"><i id="loginRoleCodeIcon" class="fa-solid fa-key"></i><input type="text" id="loginRoleCode" autocomplete="off" autocapitalize="characters" spellcheck="false" placeholder="Nhập mã theo vai trò đã chọn"></div>
                         <p id="loginRoleCodeHint">Mã được yêu cầu theo vai trò.</p>
                     </div>
-                    <button type="submit" class="auth-primary-btn"><span>Đăng nhập vào Physics Hub</span><i class="fa-solid fa-arrow-right-to-bracket"></i></button>
+                    <button type="submit" id="loginSubmitBtn" class="auth-primary-btn"><span>Đăng nhập vào Physics Hub</span><i class="fa-solid fa-arrow-right-to-bracket"></i></button>
                     <div class="auth-back-actions"><button type="button" class="auth-text-btn" onclick="hvBackLoginCredentials()"><i class="fa-solid fa-arrow-left"></i> Đổi vai trò</button><button type="button" class="auth-text-btn" onclick="hvBackToLoginCredentials()">Đổi tài khoản</button></div>
                 </section>
                 <p class="auth-switchline">Chưa có tài khoản? <a href="javascript:switchAuthTab('register')">Đăng ký / lấy tài khoản</a><span class="auth-divider-dot">·</span><a href="javascript:switchAuthTab('parent')">Cổng phụ huynh</a></p>
@@ -609,18 +609,18 @@ tailwind.config = {
                 <section id="registerRoleStage" class="auth-stage">
                     <div class="auth-step-label"><span>01</span><div><b>Bạn tham gia với vai trò nào?</b><small>Chọn một trong hai để tiếp tục quy trình phù hợp.</small></div></div>
                     <div class="auth-role-grid">
-                        <button type="button" class="auth-role-card" data-register-role="student" aria-pressed="false" onclick="hvChooseRegisterRole('student')"><span class="auth-role-icon student"><i class="fa-solid fa-user-graduate"></i></span><b>Học sinh</b><small>Tự tạo email và mật khẩu; ghép hồ sơ bằng mã lớp.</small><i class="fa-solid fa-arrow-right auth-role-arrow"></i></button>
+                        <button type="button" class="auth-role-card" data-register-role="student" aria-pressed="false" onclick="hvChooseRegisterRole('student')"><span class="auth-role-icon student"><i class="fa-solid fa-user-graduate"></i></span><b>Học sinh</b><small>Chỉ cần Họ và tên, Mật khẩu (≥ 6 ký tự) và Mã lớp.</small><i class="fa-solid fa-arrow-right auth-role-arrow"></i></button>
                         <div class="auth-role-card" aria-disabled="true" style="opacity:.55;cursor:not-allowed"><span class="auth-role-icon teacher"><i class="fa-solid fa-chalkboard-user"></i></span><b>Giáo viên</b><small>Hồ sơ và quyền đăng nhập do nhà trường cấp; không tự đăng ký.</small></div>
                     </div>
                     <p class="auth-switchline">Đã có tài khoản? <a href="javascript:switchAuthTab('login')">Đăng nhập</a></p>
                 </section>
                 <section id="registerStudentPanel" class="auth-stage hidden">
-                    <div class="auth-step-label"><span>02</span><div><b>Học sinh · Tạo tài khoản riêng</b><small>Dùng email, mật khẩu của em và mã lớp do giáo viên cung cấp.</small></div></div>
+                    <div class="auth-step-label"><span>02</span><div><b>Học sinh · Tạo tài khoản riêng</b><small>Chỉ cần Họ và tên, Mật khẩu (≥ 6 ký tự) và Mã lớp do giáo viên cung cấp.</small></div></div>
                     <div class="auth-field"><label for="regStudentName">HỌ VÀ TÊN ĐÚNG VỚI DANH SÁCH LỚP</label><div class="auth-input-wrap"><i class="fa-solid fa-user-graduate"></i><input type="text" id="regStudentName" required minlength="2" maxlength="80" autocomplete="name" placeholder="Nguyễn Văn A"></div></div>
-                    <div class="auth-field"><label for="regStudentEmail">TÀI KHOẢN HỌC SINH (HỌ TÊN HOẶC EMAIL)</label><div class="auth-input-wrap"><i class="fa-solid fa-at"></i><input type="text" id="regStudentEmail" required autocomplete="username" placeholder="Họ và tên hoặc email"></div></div>
+                    <div class="auth-field" id="regStudentEmailField" style="display:none" hidden><label for="regStudentEmail">TÀI KHOẢN NỘI BỘ</label><div class="auth-input-wrap"><i class="fa-solid fa-at"></i><input type="text" id="regStudentEmail" autocomplete="off" tabindex="-1" placeholder=""></div></div>
                     <div class="auth-field"><label for="regStudentPassword">MẬT KHẨU RIÊNG (TỐI THIỂU 6 KÝ TỰ)</label><div class="auth-input-wrap password-wrap"><i class="fa-solid fa-lock"></i><input type="password" id="regStudentPassword" required minlength="6" autocomplete="new-password" placeholder="Tạo mật khẩu riêng"><button type="button" class="password-toggle" onclick="togglePasswordVisibility('regStudentPassword', this)" aria-label="Hiện hoặc ẩn mật khẩu"><i class="fa-solid fa-eye"></i></button></div></div>
                     <div class="auth-field"><label for="regStudentClassCode">MÃ LỚP</label><div class="auth-input-wrap"><i class="fa-solid fa-school"></i><input type="text" id="regStudentClassCode" required autocomplete="off" autocapitalize="characters" placeholder="LOP-10A1-XXXX"></div></div>
-                    <button type="submit" class="auth-primary-btn"><span>Tạo tài khoản và vào lớp</span><i class="fa-solid fa-user-plus"></i></button>
+                    <button type="submit" id="regStudentSubmitBtn" class="auth-primary-btn"><span>Tạo tài khoản và vào lớp</span><i class="fa-solid fa-user-plus"></i></button>
                     <p class="auth-note"><i class="fa-solid fa-shield-halved"></i> Hệ thống chỉ ghép với một hồ sơ roster có sẵn. Tên không khớp hoặc trùng tên sẽ không tự chọn học sinh.</p>
                     <button type="button" class="auth-text-btn" onclick="hvBackRegisterRoles()"><i class="fa-solid fa-arrow-left"></i> Chọn lại vai trò</button>
                 </section>
