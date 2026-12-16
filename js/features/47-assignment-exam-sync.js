@@ -543,13 +543,16 @@
         var cells = tr.querySelectorAll('td'); if (cells.length < 4) return;
         var studentId = String(cells[0].textContent || '').trim();
         if (!map.has(studentId)) return;
-        var active = map.get(studentId), status = cells[3], emailCell = cells[2];
-        status.textContent = active ? 'Đã kích hoạt' : 'Chưa có tài khoản';
-        status.className = 'p-3';
-        status.innerHTML = '<span class="inline-flex px-2 py-1 rounded-full text-[9px] font-bold ' + (active ? 'bg-emerald-50 text-emerald-700' : 'bg-amber-50 text-amber-700') + '">' + (active ? 'Đã kích hoạt' : 'Chưa có tài khoản') + '</span>';
-        if (active && (!String(emailCell.textContent || '').trim() || String(emailCell.textContent || '').trim() === '—')) {
-          emailCell.textContent = 'Đã liên kết Supabase Auth';
-          emailCell.title = 'Email và user ID được lưu an toàn trong profiles, liên kết bằng student_id.';
+        var active = map.get(studentId);
+        var status = tr.querySelector('[id^="hv-roster-status-"]') || (cells.length >= 6 ? cells[3] : null);
+        var emailCell = tr.querySelector('[id^="hv-roster-auth-"]') || cells[2];
+        if (status) {
+          status.className = 'p-2 text-center';
+          status.innerHTML = '<span class="inline-flex px-2 py-1 rounded-full text-[9px] font-bold ' + (active ? 'bg-emerald-50 text-emerald-700' : 'bg-amber-50 text-amber-700') + '">' + (active ? 'Đã kích hoạt' : 'Chưa có tài khoản') + '</span>';
+        }
+        if (emailCell && active && (!String(emailCell.textContent || '').trim() || /Đang kiểm tra|—/.test(String(emailCell.textContent || '')))) {
+          var sName = String(cells[1] ? cells[1].textContent : '').trim();
+          emailCell.innerHTML = '<div class="hv-roster-account"><span class="is-linked">TK: ' + (sName || 'Học sinh') + '</span><small>MK: đã thiết lập (ẩn)</small></div>';
         }
       });
     } catch (error) {

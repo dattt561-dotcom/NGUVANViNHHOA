@@ -125,7 +125,12 @@
       if(result.error)throw result.error;
       var map=new Map((result.data||[]).map(function(r){return[String(r.student_id),r];}));
       host.querySelectorAll('tbody tr').forEach(function(tr){var cells=tr.querySelectorAll('td');if(cells.length<5)return;var sid=String(cells[0].textContent||'').trim(),r=map.get(sid),target=tr.querySelector('[id^="hv-roster-auth-"]')||cells[2];if(!r)return;
-        var email=String(r.email||'').trim();target.innerHTML='<div class="hv-roster-account"><span class="'+(r.auth_id?'is-linked':'')+'">'+escape(email||'Chưa liên kết')+'</span>'+(r.auth_id?'<small>Auth ID: '+escape(String(r.auth_id).slice(0,8))+'…</small>':'')+'</div>';
+        var email=String(r.email||'').trim(), sName=String(cells[1]?cells[1].textContent:'').trim(), isInternal=/@student\.physicshub\.local$/i.test(email);
+        if(r.auth_id){
+          target.innerHTML='<div class="hv-roster-account"><span class="is-linked">TK: '+escape(sName||email)+'</span><small>'+(isInternal?'MK: đã thiết lập (ẩn)':'TK cũ: '+escape(email))+'</small></div>';
+        }else{
+          target.innerHTML='<div class="hv-roster-account"><span>Chưa có TK</span></div>';
+        }
         var actions=cells[cells.length-1];if(r.auth_id&&!actions.querySelector('[data-hv-student-reset]')){var reset=document.createElement('button');reset.type='button';reset.className='hv-account-action';reset.dataset.hvStudentReset=sid;reset.textContent='Gỡ liên kết';actions.appendChild(reset);var remove=document.createElement('button');remove.type='button';remove.className='hv-account-action danger';remove.dataset.hvStudentRemove=sid;remove.textContent='Xóa tài khoản';actions.appendChild(remove);}else if(!r.auth_id){actions.querySelectorAll('[data-hv-student-reset],[data-hv-student-remove]').forEach(function(x){x.remove();});}
       });
     } catch(e) { console.warn('[PhysicsHub] Không tải được email liên kết trong roster:',e); }
