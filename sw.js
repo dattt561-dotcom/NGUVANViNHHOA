@@ -1,77 +1,77 @@
-/* Physics Hub – Service Worker 6.2.5.46 (auth, QR, attempt policy and AI proxy) */
-const VERSION = 'hv-6.2.5.51-sw-hardened';
+/* Physics Hub – Service Worker 6.2.5.51 (auth, QR, attempt policy and AI proxy) */
+const VERSION = 'hv-6.2.5.51';
 const SHELL_CACHE = 'hv-shell-' + VERSION;
 const ASSET_CACHE = 'hv-assets-' + VERSION;
 const SHELL = [
   './', './index.html',
-  './css/01-base.css?v=315c7a3b',
-  './css/02-responsive.css?v=404273b6',
-  './css/03-dark-a11y.css?v=91be8101',
-  './css/04-community.css?v=c3e37fb1',
-  './css/05-effects.css?v=6f7f5190',
-  './css/06-materials.css?v=5d66b7d9',
-  './css/07-hubs.css?v=957321dc',
-  './css/08-workspace.css?v=d7adacc2',
-  './css/09-intro.css?v=c0223db1',
-  './css/10-focus-login.css?v=be88e3b6',
-  './css/11-perf-modern.css?v=0484cb4b',
-  './css/12-smooth.css?v=94908a8d',
-  './css/13-device-adaptive.css?v=fe139b7c',
-  './css/14-exam-editor.css?v=4d263c39',
-  './css/15-question-bank.css?v=cc208928',
-  './css/16-physics-formula-library.css?v=5da56986',
-  './css/17-thcs-essay-physics-keyboard.css?v=79407637',
-  './css/18-auth-qr-ai-workflow.css?v=2b928dbb',
-  './js/core/01-boot.js?v=61796a45',
-  './js/core/02-storage-sound-theme.js?v=192c4229',
-  './js/core/03-supabase.js?v=ab832cd2',
-  './js/core/04-ai-auth.js?v=0826a720',
-  './js/core/05-ui-realtime-intro.js?v=89e1441c',
-  './js/pages/10-nav-tabs.js?v=1f52a45b',
-  './js/pages/11-student-submit.js?v=ee87fbd7',
-  './js/pages/12-teacher-assignments.js?v=86ba6b77',
-  './js/pages/13-classes-accounts.js?v=d0ed8c9e',
-  './js/pages/14-grading.js?v=6a6cf54e',
-  './js/pages/15-dashboard-khbd.js?v=98b2b7d4',
-  './js/pages/16-import-admin.js?v=a0ff5d4d',
-  './js/pages/17-library-chat.js?v=528f1f4b',
-  './js/pages/18-anticheat-exam.js?v=da4bae1b',
-  './js/pages/19-games-voice.js?v=9bec8342',
-  './js/pages/20-social.js?v=2e68673c',
-  './js/pages/21-analytics.js?v=a1dfa58e',
-  './js/pages/22-landing-init.js?v=01fc55fe',
-  './js/features/30-community.js?v=11516a54',
-  './js/features/31-feedback-pwa.js?v=a9126671',
-  './js/features/32-effects-landing.js?v=17634f2e',
-  './js/features/33-accounts-session.js?v=f0f513cb',
-  './js/features/34-materials.js?v=841b86fa',
-  './js/features/35-hubs.js?v=e9e1bd34',
-  './js/features/36-realtime-assignments.js?v=e4a6b182',
-  './js/features/37-workspace-worklog.js?v=2fdfd3d9',
-  './js/features/38-focus-timer.js?v=d49e2108',
-  './js/features/39-perf-extras.js?v=1c5ca422',
-  './js/features/40-modern-apis.js?v=bc8e8def',
-  './js/features/41-login-sync-password.js?v=64dba54a',
-  './js/features/42-gpu-bg.js?v=48d869eb',
-  './js/features/43-device-runtime.js?v=24f38187',
-  './js/features/44-motion-system.js?v=db8d4ab3',
-  './js/features/45-platform-upgrade.js?v=eb0e4cf9',
-  './js/features/46-exam-workflow.js?v=3c794e81',
-  './js/features/47-assignment-exam-sync.js?v=29ce2cb9',
-  './js/features/48-import-format-adapters.js?v=e29e6af0',
-  './js/features/49-exam-submit-queue.js?v=1823efcb',
-  './js/features/50-exam-editor-matrix-export.js?v=9821bd9e',
-  './js/features/51-audio-listening.js?v=61082e7e',
-  './js/features/52-document-intelligence.js?v=06ce0fe8',
-  './js/features/53-teacher-question-bank.js?v=0cc95972',
-  './js/features/54-cycle-aware-repair.js?v=403a9b8a',
-  './js/features/55-answer-key-context-bridge.js?v=b992f2f3',
-  './js/features/56-mtef-equation-integrity.js?v=a6ff01ef',
-  './js/features/57-physics-formula-library.js?v=3ac0995a',
-  './js/features/58-thcs-essay-physics-keyboard.js?v=b5a2022c',
-  './js/features/59-auth-qr-attempt-ai.js?v=9dab377b',
-  './js/features/60-teacher-pro-analytics.js?v=c7fe84c2',
-  './js/core/99-sw-register.js?v=ea9d0d23'
+  './css/01-base.css?v=24dfa947',
+  './css/02-responsive.css?v=f23fb384',
+  './css/03-dark-a11y.css?v=6e981a31',
+  './css/04-community.css?v=df5ee867',
+  './css/05-effects.css?v=4535cb8d',
+  './css/06-materials.css?v=ec65457f',
+  './css/07-hubs.css?v=39adb494',
+  './css/08-workspace.css?v=bf0144fc',
+  './css/09-intro.css?v=5a61154f',
+  './css/10-focus-login.css?v=c667d3f4',
+  './css/11-perf-modern.css?v=bddbb8d0',
+  './css/12-smooth.css?v=2d569543',
+  './css/13-device-adaptive.css?v=f547301b',
+  './css/14-exam-editor.css?v=6ce29dc6',
+  './css/15-question-bank.css?v=c7793830',
+  './css/16-physics-formula-library.css?v=f18a0807',
+  './css/17-thcs-essay-physics-keyboard.css?v=bda20eb6',
+  './css/18-auth-qr-ai-workflow.css?v=a79dcd31',
+  './js/core/01-boot.js?v=4deb6ea5',
+  './js/core/02-storage-sound-theme.js?v=691c941b',
+  './js/core/03-supabase.js?v=5fac5bdf',
+  './js/core/04-ai-auth.js?v=06e154ff',
+  './js/core/05-ui-realtime-intro.js?v=6fc4b184',
+  './js/pages/10-nav-tabs.js?v=5086b466',
+  './js/pages/11-student-submit.js?v=cfbc08bf',
+  './js/pages/12-teacher-assignments.js?v=fab509fd',
+  './js/pages/13-classes-accounts.js?v=c6e8a15b',
+  './js/pages/14-grading.js?v=f4a7ae0d',
+  './js/pages/15-dashboard-khbd.js?v=07793b85',
+  './js/pages/16-import-admin.js?v=fdf8bdbf',
+  './js/pages/17-library-chat.js?v=73dc79d6',
+  './js/pages/18-anticheat-exam.js?v=c3da9789',
+  './js/pages/19-games-voice.js?v=d70bfba6',
+  './js/pages/20-social.js?v=324769d9',
+  './js/pages/21-analytics.js?v=2934c597',
+  './js/pages/22-landing-init.js?v=509d1a03',
+  './js/features/30-community.js?v=6fd39a26',
+  './js/features/31-feedback-pwa.js?v=342e79af',
+  './js/features/32-effects-landing.js?v=2159fdd7',
+  './js/features/33-accounts-session.js?v=dd4e1e3e',
+  './js/features/34-materials.js?v=eccd08ef',
+  './js/features/35-hubs.js?v=99ea2c70',
+  './js/features/36-realtime-assignments.js?v=9ac0ba45',
+  './js/features/37-workspace-worklog.js?v=0ab78b4f',
+  './js/features/38-focus-timer.js?v=0088b0e7',
+  './js/features/39-perf-extras.js?v=d814ede4',
+  './js/features/40-modern-apis.js?v=6890b5fe',
+  './js/features/41-login-sync-password.js?v=a4848388',
+  './js/features/42-gpu-bg.js?v=fc26e278',
+  './js/features/43-device-runtime.js?v=a0d9ef4b',
+  './js/features/44-motion-system.js?v=eceef89a',
+  './js/features/45-platform-upgrade.js?v=fce3b28e',
+  './js/features/46-exam-workflow.js?v=e18585cb',
+  './js/features/47-assignment-exam-sync.js?v=526d5477',
+  './js/features/48-import-format-adapters.js?v=e8fd2c54',
+  './js/features/49-exam-submit-queue.js?v=13de384b',
+  './js/features/50-exam-editor-matrix-export.js?v=16146e9e',
+  './js/features/51-audio-listening.js?v=118b1790',
+  './js/features/52-document-intelligence.js?v=9b6cb53b',
+  './js/features/53-teacher-question-bank.js?v=15779f9e',
+  './js/features/54-cycle-aware-repair.js?v=390ab1c9',
+  './js/features/55-answer-key-context-bridge.js?v=d5a2c075',
+  './js/features/56-mtef-equation-integrity.js?v=960ad9d2',
+  './js/features/57-physics-formula-library.js?v=26cc0bb9',
+  './js/features/58-thcs-essay-physics-keyboard.js?v=aef6a2a2',
+  './js/features/59-auth-qr-attempt-ai.js?v=3c80aae8',
+  './js/features/60-teacher-pro-analytics.js?v=449e0ed9',
+  './js/core/99-sw-register.js?v=8e2c555f'
 ];
 const MAX_ASSETS = 80;                    // số tệp tối đa trong cache tài nguyên
 const TTL = 7 * 24 * 3600 * 1000;         // hạn dùng cache tài nguyên: 7 ngày
@@ -80,48 +80,28 @@ const NEVER_CACHE = ['supabase.co', 'supabase.in', 'generativelanguage.googleapi
 const STATIC_HOSTS = ['cdn.tailwindcss.com', 'cdnjs.cloudflare.com', 'cdn.jsdelivr.net', 'fonts.googleapis.com', 'fonts.gstatic.com'];
 
 self.addEventListener('install', function (e) {
-  e.waitUntil((async function () {
-    try {
-      const c = await caches.open(SHELL_CACHE);
-      // Precache HTML with cache:'no-store' first, then batch shell assets gently
-      await Promise.all(['./', './index.html'].map(async function (u) {
-        try {
-          const r = await fetch(u, { cache: 'no-store' });
-          if (r && r.ok) await c.put(u, r);
-        } catch (_) {}
-      }));
-      for (let i = 0; i < SHELL.length; i += 8) {
-        const batch = SHELL.slice(i, i + 8).filter(function (u) { return u !== './' && u !== './index.html'; });
-        await Promise.all(batch.map(function (u) {
-          return fetch(u, { cache: 'no-cache' }).then(function (r) {
-            if (r && r.ok) return c.put(u, r);
-          }).catch(function () {});
-        }));
-      }
-    } catch (_) {}
-    await self.skipWaiting();
-  })());
+  e.waitUntil(
+    caches.open(SHELL_CACHE).then(function (c) {
+      return Promise.all(SHELL.map(function (u) { return c.add(u).catch(function () {}); }));
+    }).then(function () { return self.skipWaiting(); })
+  );
 });
 
 self.addEventListener('activate', function (e) {
   e.waitUntil((async function () {
     const keys = await caches.keys();
     await Promise.all(keys.filter(function (k) {
-      return k !== SHELL_CACHE && k !== ASSET_CACHE;
+      return (k.indexOf('hv-shell-') === 0 && k !== SHELL_CACHE) || (k.indexOf('hv-assets-') === 0 && k !== ASSET_CACHE);
     }).map(function (k) { return caches.delete(k); }));
-    if (self.registration.navigationPreload) { try { await self.registration.navigationPreload.disable(); } catch (_) {} }
+    if (self.registration.navigationPreload) { try { await self.registration.navigationPreload.enable(); } catch (_) {} }
     await self.clients.claim();
-    try {
-      const cs = await self.clients.matchAll({ type: 'window', includeUncontrolled: true });
-      cs.forEach(function (client) { client.postMessage({ t: 'sw-updated', version: VERSION }); });
-    } catch (_) {}
   })());
 });
 
 self.addEventListener('message', function (e) {
   const d = e.data;
   if (d === 'SKIP_WAITING') self.skipWaiting();
-  else if (d === 'CLEAR_CACHES') e.waitUntil(caches.keys().then(function (ks) { return Promise.all(ks.map(function (k) { return caches.delete(k); })); }));
+  else if (d === 'CLEAR_CACHES') e.waitUntil(caches.keys().then(function (ks) { return Promise.all(ks.filter(function (k) { return k.indexOf('hv-shell-') === 0 || k.indexOf('hv-assets-') === 0; }).map(function (k) { return caches.delete(k); })); }));
   else if (d === 'TRIM') e.waitUntil(trim(ASSET_CACHE, MAX_ASSETS));
 });
 
@@ -174,15 +154,13 @@ self.addEventListener('fetch', function (e) {
   if (url.protocol !== 'http:' && url.protocol !== 'https:') return;
   if (NEVER_CACHE.some(function (h) { return url.hostname.indexOf(h) !== -1; })) return;
 
-  // Trang HTML: luôn bypass HTTP cache (no-store) để nhận bản mới nhất ngay, mất mạng mới dùng cache
-  if (req.mode === 'navigate' || (url.origin === self.location.origin && (url.pathname === '/' || /\/index\.html$/i.test(url.pathname)))) {
+  // Trang HTML: mạng trước (có Navigation Preload), mất mạng mới dùng cache
+  if (req.mode === 'navigate') {
     e.respondWith((async function () {
       try {
-        const res = await fetch(new Request(req.url, { cache: 'no-store', credentials: 'same-origin' }));
-        if (res && res.ok) {
-          const c1 = res.clone(), c2 = res.clone();
-          caches.open(SHELL_CACHE).then(function (c) { c.put('./', c1); c.put('./index.html', c2); }).catch(function () {});
-        }
+        const pre = await e.preloadResponse;
+        const res = pre || await fetch(req);
+        if (res && res.ok) { const copy = res.clone(); caches.open(SHELL_CACHE).then(function (c) { c.put('./', copy); }); }
         return res;
       } catch (_) {
         return streamResponse((await caches.match(req)) || (await caches.match('./')) || (await caches.match('./index.html')));
@@ -224,9 +202,9 @@ self.addEventListener('fetch', function (e) {
     return;
   }
 
-  // Tệp cùng origin khác (không có ?v=): mạng trước với no-store
+  // Tệp cùng origin khác: mạng trước
   if (url.origin === self.location.origin) {
-    e.respondWith(fetch(req, { cache: 'no-store' }).then(function (res) {
+    e.respondWith(fetch(req).then(function (res) {
       if (res && res.ok) { const copy = res.clone(); caches.open(SHELL_CACHE).then(function (c) { c.put(req, copy); }); }
       return res;
     }).catch(function () { return caches.match(req); }));
