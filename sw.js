@@ -1,5 +1,5 @@
 /* Physics Hub – Service Worker 6.2.5.46 (auth, QR, attempt policy and AI proxy) */
-const VERSION = 'hv-6.2.5.47-scale1';
+const VERSION = 'hv-6.2.5.48-tk-fix';
 const SHELL_CACHE = 'hv-shell-' + VERSION;
 const ASSET_CACHE = 'hv-assets-' + VERSION;
 const SHELL = [
@@ -30,7 +30,7 @@ const SHELL = [
   './js/pages/10-nav-tabs.js?v=1f52a45b',
   './js/pages/11-student-submit.js?v=ee87fbd7',
   './js/pages/12-teacher-assignments.js?v=86ba6b77',
-  './js/pages/13-classes-accounts.js?v=b96c4234',
+  './js/pages/13-classes-accounts.js?v=d0ed8c9e',
   './js/pages/14-grading.js?v=6a6cf54e',
   './js/pages/15-dashboard-khbd.js?v=98b2b7d4',
   './js/pages/16-import-admin.js?v=a0ff5d4d',
@@ -57,7 +57,7 @@ const SHELL = [
   './js/features/44-motion-system.js?v=db8d4ab3',
   './js/features/45-platform-upgrade.js?v=eb0e4cf9',
   './js/features/46-exam-workflow.js?v=3c794e81',
-  './js/features/47-assignment-exam-sync.js?v=a877f606',
+  './js/features/47-assignment-exam-sync.js?v=29ce2cb9',
   './js/features/48-import-format-adapters.js?v=e29e6af0',
   './js/features/49-exam-submit-queue.js?v=1823efcb',
   './js/features/50-exam-editor-matrix-export.js?v=9821bd9e',
@@ -69,7 +69,7 @@ const SHELL = [
   './js/features/56-mtef-equation-integrity.js?v=a6ff01ef',
   './js/features/57-physics-formula-library.js?v=3ac0995a',
   './js/features/58-thcs-essay-physics-keyboard.js?v=b5a2022c',
-  './js/features/59-auth-qr-attempt-ai.js?v=a7a351fc',
+  './js/features/59-auth-qr-attempt-ai.js?v=970466cd',
   './js/features/60-teacher-pro-analytics.js?v=c7fe84c2',
   './js/core/99-sw-register.js?v=315273b9'
 ];
