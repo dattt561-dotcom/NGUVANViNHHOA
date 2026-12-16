@@ -33,12 +33,12 @@ document.addEventListener('DOMContentLoaded',async()=>{
     try { renderRubricSliders(); } catch(e) {}
     try { switchLibTab('exam'); } catch(e) {}
     try { loadSidebarState(); } catch(e) {}
-    try { if(!SupabaseDB.client) SupabaseDB.init(); SupabaseDB.startRealtime(); } catch(e) {}
+    try { if(!SupabaseDB.client) SupabaseDB.init(); if(typeof currentUser!=='undefined'&&currentUser) SupabaseDB.startRealtime(); } catch(e) {}
     try { refreshGeminiUI(); } catch(e) {}
     try { refreshSupabaseUI(); } catch(e) {}
     try { runIntroAnimation(); } catch(e) { console.error('intro:', e); }
     setTimeout(handleUrlParams, 3400);
-    window.addEventListener('online',()=>{const s=document.getElementById('pwaStatus');if(s){s.classList.remove('offline');s.classList.add('online');document.getElementById('pwaStatusText').innerText='Có Internet';}try{SupabaseDB.connectionState='checking';SupabaseDB.syncFromCloud().then(function(){try{SupabaseDB.renderAll();}catch(_){};});SupabaseDB.startRealtime();}catch(_){} });
+    window.addEventListener('online',()=>{const s=document.getElementById('pwaStatus');if(s){s.classList.remove('offline');s.classList.add('online');document.getElementById('pwaStatusText').innerText='Có Internet';}try{if(typeof currentUser!=='undefined'&&currentUser){SupabaseDB.connectionState='checking';SupabaseDB.syncFromCloud().then(function(){try{SupabaseDB.renderAll();}catch(_){};});SupabaseDB.startRealtime();}}catch(_){} });
     window.addEventListener('offline',()=>{const s=document.getElementById('pwaStatus');if(s){s.classList.add('offline');document.getElementById('pwaStatusText').innerText='Mất Internet';}try{SupabaseDB.connectionState='offline';updateCloudStatusBadge();}catch(_){} });
     if (!new URLSearchParams(location.search).get('portal')) {
         const pp = document.getElementById('portalPage');

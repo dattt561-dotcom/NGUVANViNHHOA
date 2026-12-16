@@ -97,45 +97,86 @@ async function handleStudentSubmitHomework(e){
         }
     };
     let pendingSync = false, okSub = false;
+    const slimAttachments = (Array.isArray(newSub.attachments) ? newSub.attachments : []).map(function (att) {
+        if (!att || typeof att !== 'object') return null;
+        const out = { name: String(att.name || '').slice(0, 160), type: String(att.type || ''), size: Number(att.size) || 0 };
+        if (att.bucket && att.path) { out.bucket = att.bucket; out.path = att.path; }
+        else if (att.url) { out.url = att.url; }
+        else if (typeof att.dataUrl === 'string' && att.dataUrl.length <= 140000) { out.dataUrl = att.dataUrl; }
+        return out;
+    }).filter(Boolean);
     const runnerPayload = {
-        id: newSub.id, assignment_id: newSub.assignmentId,
-        content: newSub.content, type: newSub.type, topic: newSub.topic,
-        attachments: newSub.attachments, mcqAnswers: newSub.mcqAnswers
+        id: newSub.id,
+        assignment_id: newSub.assignmentId,
+        student_id: newSub.studentId || currentUser?.studentId || null,
+        class_id: newSub.classId || currentClassIdForUser || null,
+        content: newSub.content,
+        type: newSub.type,
+        topic: newSub.topic,
+        attachments: slimAttachments,
+        mcqAnswers: newSub.mcqAnswers
     };
-    if (isRunnerExam && typeof navigator !== 'undefined' && navigator.onLine === false) {
+    const enqueueToLocalSafeQueue = async function () {
         if (typeof window.hvEnqueueExamSubmission !== 'function') {
             showToast('Không có kho đồng bộ ngoại tuyến. Hãy giữ phòng thi mở và kết nối Internet rồi nộp lại.', 'error');
             return false;
         }
         try {
-            await window.hvEnqueueExamSubmission(runnerPayload, { title: assignmentForGrade.title || assignmentForGrade.topic || '' });
+            await window.hvEnqueueExamSubmission(runnerPayload, { title: assignmentForGrade?.title || assignmentForGrade?.topic || '' });
             pendingSync = true;
             okSub = true;
+            if (typeof window.hvScheduleExamQueueRetry === 'function') window.hvScheduleExamQueueRetry(300);
+            return true;
         } catch (queueError) {
             showToast('Chưa thể giữ bài ngoại tuyến an toàn: ' + String(queueError && queueError.message || queueError).slice(0, 180), 'error');
             return false;
         }
-    } else {
-        okSub = await SupabaseDB.commit(async function(){
-            if (isRunnerExam && SupabaseDB.client && typeof SupabaseDB.client.rpc === 'function') {
+    };
+    if (isRunnerExam && typeof navigator !== 'undefined' && navigator.onLine === false) {
+        if (!(await enqueueToLocalSafeQueue())) return false;
+    } else if (isRunnerExam && SupabaseDB.client && typeof SupabaseDB.client.rpc === 'function') {
+        const invokeGradeRpc = async function () {
+            const runOnce = async function () {
                 const { data, error } = await SupabaseDB.client.rpc('hv_grade_and_submit', {
                     p_token: currentUser?.sessionToken || null,
                     p_payload: runnerPayload
                 });
-                if (error) {
-                    const missing = error.code === 'PGRST202' || error.code === '42883' || /hv_grade_and_submit|could not find the function|schema cache|does not exist/i.test(String(error.message || error.details || ''));
-                    if (!missing) throw error;
-                    gradeRpcUnavailable = true;
-                    await saveLegacySubmission();
-                } else {
-                    if (!data || data.ok !== true) throw new Error('Máy chủ không xác nhận kết quả chấm và lưu bài.');
-                    serverGrade = data;
-                    gradeRpcUsed = true;
-                }
-            } else {
-                await saveLegacySubmission();
+                if (error) throw error;
+                return data;
+            };
+            if (typeof window.hvWithRetryBackoff === 'function') {
+                return await window.hvWithRetryBackoff(runOnce, { maxRetries: 1, timeoutMs: 10000 });
             }
-        });
+            return await Promise.race([
+                runOnce(),
+                new Promise(function (_, reject) { setTimeout(function () { reject(new Error('Quá thời gian 10s khi nộp bài')); }, 10000); })
+            ]);
+        };
+        try {
+            const data = await invokeGradeRpc();
+            if (!data || data.ok !== true) throw new Error('Máy chủ không xác nhận kết quả chấm và lưu bài.');
+            serverGrade = data;
+            gradeRpcUsed = true;
+            okSub = true;
+        } catch (rpcError) {
+            const missing = rpcError && (rpcError.code === 'PGRST202' || rpcError.code === '42883' || /hv_grade_and_submit|could not find the function|schema cache|does not exist/i.test(String(rpcError.message || rpcError.details || '')));
+            if (missing) {
+                gradeRpcUnavailable = true;
+                okSub = await SupabaseDB.commit(saveLegacySubmission);
+            } else {
+                const retryable = typeof window.hvIsRetryableNetworkError === 'function'
+                    ? window.hvIsRetryableNetworkError(rpcError)
+                    : /429|502|503|504|timeout|timed out|quá thời gian|network|fetch|abort/i.test(String(rpcError && (rpcError.message || rpcError.status || rpcError.code) || ''));
+                if (retryable && typeof window.hvEnqueueExamSubmission === 'function') {
+                    if (!(await enqueueToLocalSafeQueue())) return false;
+                } else {
+                    showToast('Lỗi nộp bài: ' + String(rpcError && (rpcError.message || rpcError.details) || rpcError).slice(0, 180), 'error');
+                    return false;
+                }
+            }
+        }
+    } else {
+        okSub = await SupabaseDB.commit(saveLegacySubmission);
     }
     if(!okSub) return false;
     if (pendingSync) {
@@ -173,7 +214,7 @@ async function handleStudentSubmitHomework(e){
     if(!submittedFromRunner)hvClearStudentAssignmentContext();
     renderMySubmissionsList();
     if (pendingSync) {
-        showToast('Bài đã được giữ an toàn trên thiết bị và đang chờ đồng bộ. Chưa được tính là đã nộp cho tới khi Supabase xác nhận.', 'warning');
+        showToast('Đã lưu bài an toàn trên máy, hệ thống đang tự gửi lại...', 'warning');
     } else {
         showToast(gradeRpcUnavailable?'Đã lưu bài. Cần áp dụng migration server grading để chấm tự động và mở chức năng xem lại.':'Nộp thành công!','success');
         if(window.confetti)confetti({particleCount:80,spread:80,origin:{y:.7}});

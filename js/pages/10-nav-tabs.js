@@ -61,5 +61,13 @@ function switchTab(tabId){
     const map={ submit:prepareStudentSubmit, submissions:()=>{populateClassFilterDropdowns();renderSubmissionsTable();}, dashboard:()=>{populateClassFilterDropdowns();renderDashboard();}, students:()=>{populateClassFilterDropdowns();renderStudentTable();}, rubric:()=>{populateStudentDropdowns();loadStudentRubricData();}, settings:()=>{updateUserUI();refreshGeminiUI();refreshSupabaseUI();updateSoundUI();updateMusicUI();if(typeof updateThemeUI==='function')updateThemeUI();}, assignments:()=>isTeacherRole()?(populateClassFilterDropdowns(),renderAssignments()):renderStudentAssignmentsFiltered(), classes:renderClasses, library:renderLibrary, materials:renderMaterials, worklog:()=>renderWorkLog(true), discussion:()=>{loadDiscussionFromStorage();loadChatFromStorage();switchDiscTab(discTab);}, rewards:renderRewards, teachers:renderTeachersManagement, feedback:()=>renderFeedbackAdmin(true), schedule:renderAdminSchedule, overview:renderAdminOverview, macro:renderMacroReport, history:renderGradeHistory, khbd:renderKHBDList, call:initCallPanel, import:()=>{populateClassFilterDropdowns();populateImportClassSelect();}, 'parent-view':refreshParentView, mindmap:()=>setTimeout(renderMindmap,200), flashcards:renderFlashcards, creative:renderCreative, kahoot:renderKahootLeaderboard, annotation:renderAnnotation, trends:()=>setTimeout(renderTrends,200), hocba:()=>setTimeout(renderHocBa,200), gdpt:()=>setTimeout(renderGdptRadar,200), voice:()=>{if(typeof updateVoiceSample==='function')updateVoiceSample();}, 'student-results':renderStudentAttemptHistory };
     if(map[tabId])map[tabId]();
     if(tabId==='gdpt')applyGdptStudentRestriction();
+    try{
+        const lazyMap = { materials:['materials'], discussion:['discussions','chat_messages'], rewards:['rewards'], history:['grade_history'], 'student-results':['grade_history'], schedule:['schedule'], feedback:['feedback'] };
+        if(lazyMap[tabId] && typeof SupabaseDB!=='undefined' && typeof SupabaseDB.ensureLazyTables==='function'){
+            SupabaseDB.ensureLazyTables(lazyMap[tabId]).then(function(ok){
+                if(ok && map[tabId]) try{ map[tabId](); }catch(_){}
+            }).catch(function(){});
+        }
+    }catch(_){}
 }
 
