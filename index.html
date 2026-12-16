@@ -72,7 +72,7 @@ tailwind.config = {
 <link rel="stylesheet" href="css/16-physics-formula-library.css?v=f18a0807">
 <link rel="stylesheet" href="css/17-thcs-essay-physics-keyboard.css?v=bda20eb6">
 <link rel="stylesheet" href="css/18-auth-qr-ai-workflow.css?v=a79dcd31">
-<meta name="hv-version" content="6.2.5.49">
+<meta name="hv-version" content="6.2.5.50">
 <!-- hv-compat: const HV_VERSION='6.2.5.45'; (giữ dòng này để các tab đang mở bản cũ nhận ra có bản mới) -->
 
 <script type="speculationrules">{"prefetch":[{"source":"document","where":{"href_matches":"/*"},"eagerness":"moderate"}]}</script>
@@ -656,6 +656,7 @@ tailwind.config = {
     <div class="space-y-3 pt-4 border-t border-ink-100">
         <div id="cloudStatusBadge" class="text-[10px] font-bold px-2 py-1"></div>
         <div class="sound-toggle" onclick="toggleSound(event)" id="soundToggleApp"><div class="sound-icon"><i class="fa-solid fa-volume-high text-sm" id="soundIconApp"></i></div><span class="text-xs font-bold" id="soundLabelApp">Âm thanh</span></div>
+        <button type="button" onclick="window.hvReloadFresh&&window.hvReloadFresh()" class="w-full btn-ghost text-cyan-700 border border-cyan-200 bg-cyan-50/60 hover:bg-cyan-100 text-[11px] font-bold py-2 px-3 rounded-xl flex items-center justify-center gap-1.5"><i class="fa-solid fa-arrows-rotate"></i><span>Cập nhật phiên bản mới</span></button>
         <div id="teacherBackupControls" class="space-y-2 teacher-backup-full"><div class="grid grid-cols-2 gap-2"><button onclick="backupSystemData()" class="btn-ghost text-ink-700 text-[11px] font-bold py-2 rounded-lg flex items-center justify-center gap-1.5"><i class="fa-solid fa-download text-cyan-600"></i> Export</button><label class="btn-ghost text-ink-700 text-[11px] font-bold py-2 rounded-lg flex items-center justify-center gap-1.5 cursor-pointer"><i class="fa-solid fa-upload text-emerald-500"></i> Import<input type="file" accept=".json" class="hidden" onchange="restoreSystemData(event)"></label></div></div>
         <div class="bg-paper-50 rounded-2xl p-3 flex items-center justify-between border border-ink-100 sidebar-user-row">
             <div class="flex items-center space-x-2.5 overflow-hidden sidebar-user-info min-w-0"><div id="userAvatar" class="w-9 h-9 rounded-full bg-gradient-to-tr from-cyan-500 to-emerald-500 text-white flex items-center justify-center font-bold text-xs shrink-0">GV</div><div class="overflow-hidden min-w-0"><p id="userNameDisplay" class="text-xs font-bold truncate">GV</p><p id="userEmailDisplay" class="text-[10px] text-ink-500 truncate">email</p></div></div>
@@ -665,7 +666,7 @@ tailwind.config = {
 </aside>
 <header class="md:hidden bg-white/90 backdrop-blur-xl border-b border-ink-100 p-4 flex justify-between items-center sticky top-0 z-30 no-print">
     <div class="flex items-center space-x-2.5"><div class="bg-gradient-to-tr from-cyan-600 to-emerald-500 text-white p-2 rounded-xl text-sm"><i class="fa-solid fa-atom"></i></div><div><span class="hero-title font-black text-base tracking-tight block leading-none">Physics Hub</span><span class="text-[8px] font-bold text-cyan-700 tracking-widest">VĨNH HÒA</span></div></div>
-    <div class="flex items-center gap-2"><button onclick="switchTab('call')" class="text-emerald-600 p-2 text-sm"><i class="fa-solid fa-video"></i></button><button id="editTeacherNameBtnMobile" type="button" onclick="openTeacherNameEditor()" title="Đổi tên hiển thị" aria-label="Đổi tên giáo viên" class="text-cyan-700 p-2 text-sm hidden"><i class="fa-solid fa-user-pen"></i></button><button onclick="switchTab('settings')" class="text-ink-500 p-2 text-sm"><i class="fa-solid fa-gear"></i></button><button onclick="handleLogout()" class="text-cyan-600 p-2 text-sm"><i class="fa-solid fa-right-from-bracket"></i></button></div>
+    <div class="flex items-center gap-2"><button onclick="switchTab('call')" class="text-emerald-600 p-2 text-sm"><i class="fa-solid fa-video"></i></button><button id="editTeacherNameBtnMobile" type="button" onclick="openTeacherNameEditor()" title="Đổi tên hiển thị" aria-label="Đổi tên giáo viên" class="text-cyan-700 p-2 text-sm hidden"><i class="fa-solid fa-user-pen"></i></button><button type="button" onclick="window.hvReloadFresh&&window.hvReloadFresh()" title="Cập nhật web" aria-label="Cập nhật web" class="text-cyan-700 p-2 text-sm"><i class="fa-solid fa-arrows-rotate"></i></button><button onclick="switchTab('settings')" class="text-ink-500 p-2 text-sm"><i class="fa-solid fa-gear"></i></button><button onclick="handleLogout()" class="text-cyan-600 p-2 text-sm"><i class="fa-solid fa-right-from-bracket"></i></button></div>
 </header>
 <nav class="md:hidden fixed bottom-0 left-0 right-0 bg-white/95 backdrop-blur-xl border-t border-ink-100 flex justify-around p-2 z-40 no-print overflow-x-auto" id="mobileNav"></nav>
 <main class="flex-1 p-4 md:p-8 mb-16 md:mb-0 max-w-7xl mx-auto w-full overflow-y-auto">
@@ -973,7 +974,7 @@ tailwind.config = {
                 <div class="flex justify-end gap-2"><button type="button" onclick="testSupabaseConfig()" class="btn-ghost text-xs font-bold px-4 py-2 rounded-xl"><i class="fa-solid fa-vial mr-1"></i>Test</button><button type="button" onclick="saveSupabaseConfig()" class="btn-primary text-xs font-bold px-5 py-2.5 rounded-xl"><i class="fa-solid fa-floppy-disk mr-1"></i>Lưu</button></div>
             </div>
         </div>
-        <div class="space-y-4"><div class="glass-card rounded-3xl p-5"><h3 class="font-bold text-xs uppercase mb-3"><i class="fa-solid fa-right-from-bracket text-ink-500 mr-1"></i> Phiên</h3><button onclick="handleLogout()" class="w-full bg-gradient-to-r from-rose-500 to-red-600 text-white font-bold text-xs py-2.5 px-3 rounded-xl"><i class="fa-solid fa-power-off mr-1"></i>Đăng xuất</button></div></div>
+        <div class="space-y-4"><div class="glass-card rounded-3xl p-5"><h3 class="font-bold text-xs uppercase mb-3"><i class="fa-solid fa-right-from-bracket text-ink-500 mr-1"></i> Phiên</h3><button type="button" onclick="window.hvReloadFresh&&window.hvReloadFresh()" class="w-full mb-2 bg-gradient-to-r from-cyan-600 to-teal-600 text-white font-bold text-xs py-2.5 px-3 rounded-xl"><i class="fa-solid fa-arrows-rotate mr-1"></i>Cập nhật phiên bản mới</button><button onclick="handleLogout()" class="w-full bg-gradient-to-r from-rose-500 to-red-600 text-white font-bold text-xs py-2.5 px-3 rounded-xl"><i class="fa-solid fa-power-off mr-1"></i>Đăng xuất</button></div></div>
     </div>
 </section>
 

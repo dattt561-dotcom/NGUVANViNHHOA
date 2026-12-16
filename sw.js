@@ -1,5 +1,5 @@
 /* Physics Hub – Service Worker 6.2.5.46 (auth, QR, attempt policy and AI proxy) */
-const VERSION = 'hv-6.2.5.49-unlink-all';
+const VERSION = 'hv-6.2.5.50-update-btn';
 const SHELL_CACHE = 'hv-shell-' + VERSION;
 const ASSET_CACHE = 'hv-assets-' + VERSION;
 const SHELL = [
@@ -51,7 +51,7 @@ const SHELL = [
   './js/features/38-focus-timer.js?v=d49e2108',
   './js/features/39-perf-extras.js?v=1c5ca422',
   './js/features/40-modern-apis.js?v=bc8e8def',
-  './js/features/41-login-sync-password.js?v=ab4615c3',
+  './js/features/41-login-sync-password.js?v=64dba54a',
   './js/features/42-gpu-bg.js?v=48d869eb',
   './js/features/43-device-runtime.js?v=24f38187',
   './js/features/44-motion-system.js?v=db8d4ab3',
@@ -71,7 +71,7 @@ const SHELL = [
   './js/features/58-thcs-essay-physics-keyboard.js?v=b5a2022c',
   './js/features/59-auth-qr-attempt-ai.js?v=9dab377b',
   './js/features/60-teacher-pro-analytics.js?v=c7fe84c2',
-  './js/core/99-sw-register.js?v=315273b9'
+  './js/core/99-sw-register.js?v=28974117'
 ];
 const MAX_ASSETS = 80;                    // số tệp tối đa trong cache tài nguyên
 const TTL = 7 * 24 * 3600 * 1000;         // hạn dùng cache tài nguyên: 7 ngày
