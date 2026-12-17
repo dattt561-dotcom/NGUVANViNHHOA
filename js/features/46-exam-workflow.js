@@ -67,10 +67,11 @@
       show_answer_mode: val('assignmentShowAnswerMode', 'never'),
       answer_threshold: num('assignmentAnswerThreshold', 5, 0, 10),
       mcq_scoring_mode: val('assignmentMcqScoringMode', 'all_or_nothing'),
+      tf_scoring_mode: val('assignmentTfScoringMode', 'progressive_01_025_05_1'),
       hide_wrong_answer_key: checked('assignmentHideWrongAnswerKey', true),
       shuffle_questions: checked('assignmentShuffleQuestions', false),
       shuffle_options: checked('assignmentShuffleOptions', false),
-      tf_progressive: [0, 0.10, 0.25, 0.50, 1.00]
+      tf_progressive: [0,1,2,3,4].map(function (index) { var el = byId('assignmentTfProgressive' + index); var fallback = Array.isArray(window.__hvTFProgressive) && window.__hvTFProgressive.length === 5 ? window.__hvTFProgressive[index] : [0,0.10,0.25,0.50,1.00][index]; var value = el ? Number(el.value) : Number(fallback); return Number.isFinite(value) ? Math.max(0, Math.min(1, value)) : 0; })
     };
   };
 
@@ -87,6 +88,10 @@
     setValue('assignmentShowAnswerMode', config.show_answer_mode || config.showAnswerMode || 'never');
     setValue('assignmentAnswerThreshold', config.answer_threshold != null ? config.answer_threshold : (config.answerThreshold != null ? config.answerThreshold : 5));
     setValue('assignmentMcqScoringMode', config.mcq_scoring_mode || config.mcqScoringMode || 'all_or_nothing');
+    setValue('assignmentTfScoringMode', config.tf_scoring_mode || config.tfScoringMode || 'progressive_01_025_05_1');
+    var progressive = Array.isArray(config.tf_progressive) && config.tf_progressive.length === 5 ? config.tf_progressive : [0, 0.10, 0.25, 0.50, 1.00];
+    window.__hvTFProgressive = progressive.map(function (value) { var n = Number(value); return Number.isFinite(n) ? Math.max(0, Math.min(1, n)) : 0; });
+    window.__hvTFProgressive.forEach(function (value, index) { setValue('assignmentTfProgressive' + index, value); });
     setCheck('assignmentHideWrongAnswerKey', config.hide_wrong_answer_key != null ? config.hide_wrong_answer_key : (config.hideWrongAnswerKey != null ? config.hideWrongAnswerKey : true));
     setCheck('assignmentShuffleQuestions', config.shuffle_questions != null ? config.shuffle_questions : config.shuffleQuestions);
     setCheck('assignmentShuffleOptions', config.shuffle_options != null ? config.shuffle_options : config.shuffleOptions);
@@ -98,7 +103,7 @@
   if (typeof oldOpenAdd === 'function') {
     window.openAddAssignmentModal = function () {
       var result = oldOpenAdd.apply(this, arguments);
-      window.hvExamWorkflowApplyForm({ max_attempts: 1, show_score_mode: 'after_attempt', show_answer_mode: 'never', hide_wrong_answer_key: true, mcq_scoring_mode: 'all_or_nothing', attempt_score_mode: 'highest' });
+      window.hvExamWorkflowApplyForm({ max_attempts: 1, show_score_mode: 'after_attempt', show_answer_mode: 'never', hide_wrong_answer_key: true, mcq_scoring_mode: 'all_or_nothing', tf_scoring_mode: 'progressive_01_025_05_1', attempt_score_mode: 'highest' });
       return result;
     };
   }
@@ -283,6 +288,59 @@
     }
   };
   window.hvExportExamCTTSelectedAssignment = function () { return window.hvExportExamCTT(selectedAssignmentId()); };
+
+  window.hvShowExamPerformanceSummary = async function (assignmentId) {
+    try {
+      var id = String(assignmentId || selectedAssignmentId());
+      if (!id) { window.showToast && window.showToast('Hãy chọn bài thi trước.', 'info'); return false; }
+      var rows = await window.hvTeacherGetAssignmentGrades(id);
+      var assignment = assignments().find(function (a) { return String(a.id) === id; });
+      var valid = rows.filter(function (r) { return r && r.score != null && Number.isFinite(Number(r.score)); });
+      var values = valid.map(function (r) { return Number(r.score); });
+      var average = values.length ? values.reduce(function (a, b) { return a + b; }, 0) / values.length : null;
+      var min = values.length ? Math.min.apply(null, values) : null;
+      var max = values.length ? Math.max.apply(null, values) : null;
+      var roster = [];
+      try { if (typeof window.getStudentsByClass === 'function' && assignment) roster = window.getStudentsByClass(assignment.classId) || []; } catch (_) {}
+      if (!roster.length && assignment && Array.isArray(window.studentsData)) roster = window.studentsData.filter(function (s) { return String(s.classId || s.class_id) === String(assignment.classId); });
+      var submittedIds = new Set(rows.map(function (r) { return String(r.student_id || r.studentId || ''); }));
+      (window.submissionsData || []).filter(function (s) { return String(s.assignmentId || s.assignment_id) === id; }).forEach(function (s) { submittedIds.add(String(s.studentId || s.student_id || '')); });
+      var missing = roster.filter(function (st) { return !submittedIds.has(String(st.id || st.studentId || st.student_id || '')); });
+      var ctt = window.hvComputeExamCTT ? window.hvComputeExamCTT(rows) : [];
+      var hardest = ctt.slice().sort(function (a, b) { return Number(a.p_value) - Number(b.p_value); }).slice(0, 8);
+      var root = document.getElementById('hvExamPerformanceSummary');
+      if (!root) { root = document.createElement('div'); root.id = 'hvExamPerformanceSummary'; root.style.cssText = 'position:fixed;inset:0;z-index:2147483000;background:rgba(10,24,35,.68);display:flex;align-items:center;justify-content:center;padding:12px;'; document.body.appendChild(root); }
+      root.innerHTML = '<section style="width:min(850px,100%);max-height:92dvh;overflow:auto;background:#fff;border-radius:16px;padding:16px;color:#173548;box-shadow:0 20px 70px rgba(0,0,0,.3)"><header style="display:flex;justify-content:space-between;gap:10px;align-items:center"><div><b style="font-size:15px">'+escape(assignment && (assignment.title || assignment.topic) || 'Phân tích bài thi')+'</b><p style="font-size:10px;color:#67808d;margin:4px 0 0">Thống kê từ điểm server đã tải · '+valid.length+' bài có điểm</p></div><button type="button" data-hv-close-summary style="border:1px solid #d6e2e8;border-radius:9px;padding:8px 11px">Đóng</button></header><div style="display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px;margin:14px 0"><div style="background:#edf8f4;padding:12px;border-radius:10px"><small>Điểm trung bình</small><b style="display:block;font-size:22px">'+(average==null?'—':average.toFixed(2))+'</b></div><div style="background:#eef5fb;padding:12px;border-radius:10px"><small>Điểm cao nhất</small><b style="display:block;font-size:22px">'+(max==null?'—':max.toFixed(2))+'</b></div><div style="background:#fff5ed;padding:12px;border-radius:10px"><small>Điểm thấp nhất</small><b style="display:block;font-size:22px">'+(min==null?'—':min.toFixed(2))+'</b></div></div><h3 style="font-size:12px;font-weight:900;margin:14px 0 7px">Câu có tỷ lệ trả lời đúng thấp nhất</h3><div style="display:grid;gap:5px">'+(hardest.length?hardest.map(function(q){var incorrect=100*(1-Number(q.p_value));return '<div style="display:grid;grid-template-columns:70px 1fr 60px;gap:8px;align-items:center;font-size:10px"><b>'+escape(q.question)+'</b><div style="height:8px;background:#e8eef1;border-radius:99px;overflow:hidden"><span style="display:block;height:100%;width:'+Math.max(0,Math.min(100,incorrect))+'%;background:#d97757"></span></div><span style="text-align:right">Sai '+incorrect.toFixed(1)+'%</span></div>';}).join(''):'<p style="font-size:10px;color:#778b95">Chưa đủ dữ liệu câu hỏi để phân tích.</p>')+'</div><h3 style="font-size:12px;font-weight:900;margin:16px 0 7px">Học sinh chưa nộp ('+missing.length+')</h3><div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(180px,1fr));gap:6px">'+(missing.length?missing.map(function(st){return '<div style="background:#fff8eb;border:1px solid #f1ddb4;padding:8px;border-radius:8px;font-size:10px"><b>'+escape(st.name||st.student_name||'Học sinh')+'</b><small style="display:block;color:#778b95">'+escape(st.id||st.studentId||st.student_id||'')+'</small></div>';}).join(''):'<p style="font-size:10px;color:#15805d">Không còn học sinh trong roster chưa nộp.</p>')+'</div></section>';
+      root.onclick = function (event) { if (event.target === root || event.target.closest('[data-hv-close-summary]')) root.remove(); };
+      return { average: average, highest: max, lowest: min, missing: missing, hardest: hardest };
+    } catch (error) {
+      window.showToast && window.showToast('Không tạo được thống kê: ' + String(error.message || error).slice(0, 180), 'error');
+      return false;
+    }
+  };
+  window.hvExportExamResultsSelectedAssignment = async function (assignmentId) {
+    try {
+      var id = String(assignmentId || selectedAssignmentId());
+      if (!id) { window.showToast && window.showToast('Hãy chọn bài thi để xuất bảng điểm.', 'info'); return false; }
+      var rows = await window.hvTeacherGetAssignmentGrades(id);
+      if (!rows.length) { window.showToast && window.showToast('Bài thi chưa có bài nộp.', 'info'); return false; }
+      var gradeRows = [['Họ tên','Mã học sinh','Lớp','Trạng thái','Điểm / 10','Điểm thô','Thời điểm nộp']].concat(rows.map(function(r){return [r.student_name||'',r.student_id||'',r.class_id||'',r.status||'',r.score==null?'':Number(r.score),r.earned_score==null?'':Number(r.earned_score),r.created_at||''];}));
+      var assignment = assignments().find(function(a){return String(a.id)===id;});
+      var roster = [];try{if(assignment&&typeof window.getStudentsByClass==='function')roster=window.getStudentsByClass(assignment.classId)||[];}catch(_){}
+      var submitted = new Set(rows.map(function(r){return String(r.student_id||'');}));
+      var missingRows = [['Họ tên','Mã học sinh','Lớp']].concat(roster.filter(function(st){return !submitted.has(String(st.id||st.studentId||st.student_id||''));}).map(function(st){return [st.name||st.student_name||'',st.id||st.studentId||st.student_id||'',st.classId||st.class_id||''];}));
+      var base = 'PHYSICS_HUB_BANG_DIEM_'+id.replace(/[^a-z0-9_-]/gi,'_');
+      if (!window.XLSX && typeof hvEnsure === 'function') { try { await hvEnsure('xlsx'); } catch (_) {} }
+      if (window.XLSX && window.XLSX.utils && typeof window.XLSX.writeFile === 'function') {
+        var wb=window.XLSX.utils.book_new(),ws=window.XLSX.utils.aoa_to_sheet(gradeRows),wm=window.XLSX.utils.aoa_to_sheet(missingRows);
+        ws['!cols']=[{wch:28},{wch:20},{wch:18},{wch:16},{wch:12},{wch:12},{wch:24}];
+        window.XLSX.utils.book_append_sheet(wb,ws,'Bang_diem');window.XLSX.utils.book_append_sheet(wb,wm,'Chua_nop');window.XLSX.writeFile(wb,base+'.xlsx',{compression:true});
+        window.showToast&&window.showToast('Đã xuất Excel bảng điểm và danh sách chưa nộp.','success');return true;
+      }
+      var all=[['DANH SÁCH ĐIỂM'],...gradeRows,[''],['HỌC SINH CHƯA NỘP'],...missingRows];var csv='\uFEFF'+all.map(function(row){return row.map(function(v){return '"'+String(v==null?'':v).replace(/"/g,'""')+'"';}).join(',');}).join('\r\n');var blob=new Blob([csv],{type:'text/csv;charset=utf-8'}),url=URL.createObjectURL(blob),link=document.createElement('a');link.href=url;link.download=base+'.csv';document.body.appendChild(link);link.click();link.remove();URL.revokeObjectURL(url);window.showToast&&window.showToast('Đã xuất CSV bảng điểm.','success');return true;
+    } catch(error){window.showToast&&window.showToast('Không xuất được bảng điểm: '+String(error.message||error).slice(0,180),'error');return false;}
+  };
+
 
   // Private server grades must never pass through the legacy grade editor.
   // The old editor writes public.submissions.score and can therefore reveal

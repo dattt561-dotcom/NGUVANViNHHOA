@@ -384,8 +384,8 @@
       var answer = String(q.correctAnswer || q.answer || '');
       var firstAccepted = answer.split('|')[0].trim();
       var cells = typeof window.hvShortGridCellLayout === 'function' ? window.hvShortGridCellLayout(firstAccepted) : firstAccepted.padEnd(4, ' ').slice(0, 4).split('');
-      return '<article class="hv-short-builder-card" data-short-index="' + index + '"><div class="hv-short-builder-top"><b>CÂU TRẢ LỜI NGẮN ' + (index + 1) + '</b><label>Điểm <input type="number" min="0.25" max="10" step="0.25" value="' + (Number(q.points) || 1) + '" data-short-field="points"></label><button type="button" data-short-remove aria-label="Xóa câu ' + (index + 1) + '"><i class="fa-solid fa-trash"></i></button></div>' +
-        '<label>Nội dung câu hỏi<textarea rows="2" data-short-field="text" placeholder="Nhập nội dung câu trả lời ngắn">' + escapeHtml(q.text || '') + '</textarea></label>' +
+      return '<article class="hv-short-builder-card" data-short-index="' + index + '"><div class="hv-short-builder-top"><b>CÂU TRẢ LỜI NGẮN ' + (index + 1) + '</b><label>Điểm <input type="number" min="0.25" max="10" step="0.25" value="' + (Number(q.points) || 1) + '" data-short-field="points"></label><button type="button" onclick="hvInsertBuilderTable(&quot;short&quot;,' + index + ')" title="Chèn bảng số liệu">▦</button><button type="button" onclick="hvInsertBuilderImage(&quot;short&quot;,' + index + ')" title="Chèn ảnh">▧</button><button type="button" onclick="hvDuplicateExamBuilder(&quot;short&quot;,' + index + ')" title="Nhân bản câu">⧉</button><button type="button" onclick="hvMoveExamBuilder(&quot;short&quot;,' + index + ',-1)" title="Di chuyển lên">↑</button><button type="button" onclick="hvMoveExamBuilder(&quot;short&quot;,' + index + ',1)" title="Di chuyển xuống">↓</button><select onchange="hvConvertExamBuilder(&quot;short&quot;,' + index + ',this.value);this.value=&quot;&quot;" aria-label="Đổi dạng câu"><option value="">Đổi dạng</option><option value="SINGLE_CHOICE">TN</option><option value="ESSAY">Tự luận</option></select><button type="button" data-short-remove aria-label="Xóa câu ' + (index + 1) + '"><i class="fa-solid fa-trash"></i></button></div>' +
+        (typeof hvExamTableHTML === 'function' ? hvExamTableHTML(q.tables, window.hvAssignmentSourceImages || []) : '') + '<div class="hv-short-builder-media">' + (String(q.text || '').match(/\[img:\$[^$]+\$\]/i) && typeof hvExamRichHTML === 'function' ? hvExamRichHTML(q.text, window.hvAssignmentSourceImages || []) : '') + '</div>' + '<label>Nội dung câu hỏi<textarea rows="2" data-short-field="text" placeholder="Nhập nội dung câu trả lời ngắn">' + escapeHtml(q.text || '') + '</textarea></label>' +
         '<label>Đáp án chấp nhận <small>Nhập tối đa 4 ký tự mỗi đáp án; dùng | để phân cách nhiều cách viết, ví dụ 2,4|2,40.</small><input type="text" data-short-field="answer" value="' + escapeHtml(answer) + '" placeholder="Ví dụ: 2,4|2,40"></label>' +
         '<div class="hv-short-grid-preview">' + cells.map(function (cell) { return '<span>' + (cell === ' ' ? '·' : escapeHtml(cell)) + '</span>'; }).join('') + '<small>Phiếu tô 4 ô · căn trái</small></div></article>';
     }).join('');
@@ -957,6 +957,8 @@
       if (ensureEditorLayout()) {
         state.active = true; document.body.classList.add('hv-assignment-editor-open');
         setStep(1); renderMatrixBank(); renderPreview();
+        window.hvInstallAssignmentPointsTools && window.hvInstallAssignmentPointsTools();
+        window.hvOfferAssignmentDraftRestore && window.hvOfferAssignmentDraftRestore('new');
       }
       return result;
     };
@@ -977,6 +979,8 @@
       if (ensureEditorLayout()) {
         state.active = true; document.body.classList.add('hv-assignment-editor-open');
         setStep(1); renderMatrixBank(); renderPreview();
+        window.hvInstallAssignmentPointsTools && window.hvInstallAssignmentPointsTools();
+        window.hvOfferAssignmentDraftRestore && window.hvOfferAssignmentDraftRestore(id);
       }
       return result;
     };
@@ -1014,7 +1018,7 @@
   document.addEventListener('change', function (event) {
     var shortCard = event.target.closest('[data-short-index]');
     if (shortCard && event.target.hasAttribute('data-short-remove')) {
-      var next = readShort().slice(); next.splice(Number(shortCard.dataset.shortIndex), 1); writeShort(next); renderShortAnswerBuilder(); renderMatrixBank(); renderPreview();
+      if (typeof window.hvRemoveExamBuilder === 'function') { window.hvRemoveExamBuilder('short', Number(shortCard.dataset.shortIndex)); } else { var next = readShort().slice(); next.splice(Number(shortCard.dataset.shortIndex), 1); writeShort(next); renderShortAnswerBuilder(); renderMatrixBank(); renderPreview(); }
     }
     if (state.active && event.target.closest('#mcqList,#tfList')) setTimeout(function () { renderMatrixBank(); renderPreview(); }, 0);
   });

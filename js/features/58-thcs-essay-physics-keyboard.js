@@ -7,7 +7,7 @@
   if (!window || !document || window.__HV_PHYSICS_ESSAY_62543) return;
   window.__HV_PHYSICS_ESSAY_62543 = true;
 
-  var APP_VERSION = '6.2.5.53';
+  var APP_VERSION = '6.2.5.55';
   var $ = function (id) { return document.getElementById(id); };
   var editor = { level: 'MIXED', manual: false, gradeSelect: null, essays: [], overrides: Object.create(null), points: Object.create(null), openedId: null };
   var imageState = Object.create(null), imageDbPromise = null, activeGrading = null, viewerState = { rotation: 0, zoom: 1, url: '' };
