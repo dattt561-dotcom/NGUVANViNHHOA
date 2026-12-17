@@ -14,7 +14,7 @@ const here=path.dirname(fileURLToPath(import.meta.url));
 const full=fs.readFileSync(path.resolve(here,'../js/pages/12-teacher-assignments.js'),'utf8');
 const start=full.indexOf('function hvXmlDecode');
 const end=full.indexOf('function hvCompressImage',start);
-const astStart=full.indexOf('/* ======================================================================\n * PHYSICS HUB 6.2.5.52',end);
+const astStart=full.indexOf('/* ======================================================================\n * PHYSICS HUB 6.2.5.53',end);
 const runtimeStart=full.indexOf('/* Runtime adapters: AST -> exam builder / split-screen import workspace. */',astStart);
 assert(start>=0&&end>start&&astStart>end&&runtimeStart>astStart,'Parser AST source boundaries missing.');
 assert.equal((full.match(/function hvExamDeterministicParse\s*\(/g)||[]).length,1,'There must be exactly one canonical parser entry point.');
@@ -40,11 +40,56 @@ vm.runInContext(parserSource+`\nglobalThis.__api={
   hvExamDeterministicParse,hvExamBuildTextAST,hvExamBuildHierarchicalAST,hvExamResolveVotes,hvExamVoteMCQ,
   hvExamInvariantAudit,hvExamPdfRunningHeaderFilter,hvExamBuildPdfAST,hvExamGroupTFBuilderCards,hvPdfFindColumns,hvPdfRows,hvPdfRowsToText,
   hvPdfColorHex,hvPdfDetectGridTables,hvPdfComposeScriptRuns,hvExamParseAnswerKey,hvExamToTF,
-  hvExamExportGoogleFormsQuiz,hvExamMixVariants,hvExamExportRunner,hvOMMLNodeToLatex,hvExamStyles,
+  hvExamExportGoogleFormsQuiz,hvExamMixVariants,hvExamExportRunner,hvOMMLNodeToLatex,hvOMMLSymbol,hvExamOptionSignals,hvExamParseInlineAnswerLine,hvExamStyles,
   hvExamSplitInlineOptions,hvExamTakeTruthMarker,hvExamTableLooksLikeAnswer,hvResolveZipPath,parseAnswerTables,hvExamMapAnswerTableRecords,hvExamNormalizeLatex,
   hvCfbReadStream,hvMtefToLatex,hvMtefLegacyToLatex,hvExtractMtefLatex,hvExamRichHTML,hvExamPreviewStemHTML,hvExamStripStyle,hvExamSplitDocxParagraph,hvExamDisplayText,hvExamTextRichHTML,hvRenderExamMath,hvExamQuestionStart,hvExamQuestionStartMatch,hvExamPostFlattenBlocks,hvExamMathSourceHTML,sanitizeLatexForKatex,hvMtefMapChar
 };`,context);
 const api=context.__api;
+
+// Suite 26 — per-question numeric answers remain attached to the question, not the answer tail.
+const inlineShortSource=`PHẦN I. Tính toán
+Câu 1. Tính giá trị của x.
+Đáp án: 15
+Câu 2. Tính vận tốc trung bình.
+Kết quả: 23,1
+PHẦN II. Tự luận
+Câu 1. Giải thích hiện tượng cảm ứng điện từ.`;
+const inlineShort=api.hvExamDeterministicParse(inlineShortSource,{});
+const shortInlineQuestions=inlineShort.questions.filter(q=>q.type==='SHORT_ANSWER');
+assert.equal(shortInlineQuestions.length,2,'Question-level numeric answers must not cause the next question/section to be truncated.');
+assert.equal(shortInlineQuestions[0].correct_answer,'15');
+assert.equal(shortInlineQuestions[1].correct_answer,'23.1','Decimal comma must normalize to a dot.');
+assert(shortInlineQuestions.every(q=>q.answer_status==='RESOLVED'&&q.confidence_score>=.95),'Inline numeric answers should resolve at 95% confidence.');
+assert.equal(inlineShort.questions.filter(q=>q.type==='ESSAY').length,1,'A later essay question must remain in the body after numeric answers.');
+assert(!inlineShort.warnings.includes('ANSWER_COUNT_MISMATCH'),'Resolved inline answers must not produce a false answer count mismatch.');
+assert.deepEqual(JSON.parse(JSON.stringify(api.hvExamParseInlineAnswerLine('KQ: 23,1'))).token,'23.1');
+
+const inlineAnswerDocx=api.hvDocxXmlToBlocks('<w:document xmlns:w="w"><w:body><w:p><w:r><w:t>Câu 1. Tính x.</w:t></w:r></w:p><w:p><w:r><w:t>Đáp án: 15</w:t></w:r></w:p><w:p><w:r><w:t>Câu 2. Tính v.</w:t></w:r></w:p><w:p><w:r><w:t>Kết quả: 23,1</w:t></w:r></w:p></w:body></w:document>');
+const inlineAnswerDocxParsed=api.hvExamDeterministicParse(inlineAnswerDocx.text,{ast:inlineAnswerDocx.ast,tables:inlineAnswerDocx.tables});
+assert.equal(inlineAnswerDocxParsed.questions.length,2,'DOCX inline answer paragraphs must not truncate subsequent questions.');
+assert.deepEqual(Array.from(inlineAnswerDocxParsed.questions,q=>q.correct_answer),['15','23.1']);
+const inlineAnswerPdf=api.hvExamBuildPdfAST([{page:1,blocks:[{text:'Câu 1. Tính x.'},{text:'Đáp án: 15'},{text:'Câu 2. Tính v.'},{text:'Kết quả: 23,1'}]}],[],[],[]);
+const inlineAnswerPdfParsed=api.hvExamDeterministicParse('',{ast:inlineAnswerPdf});
+assert.deepEqual(Array.from(inlineAnswerPdfParsed.questions,q=>q.correct_answer),['15','23.1'],'PDF page blocks must use the same inline answer contract.');
+
+// Suite 27 — a single highlighted option stands out against the default color baseline.
+const highlightedQuestion={options:[
+  {label:'A',styles:[]},{label:'B',styles:[]},{label:'C',styles:['color=ff0000']},{label:'D',styles:[]}
+]};
+const highlightedVote=api.hvExamVoteMCQ(highlightedQuestion,[]);
+assert.deepEqual(Array.from(highlightedVote.correct_answers),['C'],'The unique red option must be selected against three default-color options.');
+assert(highlightedVote.confidence>=.87,'A decisive color outlier must carry at least 87% confidence.');
+
+// Suite 28 — OMML ASCII operators, escaped braces/backslash, double-struck symbols, and KaTeX inline matching.
+assert.equal(api.hvOMMLSymbol('=+-*/<>()[],;:|!\''),'=+-*/<>()[],;:|!\'','ASCII math operators and punctuation must remain literal.');
+assert.equal(api.hvOMMLSymbol('\\{}'),'\\setminus \\{\\}','Backslash and braces must become safe TeX tokens.');
+const doubleStruckXml=api.hvXmlTree('<m:oMath xmlns:m="m"><m:scr><m:scrPr><m:val m:val="double-struck"/></m:scrPr><m:e><m:r><m:t>R</m:t></m:r></m:e></m:scr></m:oMath>');
+assert.equal(api.hvOMMLNodeToLatex(doubleStruckXml.children[0]),'\\mathbb{R}','OMML double-struck R must become mathbb R.');
+const richMath=api.hvExamTextRichHTML('Miền xác định: $x\\in\\mathbb{R}$, hàm $\\sin x$, $\\tan x$, $\\ln x$ và $\\infty$.');
+assert.equal((richMath.match(/hv-exam-math-source/g)||[]).length,5,'Inline regex must preserve n inside sin/tan/ln/infty and not swallow adjacent Vietnamese text.');
+const tableCellsDocx=api.hvDocxXmlToBlocks('<w:document xmlns:w="w"><w:body><w:tbl><w:tr><w:tc><w:p><w:r><w:t>$x^2$</w:t></w:r></w:p></w:tc><w:tc><w:p><w:r><w:t>$\\infty$</w:t></w:r></w:p></w:tc></w:tr></w:tbl></w:body></w:document>');
+assert.match(tableCellsDocx.text,/\$x\^2\$\s*\|\s*\$\\infty\$/,'DOCX table cell text must retain separators between independent formula cells.');
+
 
 // Suite 1 — DOCX XML AST preserves order, nested content, superscript/subscript, OMML and images.
 const docxXml=`<w:document xmlns:w="w" xmlns:m="m" xmlns:r="r" xmlns:a="a"><w:body>
@@ -496,7 +541,7 @@ assert(full.includes('function hvExamBuildAssignmentQuestions()')&&full.includes
 assert(full.includes('var classTeachersData ='),'The assignment page must defensively declare classTeachersData before any class/Realtime callback can run.');
 const indexHtml=fs.readFileSync(path.resolve(here,'../index.html'),'utf8'),serviceWorker=fs.readFileSync(path.resolve(here,'../sw.js'),'utf8');
 assert(indexHtml.includes('js/features/47-assignment-exam-sync.js?v=')&&serviceWorker.includes('47-assignment-exam-sync.js?v='),'The new Exam Runner/Auth/Realtime bridge must be loaded and precached.');
-assert(indexHtml.includes('content="6.2.5.52"')&&serviceWorker.includes("hv-6.2.5.52"),'The service-worker cache version must be bumped for the teacher and student clients.');
+assert(indexHtml.includes('content="6.2.5.54"')&&serviceWorker.includes("hv-6.2.5.54"),'The service-worker cache version must be bumped for the teacher and student clients.');
 assert(full.includes('loadStudentAssignments(classId)')&&full.includes('},10000);'),'Student assignments must be refreshed periodically from the same secured Supabase view fallback.');
 // Suite 25 — Student visibility must distinguish an empty class from a legacy/stale Auth session.
 const accessCheckStart=full.indexOf('async function hvCheckStudentAssignmentAccess');
@@ -525,5 +570,5 @@ const refreshBody=full.slice(full.indexOf('async function hvRefreshStudentAssign
 assert(refreshBody.includes('await hvCheckStudentAssignmentAccess(!!force)'),'Student refresh must verify Auth/profile/class binding before querying.');
 assert(refreshBody.includes('await SupabaseDB.loadStudentAssignments(classId)'),'Student refresh must SELECT the secured class-filtered view directly from Supabase.');
 assert(!/\.from\(['"]assignments['"]\)/.test(refreshBody),'Student refresh must never read the teacher-only assignments table directly.');
-console.log('PASS 25 AST/UI suites: parser and two-column workspace preserved; assignment upsert/error handling; canonical class IDs; MIXED aliases; lean payload; secure student refresh and stale-auth diagnostics; 28 answer keys; KaTeX.'+(hvGridBundleTested?' Short-answer grid runtime also verified.':' Short-answer grid asset unchanged; runtime test skipped because that existing asset is not included in this patch workspace.'));
+console.log('PASS 28 AST/UI suites: parser and two-column workspace preserved; assignment upsert/error handling; canonical class IDs; MIXED aliases; lean payload; secure student refresh and stale-auth diagnostics; 28 answer keys; KaTeX.'+(hvGridBundleTested?' Short-answer grid runtime also verified.':' Short-answer grid asset unchanged; runtime test skipped because that existing asset is not included in this patch workspace.'));
 

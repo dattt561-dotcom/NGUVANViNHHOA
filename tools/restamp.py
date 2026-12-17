@@ -1,9 +1,9 @@
 #!/usr/bin/env python3
-"""Cập nhật mã băm ?v=... của css/js trong index.html và danh sách tiền lưu (precache) trong sw.js.
+"""Cập nhật mã MD5 ?v=... của css/js trong index.html và danh sách tiền lưu (precache) trong sw.js.
 Chạy sau mỗi lần sửa tệp css/js:   python3 tools/restamp.py [số-phiên-bản-mới]"""
 import hashlib,os,re,sys
 root=os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
-def sha(p): return hashlib.sha1(open(p,'rb').read().decode('utf-8').encode('utf-8')).hexdigest()[:8]
+def sha(p): return hashlib.md5(open(p,'rb').read()).hexdigest()[:8]
 idx=os.path.join(root,'index.html'); html=open(idx,encoding='utf-8').read(); sw_p=os.path.join(root,'sw.js'); sw=open(sw_p,encoding='utf-8').read()
 new_ver=sys.argv[1] if len(sys.argv)>1 else None
 ver={}
