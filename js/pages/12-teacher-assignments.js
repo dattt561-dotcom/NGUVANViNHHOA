@@ -2424,7 +2424,7 @@ async function handleSaveAssignment(e){
 function deleteAssignment(id){showConfirm('Xóa bài tập?','Bài tập sẽ bị xóa.',async()=>{const ok=await SupabaseDB.commit(()=>SupabaseDB.remove('assignments','id',id));if(!ok)return;assignmentsData=assignmentsData.filter(x=>x.id!==id);saveLocalData();renderAssignments();showToast('Đã xóa!','success');});}
 
 
-/* 6.2.5.17 — Student assignment refresh fallback. Postgres Changes may be unavailable
+/* 6.2.5.57 — Student assignment refresh fallback. Postgres Changes may be unavailable
    to a learner session because row-level access is granted through the sanitized view.
    Always refresh from that same safe view; never query the teacher-only assignments table. */
 var hvStudentAssignmentRefreshBusy=false,hvStudentAssignmentRefreshError='',hvStudentAssignmentRefreshErrorAt=0;
@@ -2432,11 +2432,30 @@ var hvStudentAssignmentAccessIssue='',hvStudentAssignmentAccessCache={userId:'',
 // Student list state is populated only by SELECT from the sanitized Supabase view.
 // Local assignmentsData is never used to render a student list after a cloud read fails.
 var hvStudentAssignmentCloudRows=[],hvStudentAssignmentCloudClassId='',hvStudentAssignmentCloudStatus='idle',hvStudentAssignmentCloudError='';
+// Shared state bridge used by the multi-class auth/runtime after a class join or cloud pull.
+// Keep the student feed sourced only from the answer-sanitized Supabase view.
+window.hvSetStudentAssignmentCloudState=function(state,status,rows,error){
+    const next=state&&typeof state==='object'?state:{classId:state,status:status,rows:rows,error:error};
+    const nextStatus=String(next.status||'idle');
+    hvStudentAssignmentCloudClassId=String(next.classId||'');
+    hvStudentAssignmentCloudStatus=['idle','loading','loaded','refreshing','error'].includes(nextStatus)?nextStatus:'error';
+    hvStudentAssignmentCloudRows=Array.isArray(next.rows)?next.rows.slice():[];
+    hvStudentAssignmentCloudError=String(next.error||'');
+    if(hvStudentAssignmentCloudStatus==='loaded'){
+        hvStudentAssignmentAccessIssue='';
+        hvStudentAssignmentAccessCache={userId:'',checkedAt:0,issue:''};
+    }
+    if(typeof window.renderStudentAssignmentsFiltered==='function'&&currentUser&&currentUser.role==='student'){
+        try{window.renderStudentAssignmentsFiltered();}catch(renderError){console.warn('[PhysicsHub] student assignment state render',renderError);}
+    }
+    return {classId:hvStudentAssignmentCloudClassId,status:hvStudentAssignmentCloudStatus,rows:hvStudentAssignmentCloudRows,error:hvStudentAssignmentCloudError};
+};
 async function hvCheckStudentAssignmentAccess(force){
     if(!currentUser||currentUser.role!=='student')return '';
     const authId=String(currentUser.authId||'').trim();
-    if(!authId)return 'Phiên học sinh hiện tại chưa liên kết với Supabase Auth. Hãy đăng xuất rồi đăng nhập lại bằng email, mật khẩu và mã lớp đang sử dụng.';
-    const userId=authId+'|'+String(currentClassIdForUser||currentUser.classId||'');
+    if(!authId)return 'Phiên học sinh hiện tại chưa liên kết với Supabase Auth. Hãy đăng xuất rồi đăng nhập lại.';
+    const expectedClassId=String(currentClassIdForUser||currentUser.classId||'').trim();
+    const userId=authId+'|'+expectedClassId;
     if(!SupabaseDB||!SupabaseDB.client||!SupabaseDB.client.auth||typeof SupabaseDB.client.auth.getSession!=='function')return 'Không xác minh được phiên Supabase Auth. Hãy tải lại trang và đăng nhập lại nếu thông báo còn xuất hiện.';
     if(!force&&hvStudentAssignmentAccessCache.userId===userId&&Date.now()-hvStudentAssignmentAccessCache.checkedAt<45000)return hvStudentAssignmentAccessCache.issue;
     let issue='';
@@ -2449,14 +2468,20 @@ async function hvCheckStudentAssignmentAccess(force){
             const profileResult=await SupabaseDB.client.from('profiles').select('id,role,class_id').eq('id',authId).maybeSingle();
             if(profileResult.error)throw profileResult.error;
             const profile=profileResult.data;
-            if(!profile||String(profile.role||'').toLowerCase()!=='student'||!profile.class_id)issue='Tài khoản chưa có hồ sơ học sinh được ghép lớp trên Cloud. Hãy đăng xuất và đăng nhập lại bằng đúng mã lớp; nếu vẫn lỗi, báo giáo viên/quản trị viên kiểm tra liên kết roster.';
-            else{
-                const expectedClassId=String(currentClassIdForUser||currentUser.classId||'');
-                if(expectedClassId&&String(profile.class_id)!==expectedClassId)issue='Hồ sơ Cloud đang liên kết với lớp khác phiên học sinh hiện tại. Hãy đăng xuất và đăng nhập lại bằng mã lớp đúng.';
+            if(!profile||String(profile.role||'').toLowerCase()!=='student')issue='Không tìm thấy hồ sơ học sinh hợp lệ trên Cloud. Hãy đăng nhập lại hoặc báo quản trị viên kiểm tra tài khoản.';
+            else if(expectedClassId){
+                // A profile has only one legacy class_id. Active class_memberships is authoritative
+                // for additional classes and must not be rejected merely because the legacy pointer differs.
+                const membershipResult=await SupabaseDB.client.from('class_memberships')
+                    .select('class_id').eq('auth_id',authId).eq('class_id',expectedClassId).eq('status','active').limit(1);
+                if(membershipResult.error)throw membershipResult.error;
+                const hasMembership=Array.isArray(membershipResult.data)&&membershipResult.data.some(function(row){return String(row.class_id||'')===expectedClassId;});
+                const legacyMatch=String(profile.class_id||'')===expectedClassId;
+                if(!hasMembership&&!legacyMatch)issue='Tài khoản chưa tham gia lớp đang chọn hoặc membership trên Cloud không còn hiệu lực. Hãy quay lại mục Các lớp để tham gia lớp, hoặc chọn lớp khác.';
             }
         }
     }catch(err){
-        issue='Không xác minh được hồ sơ lớp trên Supabase: '+String(err&&err.message||err).slice(0,150);
+        issue='Không xác minh được membership lớp trên Supabase: '+String(err&&err.message||err).slice(0,150);
         console.warn('[PhysicsHub] Student assignment access check failed',err);
     }
     hvStudentAssignmentAccessCache={userId,checkedAt:Date.now(),issue};
@@ -2475,6 +2500,15 @@ function hvRenderStudentAssignmentAccessNotice(){
             const classId=String(currentClassIdForUser||currentUser.classId||'');
             const grid=document.getElementById('assignmentsGrid');
             if(!grid)return;
+            const memberships=Array.isArray(currentUser.classMemberships)?currentUser.classMemberships:[];
+            if(!memberships.length){
+                grid.innerHTML='<div class="col-span-full glass-card rounded-3xl p-8 text-center border border-cyan-100"><i class="fa-solid fa-school text-cyan-600 text-2xl"></i><h3 class="font-black mt-3">Nhập mã lớp để tham gia</h3><p class="text-xs text-ink-500 mt-2">Tài khoản của em chưa tham gia lớp nào. Nhập mã lớp do giáo viên cung cấp để xem bài tập.</p><button type="button" class="btn-primary mt-4 px-4 py-2 rounded-xl" onclick="switchTab(\'my-classes\')">Nhập mã lớp</button></div>';
+                return;
+            }
+            if(!classId){
+                grid.innerHTML='<div class="col-span-full glass-card rounded-3xl p-8 text-center"><h3 class="font-bold">Chọn lớp để xem bài tập</h3><button type="button" class="btn-primary mt-3 px-4 py-2 rounded-xl" onclick="switchTab(\'my-classes\')">Các lớp của em</button></div>';
+                return;
+            }
             if(hvStudentAssignmentAccessIssue){
                 hvRenderStudentAssignmentAccessNotice();
                 return;
@@ -2532,7 +2566,7 @@ async function hvRefreshStudentAssignmentsFromCloud(force){
         }
         hvStudentAssignmentAccessIssue='';
         const classId=String(currentClassIdForUser||currentUser.classId||'').trim();
-        if(!classId)throw new Error('Hồ sơ học sinh chưa có class_id trên Cloud.');
+        if(!classId)throw new Error('Học sinh chưa chọn lớp để tải bài tập.');
         if(typeof SupabaseDB.loadStudentAssignments!=='function')throw new Error('Core chưa có hàm SELECT bài tập trực tiếp từ Supabase.');
         hvStudentAssignmentCloudClassId=classId;
         hvStudentAssignmentCloudStatus=hvStudentAssignmentCloudRows.length?'refreshing':'loading';
