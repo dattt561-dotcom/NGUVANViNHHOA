@@ -22,9 +22,9 @@ assert.ok(qr.every(row=>row.length===qr.length&&row.every(v=>typeof v==='boolean
 assert.throws(()=>window.HV62544.qrMatrix('x'.repeat(107)),/dung lượng QR/i);
 const html=read('index.html'),auth=read('js/features/47-assignment-exam-sync.js'),multi=read('js/features/61-student-multiclass-runtime.js'),core=read('js/core/04-ai-auth.js'),css=read('css/18-auth-qr-ai-workflow.css');
 assert.match(html,/<input type="text" id="loginEmail"/i,'Student login field is statically configured as text');
-assert.match(auth,/replace\(\/\\s\+\/g,\s*''\)/,'class code normalization removes actual whitespace');
-assert.ok(multi.includes('Tài khoản này đã tồn tại với mật khẩu khác.'),'duplicate registration error is localized for account registration without a class code');
-assert.ok(auth.includes('profileBefore.data.class_id && profileBefore.data.student_id'),'already-linked students do not need to re-enter class code');
+assert.match(multi,/replace\(\/\\s\+\/g,\s*''\)/,'class code normalization removes actual whitespace');
+assert.ok(multi.includes('Tên tài khoản này đã có người dùng, hãy chọn tên khác (ví dụ thêm số phía sau).'),'duplicate username registration error is explicit and localized without asking for a class code');
+assert.doesNotMatch(auth,/claim_student_account|profileBefore\.data\.class_id/,'legacy name+class claim registration is not part of the active student auth path');
 assert.ok(auth.includes("__questionOrder")&&auth.includes("__optionOrder")&&auth.includes("__displayKeyToOriginalKey"),'shuffle metadata preserves displayed-to-original mapping');
 assert.ok(auth.includes("hv47RunnerStartedAt+hv47RunnerDurationMs")&&auth.includes('hv47RunnerLastNow'),'fixed attempt timing and monotone clock anchor are present');
 assert.ok(auth.includes("'Đã lưu nháp lúc '")&&auth.includes('student-account-removed'),'draft status and immediate account-removal listener are present');

@@ -541,7 +541,7 @@ assert(full.includes('function hvExamBuildAssignmentQuestions()')&&full.includes
 assert(full.includes('var classTeachersData ='),'The assignment page must defensively declare classTeachersData before any class/Realtime callback can run.');
 const indexHtml=fs.readFileSync(path.resolve(here,'../index.html'),'utf8'),serviceWorker=fs.readFileSync(path.resolve(here,'../sw.js'),'utf8');
 assert(indexHtml.includes('js/features/47-assignment-exam-sync.js?v=')&&serviceWorker.includes('47-assignment-exam-sync.js?v='),'The new Exam Runner/Auth/Realtime bridge must be loaded and precached.');
-assert(indexHtml.includes('content="6.2.5.56"')&&serviceWorker.includes("hv-6.2.5.56"),'The service-worker cache version must be bumped for the teacher and student clients.');
+assert(indexHtml.includes('content="6.2.5.57"')&&serviceWorker.includes("hv-6.2.5.57"),'The service-worker cache version must be bumped for the teacher and student clients.');
 assert(full.includes('loadStudentAssignments(classId)')&&full.includes('},10000);'),'Student assignments must be refreshed periodically from the same secured Supabase view fallback.');
 // Suite 25 — Student visibility must distinguish an empty class from a legacy/stale Auth session.
 const accessCheckStart=full.indexOf('async function hvCheckStudentAssignmentAccess');
@@ -555,7 +555,9 @@ function makeAccessCheckContext({authId='AUTH_STUDENT',sessionId='AUTH_STUDENT',
     Date,String,
     SupabaseDB:{client:{
       auth:{getSession:async()=>({data:{session:sessionId?{user:{id:sessionId}}:null}})},
-      from:()=>({select:()=>({eq:()=>({maybeSingle:async()=>({data:profileError?null:{role,class_id:profileClass},error:profileError})})})})
+      from:(table)=>table==='profiles'
+        ?({select:()=>({eq:()=>({maybeSingle:async()=>({data:profileError?null:{role,class_id:profileClass},error:profileError})})})})
+        :({select:()=>({eq:()=>({eq:()=>({eq:()=>({limit:async()=>({data:profileError?[]:(profileClass===expectedClass?[{class_id:expectedClass}]:[]),error:profileError})})})})})})
     }}
   };
   vm.runInNewContext(accessCheckSource+'\nglobalThis.__check=hvCheckStudentAssignmentAccess;',context,{timeout:3000});
@@ -564,7 +566,7 @@ function makeAccessCheckContext({authId='AUTH_STUDENT',sessionId='AUTH_STUDENT',
 assert.equal(await makeAccessCheckContext().__check(true),'','A valid Auth student profile linked to the active class must pass visibility checks.');
 assert((await makeAccessCheckContext({authId:'AUTH_STUDENT',sessionId:null}).__check(true)).includes('hết hạn'),'An expired/missing Auth session must not be mistaken for an empty assignment list.');
 assert((await makeAccessCheckContext({authId:null}).__check(true)).includes('chưa liên kết'),'Legacy sessions without a Supabase Auth identity must receive an explicit recovery message.');
-assert((await makeAccessCheckContext({profileClass:'C_OLD_CLASS'}).__check(true)).includes('lớp khác'),'A stale profile class_id must be identified instead of silently filtering out the assignment.');
+assert((await makeAccessCheckContext({profileClass:'C_OLD_CLASS'}).__check(true)).includes('chưa tham gia lớp'),'A stale legacy class_id must not override active class_memberships.');
 assert((await makeAccessCheckContext({role:'parent'}).__check(true)).includes('hồ sơ học sinh'),'A non-student profile cannot use the student assignment view.');
 const refreshBody=full.slice(full.indexOf('async function hvRefreshStudentAssignmentsFromCloud'),full.indexOf('(function hvInstallStudentAssignmentRefresh',full.indexOf('async function hvRefreshStudentAssignmentsFromCloud')));
 assert(refreshBody.includes('await hvCheckStudentAssignmentAccess(!!force)'),'Student refresh must verify Auth/profile/class binding before querying.');

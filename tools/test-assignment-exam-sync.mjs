@@ -274,33 +274,15 @@ assert.equal(window.hvIsQuizAssignment({ type: 'MIXED' }), true);
 const futureType = { id: 'ASG_FUTURE', questions: [{ type: 'FUTURE_TEXT_TYPE', text: 'Câu dạng mới' }] };
 assert.equal(window.hvQuizQuestionRefs(futureType)[0].kind, 'essay', 'Unknown canonical question types must stay in the Exam Runner instead of falling back to the old whole-assignment essay textarea.');
 
-// 3. Existing Auth account falls back to password sign-in and secure roster RPC linking.
-await window.handleRegister({ preventDefault() {} });
-assert.equal(signedIn, true);
-assert.equal(linkedRpc.p_class_code, 'LOP-12B-G8F5');
-assert.equal(linkedRpc.p_full_name, 'Nguyễn Thị An');
-assert.equal(linkedRpc.p_email, 'an@example.edu');
-assert.equal(profileReads, 1, 'registration must re-read the cloud profile after claim');
-assert.equal(window.currentUser.studentId, 'HS_IMPORT_018');
-assert.equal(window.currentUser.classId, 'C_12B');
-assert.equal(context.currentUser.name, 'Nguyễn Thị An', 'register must set the lexical currentUser binding as well as window.currentUser');
-assert.equal(context.currentClassIdForUser, 'C_12B', 'register must set the lexical class binding as well as window.currentClassIdForUser');
-window.cmClassId = 'C_12B';
-window.renderCmStudents();
-assert.ok(toastLog.length > 0, 'registration and roster linkage should provide user feedback');
-await new Promise((resolve) => setImmediate(resolve));
-assert.match(rosterCells[3].innerHTML, /Đã kích hoạt/);
-assert.match(rosterCells[2].innerHTML, /TK:/);
-
-
-// 3B. Existing student sign-in also claims the account and verifies profiles from Supabase.
-linkedRpc = null;
-profileReads = 1;
-await window.handleLogin({ preventDefault() {} });
-assert.equal(linkedRpc, null, 'an already-linked profiles row must enter the class directly without an unnecessary claim RPC');
-assert.equal(profileReads, 2, 'the registration and subsequent login each verify the existing profile once');
-assert.equal(context.currentUser.studentId, 'HS_IMPORT_018', 'login must set lexical currentUser');
-assert.equal(context.currentClassIdForUser, 'C_12B', 'login must set lexical currentClassIdForUser');
+// 3. Legacy name+class registration/login is deliberately blocked in feature 47.
+// The current username-first auth flow is exercised in test-student-username-auth.mjs.
+assert.equal(await window.handleRegister({ preventDefault() {} }), false);
+assert.equal(signedIn, false, 'legacy student registration must not password-sign-in using full_name/class code');
+assert.equal(linkedRpc, null, 'legacy student registration must not call claim_student_account');
+assert.equal(profileReads, 0, 'legacy student registration must not read/claim a roster row by name');
+assert.equal(await window.handleLogin({ preventDefault() {} }), false, 'legacy name-based student login must remain disabled');
+assert.equal(signedIn, false, 'legacy student login must not reach Supabase Auth');
+assert.ok(toastLog.length > 0, 'deprecated legacy auth entry points provide feedback rather than silently proceeding');
 
 // 3B-1. A real student submission must carry identity into the Supabase row mapper.
 // Simulate a tab where only the window aliases have the refreshed Auth identity.
@@ -367,4 +349,4 @@ fakeChannel.callbacks['assignment-published']({ payload: { classId: 'C_12B', id:
 await new Promise((resolve) => setImmediate(resolve));
 assert.equal(nextRealtimeCallback, true);
 
-console.log('PASS assignment/exam-sync suites: runner closes and opens saved-results list only after explicit successful save; failed save keeps runner open; student_id/class_id submission RLS fallback; lexical + window Auth state; 18 MCQ + 4 grouped TF cards × 4 statements + 6 short cards; image token mapping; KaTeX source spans; four-cell short grid; answer-key stripping; register/login claim verification; roster; Realtime.');
+console.log('PASS assignment/exam-sync suites: runner closes and opens saved-results list only after explicit successful save; failed save keeps runner open; student_id/class_id submission RLS fallback; lexical + window Auth state; 18 MCQ + 4 grouped TF cards × 4 statements + 6 short cards; image token mapping; KaTeX source spans; four-cell short grid; answer-key stripping; legacy name+class auth guard; roster compatibility; Realtime.');
