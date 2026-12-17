@@ -151,7 +151,7 @@ window.addEventListener('online',function(){hvCheckUpdate(true);});
 /* ----- Thuộc tính bàn phím cho ô đăng nhập (không tự viết hoa / sửa chính tả / thêm dấu cách) ----- */
 (function(){
     const set=function(id,attrs){const e=document.getElementById(id);if(!e)return;Object.keys(attrs).forEach(function(k){e.setAttribute(k,attrs[k]);});};
-    set('loginEmail',{autocapitalize:'words',autocorrect:'off',spellcheck:'false',autocomplete:'username',inputmode:'text'});
+    set('loginEmail',{autocapitalize:'none',autocorrect:'off',spellcheck:'false',autocomplete:'username',inputmode:'text'});
     set('loginPassword',{autocapitalize:'off',autocorrect:'off',spellcheck:'false',autocomplete:'current-password'});
     set('loginRoleCode',{autocapitalize:'characters',autocorrect:'off',spellcheck:'false',autocomplete:'off'});
     set('regTeacherCode',{autocapitalize:'off',autocorrect:'off',spellcheck:'false',autocomplete:'off'});

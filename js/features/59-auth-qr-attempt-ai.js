@@ -30,10 +30,10 @@
   // Student account form: names are accepted in the same text field as emails.
   function applyAuthForm() {
     var login = $('loginEmail'), reg = $('regStudentEmail'), regPass = $('regStudentPassword');
-    if (login) { login.type = 'text'; login.placeholder = 'Họ và tên học sinh (hoặc email GV)'; login.setAttribute('autocomplete', 'username'); login.setAttribute('inputmode', 'text'); }
+    if (login) { login.type = 'text'; login.placeholder = 'Tên tài khoản hoặc email cũ'; login.setAttribute('autocomplete', 'username'); login.setAttribute('autocapitalize', 'none'); login.setAttribute('inputmode', 'text'); }
     if (reg) { reg.required = false; reg.removeAttribute('required'); var regWrap = reg.closest('.auth-field'); if (regWrap) { regWrap.style.display = 'none'; regWrap.hidden = true; } }
     if (regPass) { regPass.minLength = 6; regPass.setAttribute('minlength', '6'); }
-    var loginLabel = document.querySelector('label[for="loginEmail"]'); if (loginLabel) loginLabel.textContent = 'HỌ VÀ TÊN (HOẶC EMAIL GIÁO VIÊN)';
+    var loginLabel = document.querySelector('label[for="loginEmail"]'); if (loginLabel) loginLabel.textContent = 'TÊN TÀI KHOẢN (HOẶC EMAIL CŨ)';
     var regPassLabel = document.querySelector('label[for="regStudentPassword"]'); if (regPassLabel) regPassLabel.textContent = 'MẬT KHẨU RIÊNG (TỐI THIỂU 6 KÝ TỰ)';
     // Both password fields already have native eye toggles; ensure accessible labels remain present.
     ['loginPassword', 'regStudentPassword'].forEach(function (id) { var input = $(id); var btn = input && input.parentElement && input.parentElement.querySelector('.password-toggle'); if (btn) { btn.type = 'button'; btn.setAttribute('aria-label', 'Hiện hoặc ẩn mật khẩu'); } });

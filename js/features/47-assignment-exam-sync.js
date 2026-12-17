@@ -373,159 +373,18 @@
 
   // Handle the duplicate Auth account case: sign in, then let the existing secure RPC
   // link auth.uid()/email to the exact roster row matched by class code + full name.
-  function hv47LockBtn(btn, locked, label) {
-    if (!btn) return;
-    if (locked) {
-      if (!btn.dataset.hvOrigHtml) btn.dataset.hvOrigHtml = btn.innerHTML;
-      btn.disabled = true;
-      btn.style.opacity = '0.72';
-      btn.style.pointerEvents = 'none';
-      if (label) btn.innerHTML = '<span>' + label + '</span><i class="fa-solid fa-circle-notch fa-spin"></i>';
-    } else {
-      btn.disabled = false;
-      btn.style.opacity = '';
-      btn.style.pointerEvents = '';
-      if (btn.dataset.hvOrigHtml) { btn.innerHTML = btn.dataset.hvOrigHtml; delete btn.dataset.hvOrigHtml; }
-    }
-  }
-  function hv47RetryCall(fn, opts) {
-    if (typeof window.hvWithRetryBackoff === 'function') return window.hvWithRetryBackoff(fn, opts);
-    return Promise.resolve().then(fn);
-  }
-  function hv47FriendlyAuthErr(err, fallback) {
-    var msg = String(err && (err.message || err.details || err.hint) || err || '');
-    if (/invalid login credentials/i.test(msg)) return 'Tên này đã có tài khoản trong lớp. Nếu trùng tên bạn khác, hãy thêm chữ lót/ký hiệu phân biệt (vd: Minh Anh A) hoặc nhập đúng mật khẩu cũ.';
-    if (/password.*6|at least 6|weak_password/i.test(msg)) return 'Mật khẩu phải có ít nhất 6 ký tự.';
-    if (/mã lớp|class_code|class code|không tìm thấy lớp/i.test(msg)) return msg;
-    if (/timeout|quá thời gian|failed to fetch|network|429|502|503|504/i.test(msg)) return 'Mạng hoặc máy chủ đang bận. Vui lòng thử lại sau vài giây (' + msg + ').';
-    return msg || fallback || 'Không thể xử lý yêu cầu.';
-  }
-
-  var hv47OldRegister = window.handleRegister;
-  window.handleRegister = async function (event) {
+  // Student self-registration is owned by the username-first runtime in feature 61.
+  // This compatibility shim intentionally rejects a stale pre-61 handler rather than
+  // creating name/class-derived Auth identities from the legacy form.
+  var hv47LegacyRegister = window.handleRegister;
+  window.handleRegister = function (event) {
     if (event && event.preventDefault) event.preventDefault();
-    if (window.__hvRegisterRole !== 'student') {
-      if (typeof hv47OldRegister === 'function') return hv47OldRegister.apply(this, arguments);
-      return;
+    if (window.__hvRegisterRole === 'student') {
+      window.showToast && window.showToast('Luồng đăng ký học sinh chưa sẵn sàng. Hãy tải lại Physics Hub rồi thử lại.', 'error');
+      return false;
     }
-    var name = String(document.getElementById('regStudentName') && document.getElementById('regStudentName').value || '').trim().replace(/\s+/g, ' ');
-    var password = String(document.getElementById('regStudentPassword') && document.getElementById('regStudentPassword').value || '');
-    var classCode = String(document.getElementById('regStudentClassCode') && document.getElementById('regStudentClassCode').value || '').trim().toUpperCase().replace(/\s+/g, '');
-    if (name.length < 2 || name.length > 80) { window.showToast && window.showToast('Vui lòng nhập họ và tên hợp lệ (từ 2 đến 80 ký tự).', 'error'); return; }
-    if (password.length < 6) { window.showToast && window.showToast('Mật khẩu phải có tối thiểu 6 ký tự.', 'error'); return; }
-    if (!classCode) { window.showToast && window.showToast('Vui lòng nhập mã lớp do giáo viên cung cấp.', 'error'); return; }
-    var nameSlug = typeof window.hvSlugifyStudentToken === 'function' ? window.hvSlugifyStudentToken(name) : name;
-    var classSlug = typeof window.hvSlugifyStudentToken === 'function' ? window.hvSlugifyStudentToken(classCode) : classCode;
-    if (!nameSlug || !classSlug) { window.showToast && window.showToast('Họ tên hoặc mã lớp không hợp lệ (cần chứa chữ cái hoặc số).', 'error'); return; }
-    var email = typeof window.hvResolveStudentAuthEmail === 'function' ? window.hvResolveStudentAuthEmail(name, classCode) : '';
-    if (!email) { window.showToast && window.showToast('Không tạo được định danh tài khoản từ họ tên và mã lớp.', 'error'); return; }
-    var db = hv47GetSupabaseDB();
-    if (db && (!db.client || !db.online) && typeof db.init === 'function' && (typeof navigator === 'undefined' || navigator.onLine !== false)) { try { db.init(); } catch (_) {} }
-    if (!db || !db.online || !db.client) { window.showToast && window.showToast('Cần kết nối Internet/Supabase để tạo tài khoản học sinh.', 'error'); return; }
-
-    var btn = document.getElementById('regStudentSubmitBtn') || document.querySelector('#registerStudentPanel button[type="submit"]');
-    if (btn && btn.disabled) return;
-    hv47LockBtn(btn, true, 'Đang tạo tài khoản...');
-    window.hvAuthOverlay && window.hvAuthOverlay.loading('Đang tạo tài khoản...', 'Đang kết nối lớp học');
-    var duplicateAccount = false;
-    var retryOpts = function (phase) {
-      return {
-        timeoutMs: 10000, maxRetries: 3, delays: [350, 900, 1800],
-        onRetry: function (attempt, max) {
-          var txt = 'Lớp đang đông, tự thử lại lần ' + attempt + '/' + max + '...';
-          hv47LockBtn(btn, true, txt);
-          window.hvAuthOverlay && window.hvAuthOverlay.loading(phase || 'Đang xử lý...', txt);
-        }
-      };
-    };
-
-    try {
-      var signup = await hv47RetryCall(function () {
-        return db.client.auth.signUp({ email: email, password: password, options: { data: { full_name: name, school: 'THCS & THPT Vĩnh Hòa' } } });
-      }, retryOpts('Đang tạo tài khoản...'));
-      var signupError = signup && signup.error;
-      var identities = signup && signup.data && signup.data.user && signup.data.user.identities;
-      if (!signupError && Array.isArray(identities) && identities.length === 0) signupError = { message: 'User already registered' };
-      if (signupError) {
-        var message = String(signupError.message || signupError);
-        if (!/already registered|user already exists|already exists|duplicate user|email.*already/i.test(message)) throw signupError;
-        duplicateAccount = true;
-      }
-
-      var signupData = signup && signup.data || {};
-      var session = !duplicateAccount && signupData.session && signupData.user && signupData.user.id ? signupData.session : null;
-      var user = session ? signupData.user : null;
-
-      // Luôn đảm bảo có session hợp lệ trước khi gọi RPC claim_student_account để tránh lỗi RLS
-      if (!session) {
-        hv47LockBtn(btn, true, duplicateAccount ? 'Đang xác minh tài khoản...' : 'Đang kích hoạt phiên...');
-        window.hvAuthOverlay && window.hvAuthOverlay.loading(duplicateAccount ? 'Đang xác minh tài khoản...' : 'Đang kích hoạt phiên...');
-        var signed = await hv47RetryCall(function () {
-          return db.client.auth.signInWithPassword({ email: email, password: password });
-        }, retryOpts('Đang kích hoạt phiên...'));
-        if (signed && signed.error) {
-          if (/invalid login credentials/i.test(String(signed.error.message || ''))) {
-            throw new Error('Tên này đã có tài khoản trong lớp. Nếu trùng tên bạn khác, hãy thêm chữ lót/ký hiệu phân biệt (vd: Minh Anh A) hoặc nhập đúng mật khẩu cũ.');
-          }
-          throw signed.error;
-        }
-        session = signed && signed.data && signed.data.session;
-        user = signed && signed.data && signed.data.user;
-      }
-      if (!user || !user.id) throw new Error('Supabase Auth chưa trả về phiên đăng nhập hợp lệ.');
-
-      hv47LockBtn(btn, true, 'Đang ghép vào lớp...');
-      window.hvAuthOverlay && window.hvAuthOverlay.loading('Đang ghép vào danh sách lớp...');
-      var joined = await hv47RetryCall(function () {
-        return db.client.rpc('claim_student_account', {
-          p_full_name: name, p_class_code: classCode, p_email: String(user.email || email).trim().toLowerCase()
-        });
-      }, retryOpts('Đang ghép vào danh sách lớp...'));
-      if (joined && joined.error) throw joined.error;
-      var row = joined && joined.data || {};
-      if (!row.ok || !row.student_id || !row.class_id) {
-        throw new Error(row.message || 'Không ghép được hồ sơ lớp. Hãy kiểm tra lại Họ và tên đúng danh sách và Mã lớp.');
-      }
-
-      var profileCheck = await hv47RetryCall(function () {
-        return db.client.from('profiles').select('id,role,email,student_id,class_id,full_name').eq('id', user.id).maybeSingle();
-      }, retryOpts('Đang xác nhận hồ sơ...'));
-      if (profileCheck && profileCheck.error) throw profileCheck.error;
-      if (!profileCheck.data || String(profileCheck.data.role).toLowerCase() !== 'student'
-          || String(profileCheck.data.student_id) !== String(row.student_id)
-          || String(profileCheck.data.class_id) !== String(row.class_id)) {
-        throw new Error('Hồ sơ trên Supabase chưa xác nhận đúng liên kết học sinh.');
-      }
-
-      var nextStudentUser = { name: row.student_name || name, email: user.email || email, role: 'student', classId: row.class_id, studentId: row.student_id, authId: user.id, teacherCode: '', teachers: Array.isArray(row.teachers) ? row.teachers : [] };
-      try { currentUser = nextStudentUser; } catch (_) {} window.currentUser = nextStudentUser;
-      try { currentClassIdForUser = row.class_id; } catch (_) {} window.currentClassIdForUser = row.class_id;
-      db.authUser = user;
-      try { window.safeSetItem && window.safeSetItem('hv_session_token', ''); } catch (_) {}
-      try { window.safeSessionSet && window.safeSessionSet('hv_current_user', JSON.stringify(window.currentUser)); } catch (_) {}
-      await db.syncFromCloud();
-      try { db.startRealtime(); } catch (rtError) { console.warn('[PhysicsHub] Realtime start after student linking failed', rtError); }
-      window.hideAuth && window.hideAuth();
-      var doneTitle = duplicateAccount ? 'Đăng nhập thành công' : 'Đăng ký thành công';
-      var doneSub = 'Chào ' + window.currentUser.name + '!';
-      if (window.hvAuthOverlay && typeof window.hvAuthOverlay.success === 'function') {
-        window.hvAuthOverlay.success(doneTitle, doneSub, function () {
-          window.showApp && window.showApp(); window.setupNavigationByRole && window.setupNavigationByRole(); window.updateUserUI && window.updateUserUI();
-          try { window.hvRefreshStudentAssignmentsFromCloud && window.hvRefreshStudentAssignmentsFromCloud(true); } catch (_) {}
-        });
-      } else {
-        window.showApp && window.showApp(); window.setupNavigationByRole && window.setupNavigationByRole(); window.updateUserUI && window.updateUserUI();
-        try { window.hvRefreshStudentAssignmentsFromCloud && window.hvRefreshStudentAssignmentsFromCloud(true); } catch (_) {}
-        window.showToast && window.showToast(doneTitle + ' · ' + doneSub, 'success');
-      }
-    } catch (error) {
-      console.error('[PhysicsHub] Student signup/login/roster linking failed', error);
-      window.hvAuthOverlay && window.hvAuthOverlay.hide();
-      try { await db.client.auth.signOut({ scope: 'local' }); } catch (_) {}
-      window.showToast && window.showToast(hv47FriendlyAuthErr(error, 'Chưa thể tạo tài khoản học sinh.'), 'error');
-    } finally {
-      hv47LockBtn(btn, false);
-    }
+    if (typeof hv47LegacyRegister === 'function') return hv47LegacyRegister.apply(this, arguments);
+    return false;
   };
 
   // The legacy roster screen reads `student_accounts`, but current Auth linking is stored
@@ -580,127 +439,17 @@
     if (classId) hv47RefreshRosterStatus(classId);
   }, 12000);
 
-  // Student password login must also claim the Auth identity in the cloud.
-  // The teacher/admin branch stays delegated to the existing authentication handler.
+  // Student login and self-registration are handled by the username-first
+  // multi-class runtime (feature 61). This compatibility shim deliberately
+  // contains no full_name lookup, class-code login, or name-derived email path.
   var hv47OldHandleLogin = window.handleLogin;
-  window.handleLogin = async function (event) {
-    if (window.__hvLoginRole !== 'student') {
-      if (typeof hv47OldHandleLogin === 'function') return hv47OldHandleLogin.apply(this, arguments);
-      return;
+  window.handleLogin = function (event) {
+    if (window.__hvLoginRole === 'student') {
+      window.showToast && window.showToast('Luồng đăng nhập học sinh chưa sẵn sàng. Hãy tải lại Physics Hub rồi thử lại.', 'error');
+      return false;
     }
-    if (event && event.preventDefault) event.preventDefault();
-    var rawAccount = String(document.getElementById('loginEmail') && document.getElementById('loginEmail').value || '').trim().replace(/\s+/g, ' ');
-    var password = String(document.getElementById('loginPassword') && document.getElementById('loginPassword').value || '');
-    var classCode = String(document.getElementById('loginRoleCode') && document.getElementById('loginRoleCode').value || window.__hvPendingLoginCode || window.__hvPortalLoginCode || '').trim().toUpperCase().replace(/\s+/g, '');
-    if (!rawAccount || !password) { window.showToast && window.showToast('Vui lòng nhập họ tên và mật khẩu học sinh.', 'error'); return; }
-    if (password.length < 6) { window.showToast && window.showToast('Mật khẩu tối thiểu 6 ký tự.', 'error'); return; }
-    var db = hv47GetSupabaseDB();
-    if (db && (!db.client || !db.online) && typeof db.init === 'function' && (typeof navigator === 'undefined' || navigator.onLine !== false)) { try { db.init(); } catch (_) {} }
-    if (!db || !db.client || !db.online) { window.showToast && window.showToast('Cần kết nối Internet/Supabase để đăng nhập học sinh.', 'error'); return; }
-
-    var btn = document.getElementById('loginSubmitBtn') || document.querySelector('#loginRoleCodeStage button[type="submit"]');
-    if (btn && btn.disabled) return;
-    hv47LockBtn(btn, true, 'Đang đăng nhập...');
-    window.hvAuthOverlay && window.hvAuthOverlay.loading('Đang đăng nhập...');
-    var retryOpts = {
-      timeoutMs: 10000, maxRetries: 3, delays: [350, 900, 1800],
-      onRetry: function (attempt, max) {
-        var txt = 'Lớp đang đông, tự thử lại lần ' + attempt + '/' + max + '...';
-        hv47LockBtn(btn, true, txt);
-        window.hvAuthOverlay && window.hvAuthOverlay.loading('Đang đăng nhập...', txt);
-      }
-    };
-
-    try {
-      var isExplicitEmail = rawAccount.indexOf('@') >= 0;
-      var email = typeof window.hvResolveStudentAuthEmail === 'function' ? window.hvResolveStudentAuthEmail(rawAccount, classCode) : (isExplicitEmail ? rawAccount.toLowerCase() : '');
-      var signed = null;
-
-      // 1 bước duy nhất khi có Họ tên + Mã lớp
-      if (email) {
-        signed = await hv47RetryCall(function () {
-          return db.client.auth.signInWithPassword({ email: email, password: password });
-        }, retryOpts);
-      }
-
-      // Chỉ fallback sang RPC hv_student_resolve_login_email khi không có mã lớp hoặc tài khoản cũ không khớp định dạng mới
-      if ((!email || (signed && signed.error && /invalid login credentials/i.test(String(signed.error.message || '')))) && !isExplicitEmail) {
-        var nameResolution = await hv47RetryCall(function () {
-          return db.client.rpc('hv_student_resolve_login_email', { p_full_name: rawAccount });
-        }, retryOpts);
-        if (!nameResolution.error && nameResolution.data && nameResolution.data.ok && nameResolution.data.email) {
-          var legacyEmail = String(nameResolution.data.email).trim().toLowerCase();
-          if (legacyEmail && legacyEmail !== email) {
-            email = legacyEmail;
-            signed = await hv47RetryCall(function () {
-              return db.client.auth.signInWithPassword({ email: email, password: password });
-            }, retryOpts);
-          }
-        } else if (!email) {
-          var reason = nameResolution && nameResolution.data && nameResolution.data.reason;
-          throw new Error(reason === 'ambiguous' ? 'Có nhiều học sinh trùng họ tên. Hãy nhập mã lớp để đăng nhập chính xác.' : 'Không tìm thấy tài khoản theo họ tên. Hãy nhập mã lớp hoặc bấm “Đăng ký” nếu vào lần đầu.');
-        }
-      }
-
-      if (!signed || signed.error) {
-        if (signed && signed.error && /invalid login credentials/i.test(String(signed.error.message || ''))) {
-          throw new Error('Sai họ tên, mã lớp hoặc mật khẩu. Nếu em vào lần đầu, hãy chọn tab “Đăng ký”.');
-        }
-        throw (signed && signed.error) || new Error('Đăng nhập thất bại.');
-      }
-
-      var user = signed.data && signed.data.user;
-      if (!user || !user.id || !user.email) throw new Error('Supabase Auth không trả về user hợp lệ.');
-      var profileBefore = await hv47RetryCall(function () {
-        return db.client.from('profiles').select('id,role,full_name,class_id,student_id,email').eq('id', user.id).maybeSingle();
-      }, retryOpts);
-      if (profileBefore.error) throw profileBefore.error;
-      if (!profileBefore.data || String(profileBefore.data.role || '').toLowerCase() !== 'student') {
-        throw new Error('Tài khoản này chưa có hồ sơ vai trò học sinh.');
-      }
-      var fullName = String(profileBefore.data.full_name || (user.user_metadata && user.user_metadata.full_name) || rawAccount).trim();
-      var row = null;
-      if (profileBefore.data.class_id && profileBefore.data.student_id) {
-        row = { ok: true, class_id: profileBefore.data.class_id, student_id: profileBefore.data.student_id, student_name: fullName, teachers: [] };
-      } else {
-        if (!classCode) throw new Error('Tài khoản chưa liên kết lớp. Hãy nhập mã lớp do giáo viên cung cấp rồi đăng nhập lại.');
-        var claimed = await hv47RetryCall(function () {
-          return db.client.rpc('claim_student_account', { p_full_name: fullName, p_class_code: classCode, p_email: String(user.email).trim().toLowerCase() });
-        }, retryOpts);
-        if (claimed.error) throw claimed.error;
-        row = claimed.data || {};
-        if (!row.ok || !row.student_id || !row.class_id) throw new Error(row.message || 'Không liên kết được với danh sách lớp. Kiểm tra họ tên và mã lớp.');
-      }
-
-      var nextStudentUser = { name: row.student_name || fullName, email: user.email, role: 'student', classId: row.class_id, studentId: row.student_id, authId: user.id, teacherCode: '', teachers: Array.isArray(row.teachers) ? row.teachers : [] };
-      try { currentUser = nextStudentUser; } catch (_) {} window.currentUser = nextStudentUser;
-      try { currentClassIdForUser = row.class_id; } catch (_) {} window.currentClassIdForUser = row.class_id;
-      db.authUser = user;
-      try { window.safeSetItem && window.safeSetItem('hv_session_token', ''); } catch (_) {}
-      try { window.safeSessionSet && window.safeSessionSet('hv_current_user', JSON.stringify(window.currentUser)); } catch (_) {}
-      try { await db.syncFromCloud(); } catch (syncError) { console.warn('[PhysicsHub] Post-login cloud sync incomplete', syncError); }
-      try { db.startRealtime(); } catch (rtError) { console.warn('[PhysicsHub] Student Realtime start failed', rtError); }
-      window.hideAuth && window.hideAuth();
-      var finishLogin = function () {
-        window.showApp && window.showApp(); window.setupNavigationByRole && window.setupNavigationByRole(); window.updateUserUI && window.updateUserUI();
-        try { if (typeof window.hvRefreshStudentAssignmentsFromCloud === 'function') window.hvRefreshStudentAssignmentsFromCloud(true); } catch (_) {}
-        try { if (typeof window.hvFlushExamSubmissionQueue === 'function') window.hvFlushExamSubmissionQueue(); } catch (_) {}
-        setTimeout(function () { window.hvOpenDeepLinkedExam && window.hvOpenDeepLinkedExam(); }, 700);
-      };
-      if (window.hvAuthOverlay && typeof window.hvAuthOverlay.success === 'function') {
-        window.hvAuthOverlay.success('Đăng nhập thành công', 'Chào ' + window.currentUser.name + '!', finishLogin);
-      } else {
-        finishLogin();
-        window.showToast && window.showToast('Chào ' + window.currentUser.name + '!', 'success');
-      }
-    } catch (error) {
-      console.error('[PhysicsHub] Student Auth login/claim failed', error);
-      window.hvAuthOverlay && window.hvAuthOverlay.hide();
-      try { await db.client.auth.signOut({ scope: 'local' }); } catch (_) {}
-      window.showToast && window.showToast(hv47FriendlyAuthErr(error, 'Đăng nhập thất bại.'), 'error');
-    } finally {
-      hv47LockBtn(btn, false);
-    }
+    if (typeof hv47OldHandleLogin === 'function') return hv47OldHandleLogin.apply(this, arguments);
+    return false;
   };
 
   // ---------------------------------------------------------------------------

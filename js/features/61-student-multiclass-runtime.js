@@ -1,4 +1,4 @@
-/* Physics Hub 6.2.5.56 — student identity, many-class memberships and concurrency runtime.
+/* Physics Hub 6.2.5.57 — student identity, many-class memberships and concurrency runtime.
  * Pure browser JavaScript + Supabase RPC. Keeps legacy class_id/student_id paths readable.
  */
 (function (window, document) {
@@ -160,6 +160,7 @@
     var next = {
       name: String(profile && profile.full_name || (authUser.user_metadata && authUser.user_metadata.full_name) || authUser.email || 'Học sinh'),
       email: authUser.email || (profile && profile.email) || '', role: 'student', authId: authUser.id,
+      studentUsername: String(profile && profile.student_username || (authUser.user_metadata && authUser.user_metadata.student_username) || ''),
       classId: primary ? primary.class_id : (profile && profile.class_id) || null,
       studentId: primary ? primary.student_id : (profile && profile.student_id) || null,
       classMemberships: mem, classIds: mem.map(function (x) { return x.class_id; }),
@@ -181,30 +182,23 @@
     if (!d || !d.client || !d.client.auth) throw new Error('Cần kết nối Supabase để xác thực tài khoản.');
     return d.client;
   }
-  function internalEmail(value, kind) {
-    var raw = String(value || '').trim();
-    if (kind === 'phone') { var digits = raw.replace(/[^0-9]/g, ''); return digits ? 'hs.phone.' + digits + '@student.physicshub.local' : ''; }
-    var slug = raw.toLowerCase().replace(/[đĐ]/g, 'd');
-    try { slug = slug.normalize('NFD').replace(/[\u0300-\u036f]/g, ''); } catch (_) {}
-    slug = slug.replace(/[^a-z0-9]+/g, '.').replace(/^\.+|\.+$/g, '').replace(/\.{2,}/g, '.');
-    if (!slug) return '';
-    return 'hs.' + slug + '@student.physicshub.local';
+  function normalizeStudentUsername(value) {
+    var slug = String(value == null ? '' : value).trim().toLowerCase();
+    try { slug = slug.normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/[đĐ]/g, 'd'); } catch (_) { slug = slug.replace(/[đĐ]/g, 'd'); }
+    slug = slug.replace(/[\s]+/g, '');
+    return /^[a-z0-9]{4,40}$/.test(slug) ? slug : '';
+  }
+  function internalEmail(value) {
+    var slug = normalizeStudentUsername(value);
+    return slug ? 'hs.' + slug + '@student.physicshub.local' : '';
   }
   async function resolveLoginEmail(key) {
-    if (String(key).indexOf('@') > 0) return String(key).trim().toLowerCase();
-    try {
-      var found = await rpcOnce('hv_student_lookup_login_email', { p_login_key: String(key).trim() });
-      if (found && found.ok && found.email) return String(found.email).toLowerCase();
-      if (found && found.reason === 'ambiguous') throw new Error('Có nhiều học sinh trùng tên. Hãy dùng tên tài khoản riêng hoặc số điện thoại.');
-    } catch (e) {
-      if (e && /trùng tên|ambiguous/i.test(String(e.message || e))) throw e;
-    }
-    // Last-resort legacy account path, including old hs.name.class@ addresses.
-    var legacyCode = String((document.getElementById('loginRoleCode') || {}).value || window.__hvPendingLoginCode || window.__hvPortalLoginCode || '').trim();
-    if (legacyCode && window.hvResolveStudentAuthEmail) return window.hvResolveStudentAuthEmail(key, legacyCode);
-    var oneClass = window.hvResolveStudentAuthEmail ? window.hvResolveStudentAuthEmail(key, '') : internalEmail(key);
-    if (oneClass) return oneClass;
-    throw new Error('Không tìm thấy tài khoản. Hãy kiểm tra tên tài khoản, họ tên hoặc số điện thoại.');
+    var raw = String(key || '').trim();
+    if (raw.indexOf('@') > 0) return raw.toLowerCase();
+    var found = await rpcOnce('hv_student_lookup_login_email', { p_login_key: raw });
+    if (found && found.ok && found.email) return String(found.email).trim().toLowerCase();
+    if (found && (found.reason === 'phone_ambiguous' || found.reason === 'username_ambiguous')) throw new Error('Thông tin đăng nhập này khớp với nhiều hồ sơ. Hãy dùng tên tài khoản duy nhất để đăng nhập.');
+    throw new Error('Không tìm thấy tên tài khoản. Hãy kiểm tra lại hoặc dùng email đã đăng ký trước đây.');
   }
   function setAuthButtonBusy(btn, busy, label) {
     if (!btn) return;
@@ -218,8 +212,15 @@
     try { window.updateUserUI && window.updateUserUI(); } catch (_) {}
     var ready = membershipsLoaded === true ? Promise.resolve(actor() && actor().classMemberships || []) : listMyClasses(true);
     Promise.resolve(ready).then(function (rows) {
-      if (actor() && actor().role === 'student' && Array.isArray(rows) && rows.length) {
-        try { db() && db().startRealtime(); } catch (_) {}
+      if (actor() && actor().role === 'student') {
+        if (Array.isArray(rows) && rows.length) {
+          try { db() && db().startRealtime(); } catch (_) {}
+        } else {
+          // A student without memberships belongs on the join-class screen, never in an endless assignment loader.
+          try { window.hvSetStudentAssignmentCloudState && window.hvSetStudentAssignmentCloudState({ classId: '', status: 'idle', rows: [], error: '' }); } catch (_) {}
+          try { window.switchTab && window.switchTab('my-classes'); } catch (_) {}
+          try { window.hvRenderMyClasses && window.hvRenderMyClasses(); } catch (_) {}
+        }
       }
       return processPendingDeepLinks();
     }).catch(function (e) { console.warn('[PhysicsHub] student startup sync', e); });
@@ -231,20 +232,28 @@
     if (window.__hvLoginRole !== 'student') return typeof oldLogin === 'function' ? oldLogin.apply(this, arguments) : false;
     var key = String((document.getElementById('loginEmail') || {}).value || '').trim();
     var password = String((document.getElementById('loginPassword') || {}).value || '');
-    if (!key || password.length < 6) { window.showToast && window.showToast('Nhập tên tài khoản/họ tên/SĐT và mật khẩu hợp lệ.', 'error'); return false; }
+    if (!key || password.length < 6) { window.showToast && window.showToast('Nhập tên tài khoản và mật khẩu hợp lệ.', 'error'); return false; }
     var btn = document.getElementById('loginSubmitBtn');
     if (btn && btn.disabled) return false;
     setAuthButtonBusy(btn, true, 'Đang đăng nhập…');
     try {
       var client = authClient();
-      var email = await resolveLoginEmail(key);
+      var normalizedKey = key.indexOf('@') > 0 ? key.toLowerCase() : (normalizeStudentUsername(key) || key.trim());
+      var email = await resolveLoginEmail(normalizedKey);
       var result = await client.auth.signInWithPassword({ email: email, password: password });
       if (result.error) throw result.error;
       var authUser = result.data && result.data.user;
       if (!authUser || !authUser.id) throw new Error('Supabase không trả về tài khoản hợp lệ.');
       var profileResult = await client.from('profiles').select('id,role,email,full_name,class_id,student_id,student_username,student_phone').eq('id', authUser.id).maybeSingle();
       if (profileResult.error) throw profileResult.error;
-      if (!profileResult.data || String(profileResult.data.role || '').toLowerCase() !== 'student') throw new Error('Tài khoản này chưa được cấp vai trò học sinh.');
+      if (!profileResult.data || String(profileResult.data.role || '').toLowerCase() !== 'student') {
+        try { await client.auth.signOut({ scope: 'local' }); } catch (_) {}
+        throw new Error('Tài khoản này chưa được cấp vai trò học sinh.');
+      }
+      var rememberedRawUsername = String((profileResult.data && profileResult.data.student_username) || (authUser.user_metadata && authUser.user_metadata.student_username) || '');
+      var rememberedUsername = normalizeStudentUsername(rememberedRawUsername) || rememberedRawUsername;
+      if (!rememberedUsername && normalizedKey.indexOf('@') < 0 && /^[a-z0-9]{4,40}$/.test(normalizedKey)) rememberedUsername = normalizedKey;
+      if (rememberedUsername) safeSet('lastStudentUsername', rememberedUsername);
       updateSessionUser(profileResult.data, authUser, []);
       var rows = await listMyClasses(true);
       updateSessionUser(profileResult.data, authUser, rows);
@@ -255,7 +264,9 @@
       return true;
     } catch (err) {
       console.error('[PhysicsHub] student login failed', err);
-      window.showToast && window.showToast(String(err && (err.message || err) || 'Đăng nhập thất bại.'), 'error');
+      var message = String(err && (err.message || err) || 'Đăng nhập thất bại.');
+      if (/invalid login credentials/i.test(message)) message = 'Tên tài khoản hoặc mật khẩu không đúng.';
+      window.showToast && window.showToast(message, 'error');
       return false;
     } finally { setAuthButtonBusy(btn, false); }
   };
@@ -265,51 +276,92 @@
     if (event && event.preventDefault) event.preventDefault();
     if (window.__hvRegisterRole !== 'student') return typeof oldRegister === 'function' ? oldRegister.apply(this, arguments) : false;
     var name = String((document.getElementById('regStudentName') || {}).value || '').trim().replace(/\s+/g, ' ');
-    var identity = String((document.getElementById('regStudentUsername') || {}).value || '').trim();
+    var rawUsername = String((document.getElementById('regStudentUsername') || {}).value || '').trim();
+    var username = normalizeStudentUsername(rawUsername);
     var password = String((document.getElementById('regStudentPassword') || {}).value || '');
-    var phone = /^\+?[0-9 ()-]{8,20}$/.test(identity) ? identity.replace(/[^0-9+]/g, '') : '';
-    var username = phone ? '' : identity;
-    if (name.length < 2 || name.length > 80) { window.showToast && window.showToast('Họ tên phải từ 2 đến 80 ký tự.', 'error'); return false; }
+    var rawPhone = String((document.getElementById('regStudentPhone') || {}).value || '').trim();
+    var phone = rawPhone.replace(/[^0-9]/g, '');
+    if (name.length < 2 || name.length > 80) { window.showToast && window.showToast('Họ và tên hiển thị phải từ 2 đến 80 ký tự.', 'error'); return false; }
+    if (!username) { window.showToast && window.showToast('Tên tài khoản phải có ít nhất 4 ký tự, viết liền không dấu và chỉ gồm chữ cái hoặc số.', 'error'); return false; }
     if (password.length < 6) { window.showToast && window.showToast('Mật khẩu phải có ít nhất 6 ký tự.', 'error'); return false; }
-    var email = username ? internalEmail(username) : (phone ? internalEmail(phone, 'phone') : internalEmail(name + '.' + Math.random().toString(36).slice(2, 8))); 
-    if (!email) { window.showToast && window.showToast('Tên tài khoản không hợp lệ.', 'error'); return false; }
+    if (rawPhone && (phone.length < 8 || phone.length > 15)) { window.showToast && window.showToast('Số điện thoại tùy chọn phải có từ 8 đến 15 chữ số.', 'error'); return false; }
+    var email = internalEmail(username);
     var btn = document.getElementById('regStudentSubmitBtn');
     if (btn && btn.disabled) return false;
     setAuthButtonBusy(btn, true, 'Đang tạo tài khoản…');
     try {
       var client = authClient();
-      var signed = await client.auth.signUp({ email: email, password: password, options: { data: { full_name: name, role: 'student', school: 'THCS & THPT Vĩnh Hòa' } } });
+      // Fast preflight gives a clear message; the unique index/RPC remains the race-safe authority.
+      var existing = await rpcOnce('hv_student_lookup_login_email', { p_login_key: username });
+      if (existing && existing.ok && existing.match === 'student_username' && existing.email) {
+        throw new Error('Tên tài khoản này đã có người dùng, hãy chọn tên khác (ví dụ thêm số phía sau).');
+      }
+      var signed = await client.auth.signUp({ email: email, password: password, options: { data: {
+        full_name: name, role: 'student', student_username: username,
+        student_phone: phone || null, school: 'THCS & THPT Vĩnh Hòa'
+      } } });
+      if (signed && signed.error) {
+        if (/already registered|already exists|duplicate user|email address.*taken/i.test(String(signed.error.message || ''))) {
+          throw new Error('Tên tài khoản này đã có người dùng, hãy chọn tên khác (ví dụ thêm số phía sau).');
+        }
+        throw signed.error;
+      }
       var authUser = signed && signed.data && signed.data.user;
-      var alreadyExists = !!(signed && signed.error && /already registered|already exists|duplicate user/i.test(String(signed.error.message || '')));
-      if (signed && signed.error && !alreadyExists) throw signed.error;
       var session = signed && signed.data && signed.data.session;
       if (!session) {
         var loginAgain = await client.auth.signInWithPassword({ email: email, password: password });
         if (loginAgain.error) {
-          if (alreadyExists) throw new Error('Tài khoản này đã tồn tại với mật khẩu khác. Hãy nhập đúng mật khẩu cũ hoặc nhờ giáo viên hỗ trợ khôi phục.');
-          throw new Error('Tài khoản đã được tạo nhưng Supabase chưa cấp phiên đăng nhập. Kiểm tra xác nhận email hoặc thử đăng nhập lại sau.');
+          if (/email not confirmed/i.test(String(loginAgain.error.message || ''))) {
+            throw new Error('Tài khoản đã được tạo nhưng Supabase đang bật xác nhận email. Hãy tắt Confirm email cho luồng tài khoản nội bộ hoặc xác nhận tài khoản trong Supabase Auth.');
+          }
+          if (/invalid login credentials/i.test(String(loginAgain.error.message || ''))) {
+            throw new Error('Tài khoản đã được tạo nhưng chưa thể mở phiên đăng nhập. Hãy thử đăng nhập lại hoặc kiểm tra cấu hình xác nhận email Supabase.');
+          }
+          throw loginAgain.error;
         }
-        authUser = loginAgain.data.user;
+        authUser = loginAgain.data && loginAgain.data.user;
+        session = loginAgain.data && loginAgain.data.session;
       }
-      if (!authUser || !authUser.id) throw new Error('Không tạo được phiên tài khoản.');
-      var registered = await client.rpc('hv_student_register_identity', { p_full_name: name, p_username: username || null, p_phone: phone || null });
-      if (registered.error) throw registered.error;
+      if (!authUser || !authUser.id || !session) throw new Error('Supabase chưa cấp phiên đăng nhập cho tài khoản mới.');
+      var registered = await client.rpc('hv_student_register_identity', {
+        p_full_name: name, p_username: username, p_phone: phone || null
+      });
+      if (registered.error) {
+        if (registered.error.code === '23505' || /student_username|Tên tài khoản/i.test(String(registered.error.message || ''))) {
+          throw new Error('Tên tài khoản này đã có người dùng, hãy chọn tên khác (ví dụ thêm số phía sau).');
+        }
+        throw registered.error;
+      }
+      var metadataUpdate = await client.auth.updateUser({ data: {
+        full_name: name, role: 'student', student_username: username,
+        student_phone: phone || null, school: 'THCS & THPT Vĩnh Hòa'
+      } });
+      if (metadataUpdate && metadataUpdate.error) throw metadataUpdate.error;
       var profileResult = await client.from('profiles').select('id,role,email,full_name,class_id,student_id,student_username,student_phone').eq('id', authUser.id).maybeSingle();
       if (profileResult.error) throw profileResult.error;
-      var profile = profileResult.data || { role: 'student', full_name: name };
+      var profile = profileResult.data || { role: 'student', full_name: name, student_username: username, student_phone: phone || null };
+      safeSet('lastStudentUsername', username);
       updateSessionUser(profile, authUser, []);
       var rows = await listMyClasses(true);
       updateSessionUser(profile, authUser, rows);
       finishApp(true);
-      window.showToast && window.showToast('Đã tạo tài khoản. Em có thể tham gia nhiều lớp trong mục Các lớp.', 'success');
+      window.showToast && window.showToast('Đã tạo tài khoản. Em có thể nhập mã lớp trong mục Các lớp.', 'success');
       return true;
     } catch (err) {
       console.error('[PhysicsHub] student registration failed', err);
-      window.showToast && window.showToast(String(err && (err.message || err) || 'Không thể tạo tài khoản.'), 'error');
+      var message = String(err && (err.message || err) || 'Không thể tạo tài khoản.');
+      if (/duplicate key|profiles_student_username_uq|student_username/i.test(message)) {
+        message = 'Tên tài khoản này đã có người dùng, hãy chọn tên khác (ví dụ thêm số phía sau).';
+      }
+      window.showToast && window.showToast(message, 'error');
       return false;
     } finally { setAuthButtonBusy(btn, false); }
   };
 
+  window.hvStartTeacherLogin = function () {
+    window.__hvLoginRole = '';
+    if (typeof window.hvProceedToLoginRoles === 'function') window.hvProceedToLoginRoles(false);
+  };
   // Student role no longer requires a class code on the sign-in screen.
   var oldChooseLoginRole = window.hvChooseLoginRole;
   if (typeof oldChooseLoginRole === 'function') {
@@ -344,6 +396,8 @@
     var res = await rpcOnce('hv_student_join_class', { p_class_code: code });
     if (!res || res.ok !== true || !res.class_id) throw new Error((res && res.message) || 'Không thể tham gia lớp.');
     await listMyClasses(true);
+    try { window.hvStudentSetClassFilter && window.hvStudentSetClassFilter(String(res.class_id)); } catch (_) {}
+    try { window.hvSetStudentAssignmentCloudState && window.hvSetStudentAssignmentCloudState({ classId: String(res.class_id), status: 'loading', rows: [], error: '' }); } catch (_) {}
     broadcast({ type: 'class-joined', classId: String(res.class_id) });
     return res;
   };
@@ -356,12 +410,18 @@
     setAuthButtonBusy(button, true, 'Đang tham gia…');
     try {
       var row = await window.hvStudentJoinClass(code);
-      window.hvActiveClassFilter = row.class_id;
-      safeSet(cacheKey('filter'), row.class_id);
-      window.showToast && window.showToast('Đã tham gia ' + (row.class_name || 'lớp học') + '.', 'success');
+      window.hvActiveClassFilter = String(row.class_id);
+      safeSet(cacheKey('filter'), String(row.class_id));
+      window.hvSetStudentAssignmentCloudState && window.hvSetStudentAssignmentCloudState({ classId: String(row.class_id), status: 'loading', rows: [], error: '' });
+      window.showToast && window.showToast('Đã tham gia ' + (row.class_name || 'lớp học') + '. Đang mở danh sách bài tập…', 'success');
       input.value = '';
-      window.hvRenderMyClasses && window.hvRenderMyClasses();
       refreshClassSwitcher();
+      window.switchTab && window.switchTab('assignments');
+      // The multi-class refresh owns the single authoritative cloud pull and updates
+      // hvSetStudentAssignmentCloudState when the sanitized feed has been applied.
+      if (typeof window.hvRefreshStudentAssignmentsFromCloud === 'function') await window.hvRefreshStudentAssignmentsFromCloud(true);
+      else if (typeof window.renderStudentAssignmentsFiltered === 'function') window.renderStudentAssignmentsFiltered();
+      window.hvRenderMyClasses && window.hvRenderMyClasses();
       return true;
     } catch (err) { window.showToast && window.showToast(String(err && (err.message || err) || 'Tham gia lớp thất bại.'), 'error'); return false; }
     finally { setAuthButtonBusy(button, false); }
@@ -391,7 +451,9 @@
     safeSet(cacheKey('filter'), String(classId));
     var row = (actor() && actor().classMemberships || []).find(function (x) { return x.class_id === String(classId); });
     if (row) { try { currentClassIdForUser = row.class_id; } catch (_) {} window.currentClassIdForUser = row.class_id; }
+    try { window.hvSetStudentAssignmentCloudState && window.hvSetStudentAssignmentCloudState({ classId: String(classId), status: 'loading', rows: [], error: '' }); } catch (_) {}
     window.switchTab && window.switchTab('assignments');
+    if (typeof window.hvRefreshStudentAssignmentsFromCloud === 'function') window.hvRefreshStudentAssignmentsFromCloud(true);
     refreshClassSwitcher();
   };
   window.hvRenderMyClasses = async function () {
@@ -401,7 +463,7 @@
     var cached = null; try { cached = JSON.parse(safeGet(cacheKey('classes')) || 'null'); } catch (_) {}
     var rows = Array.isArray(u.classMemberships) ? u.classMemberships : (cached && cached.rows || []);
     if (rows.length) { host.innerHTML = rows.map(classCard).join(''); if (count) count.textContent = rows.length + ' lớp'; }
-    else { host.innerHTML = '<div class="col-span-full rounded-2xl border border-dashed border-cyan-200 p-8 text-center"><i class="fa-solid fa-layer-group text-3xl text-cyan-600"></i><h3 class="font-black mt-3">Em chưa tham gia lớp nào</h3><p class="text-xs text-ink-500 mt-1">Nhập mã lớp do giáo viên cung cấp để bắt đầu học.</p></div>'; if (count) count.textContent = '0 lớp'; }
+    else { host.innerHTML = '<div class="col-span-full rounded-2xl border border-dashed border-cyan-200 p-8 text-center"><i class="fa-solid fa-layer-group text-3xl text-cyan-600"></i><h3 class="font-black mt-3">Nhập mã lớp để tham gia</h3><p class="text-xs text-ink-500 mt-1">Dùng mã lớp do giáo viên cung cấp. Em có thể tham gia nhiều lớp bằng cùng một tài khoản.</p></div>'; if (count) count.textContent = '0 lớp'; }
     try {
       rows = await listMyClasses(true);
       host.innerHTML = rows.length ? rows.map(classCard).join('') : host.innerHTML;
@@ -593,16 +655,42 @@
     if (!u || u.role !== 'student' || !authId() || !d || typeof d.syncFromCloud !== 'function') return false;
     var panel = document.getElementById('tab-assignments');
     if (!force && panel && panel.classList.contains('hidden')) return false;
+    var memberships = Array.isArray(u.classMemberships) ? u.classMemberships : [];
+    if (!memberships.length) {
+      try { memberships = await listMyClasses(true); } catch (membershipError) { console.warn('[PhysicsHub] membership refresh', membershipError); }
+    }
+    if (!memberships.length) {
+      if (typeof window.hvSetStudentAssignmentCloudState === 'function') window.hvSetStudentAssignmentCloudState({ classId: '', status: 'idle', rows: [], error: '' });
+      if (typeof window.switchTab === 'function') window.switchTab('my-classes');
+      if (typeof window.hvRenderMyClasses === 'function') window.hvRenderMyClasses();
+      return false;
+    }
     var now = Date.now();
     if (!force && now - lastAssignmentRefreshAt < 15000) return true;
+    var currentClassId = String(window.hvGetActiveClassId ? window.hvGetActiveClassId() : (window.currentClassIdForUser || u.classId || '')).trim();
+    if (!currentClassId || currentClassId === 'ALL') currentClassId = String(u.classId || memberships[0].class_id || '');
+    if (typeof window.hvSetStudentAssignmentCloudState === 'function') window.hvSetStudentAssignmentCloudState({ classId: currentClassId, status: 'loading', rows: [], error: '' });
     try {
-      if (typeof window.hvIsStudentSyncLeader === 'function' && !window.hvIsStudentSyncLeader()) return true;
+      if (typeof window.hvIsStudentSyncLeader === 'function' && !window.hvIsStudentSyncLeader()) {
+        var cachedRows = assignmentRows().filter(function (row) { return String(row.classId || row.class_id || '') === currentClassId; });
+        if (typeof window.hvSetStudentAssignmentCloudState === 'function') window.hvSetStudentAssignmentCloudState({ classId: currentClassId, status: cachedRows.length ? 'loaded' : 'loading', rows: cachedRows, error: '' });
+        return true;
+      }
       var result = await d.syncFromCloud();
       if (result && result.ok === false && result.aborted) return false;
       lastAssignmentRefreshAt = Date.now();
+      var activeRows = assignmentRows().filter(function (row) { return String(row.classId || row.class_id || '') === currentClassId; });
+      var ok = result !== false && !(result && result.ok === false);
+      if (typeof window.hvSetStudentAssignmentCloudState === 'function') {
+        window.hvSetStudentAssignmentCloudState({ classId: currentClassId, status: ok ? 'loaded' : 'error', rows: activeRows, error: ok ? '' : (d.getSyncMessage ? d.getSyncMessage() : 'Không thể đồng bộ bài tập từ Supabase.') });
+      }
       if (typeof window.renderStudentAssignmentsFiltered === 'function') window.renderStudentAssignmentsFiltered();
-      return !!(result && result.ok !== false);
-    } catch (e) { console.warn('[PhysicsHub] multi-class assignment refresh', e); return false; }
+      return ok;
+    } catch (e) {
+      console.warn('[PhysicsHub] multi-class assignment refresh', e);
+      if (typeof window.hvSetStudentAssignmentCloudState === 'function') window.hvSetStudentAssignmentCloudState({ classId: currentClassId, status: 'error', rows: [], error: String(e && e.message || e) });
+      return false;
+    }
   };
 
   // Same-device tabs share a device identity; presence locks still reject a second physical device.
@@ -767,7 +855,9 @@
         window.hvActiveClassFilter = String(joined.class_id);
         safeSet(cacheKey('filter'), String(joined.class_id));
         try { sessionStorage.removeItem('hv_pending_join_class'); } catch (_) {}
-        window.switchTab && window.switchTab('my-classes');
+        window.hvSetStudentAssignmentCloudState && window.hvSetStudentAssignmentCloudState({ classId: String(joined.class_id), status: 'loading', rows: [], error: '' });
+        window.switchTab && window.switchTab('assignments');
+        if (typeof window.hvRefreshStudentAssignmentsFromCloud === 'function') await window.hvRefreshStudentAssignmentsFromCloud(true);
         window.hvRenderMyClasses && window.hvRenderMyClasses();
       } catch (e) {
         window.showToast && window.showToast('Đã đăng nhập nhưng chưa tự tham gia được lớp ' + normalizeCode(pendingClass) + ': ' + String(e.message || e), 'warning');
@@ -804,6 +894,32 @@
       try { await listMyClasses(false); await processPendingDeepLinks(); } catch (_) {}
     }
   }
+  document.addEventListener('DOMContentLoaded', function () {
+    var login = document.getElementById('loginEmail');
+    if (login && !login.value) login.value = safeGet('lastStudentUsername') || '';
+    setTimeout(async function () {
+      try {
+        var current = actor();
+        if (current && current.role && current.role !== 'student') return;
+        var client = authClient();
+        var sessionResult = await client.auth.getSession();
+        var session = sessionResult && sessionResult.data && sessionResult.data.session;
+        var authUser = session && session.user;
+        if (!authUser || !authUser.id) return;
+        if (current && current.role === 'student' && String(current.authId || '') === String(authUser.id)) return;
+        var profileResult = await client.from('profiles').select('id,role,email,full_name,class_id,student_id,student_username,student_phone').eq('id', authUser.id).maybeSingle();
+        if (profileResult.error) throw profileResult.error;
+        if (!profileResult.data || String(profileResult.data.role || '').toLowerCase() !== 'student') return;
+        var rows = await listMyClasses(true);
+        updateSessionUser(profileResult.data, authUser, rows);
+        var remembered = String(profileResult.data.student_username || (authUser.user_metadata && authUser.user_metadata.student_username) || '');
+        if (remembered) safeSet('lastStudentUsername', remembered);
+        finishApp(true);
+      } catch (restoreError) {
+        console.warn('[PhysicsHub] persisted student session restore skipped', restoreError);
+      }
+    }, 250);
+  });
   document.addEventListener('DOMContentLoaded', function () { setTimeout(processSavedDeepLinksWhenReady, 800); });
 
   // Restore selected class filter, but never force a different tab while an exam is active.
