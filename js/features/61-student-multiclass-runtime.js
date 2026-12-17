@@ -1,10 +1,12 @@
-/* Physics Hub 6.2.5.57 — student identity, many-class memberships and concurrency runtime.
+/* Physics Hub 6.2.5.58 — student identity, many-class memberships and concurrency runtime.
  * Pure browser JavaScript + Supabase RPC. Keeps legacy class_id/student_id paths readable.
  */
 (function (window, document) {
   'use strict';
   if (!window || !document || window.__HV_STUDENT_MULTICLASS_6254) return;
   window.__HV_STUDENT_MULTICLASS_6254 = true;
+  // The multi-class runtime is authoritative for the student assignment cloud state.
+  window.__hvMultiClassStudentSyncActive = true;
 
   var inflight = new Map();
   var controllers = new Map();
@@ -147,12 +149,17 @@
       var row = rows.find(function (x) { return x.class_id === target; });
       if (row) { try { currentClassIdForUser = target; } catch (_) {} window.currentClassIdForUser = target; }
     }
-    try { if (typeof renderStudentAssignmentsFiltered === 'function') renderStudentAssignmentsFiltered(); } catch (_) {}
+    var currentClass = String(target !== 'ALL' ? target : (window.currentClassIdForUser || (actor() && actor().classId) || (rows[0] && rows[0].class_id) || ''));
+    var allAssignments = Array.isArray(window.assignmentsData) ? window.assignmentsData : assignmentRows();
+    var classAssignments = currentClass ? allAssignments.filter(function (item) { return String(item.classId || item.class_id || '') === currentClass; }) : [];
+    if (typeof window.hvSetStudentAssignmentCloudState === 'function') window.hvSetStudentAssignmentCloudState(currentClass, 'loaded', classAssignments, '');
+    try { if (typeof window.renderStudentAssignmentsFiltered === 'function') window.renderStudentAssignmentsFiltered(); } catch (_) {}
     try { if (typeof window.renderMySubmissionsList === 'function') window.renderMySubmissionsList(); } catch (_) {}
     try { if (typeof window.renderStudentAttemptHistory === 'function') window.renderStudentAttemptHistory(); } catch (_) {}
     try { window.dispatchEvent(new CustomEvent('hv-student-class-filter-changed', { detail: { classId: target, authId: authId() } })); } catch (_) {}
     refreshClassSwitcher();
   };
+  window.hvSetStudentClassFilter = function (value) { return window.hvStudentSetClassFilter(value); };
 
   function updateSessionUser(profile, authUser, rows) {
     var mem = rows || [];
@@ -217,7 +224,7 @@
           try { db() && db().startRealtime(); } catch (_) {}
         } else {
           // A student without memberships belongs on the join-class screen, never in an endless assignment loader.
-          try { window.hvSetStudentAssignmentCloudState && window.hvSetStudentAssignmentCloudState({ classId: '', status: 'idle', rows: [], error: '' }); } catch (_) {}
+          try { window.hvSetStudentAssignmentCloudState && window.hvSetStudentAssignmentCloudState('', 'idle', [], ''); } catch (_) {}
           try { window.switchTab && window.switchTab('my-classes'); } catch (_) {}
           try { window.hvRenderMyClasses && window.hvRenderMyClasses(); } catch (_) {}
         }
@@ -397,7 +404,7 @@
     if (!res || res.ok !== true || !res.class_id) throw new Error((res && res.message) || 'Không thể tham gia lớp.');
     await listMyClasses(true);
     try { window.hvStudentSetClassFilter && window.hvStudentSetClassFilter(String(res.class_id)); } catch (_) {}
-    try { window.hvSetStudentAssignmentCloudState && window.hvSetStudentAssignmentCloudState({ classId: String(res.class_id), status: 'loading', rows: [], error: '' }); } catch (_) {}
+    try { window.hvSetStudentAssignmentCloudState && window.hvSetStudentAssignmentCloudState(String(res.class_id), 'loading', [], ''); } catch (_) {}
     broadcast({ type: 'class-joined', classId: String(res.class_id) });
     return res;
   };
@@ -412,7 +419,7 @@
       var row = await window.hvStudentJoinClass(code);
       window.hvActiveClassFilter = String(row.class_id);
       safeSet(cacheKey('filter'), String(row.class_id));
-      window.hvSetStudentAssignmentCloudState && window.hvSetStudentAssignmentCloudState({ classId: String(row.class_id), status: 'loading', rows: [], error: '' });
+      window.hvSetStudentAssignmentCloudState && window.hvSetStudentAssignmentCloudState(String(row.class_id), 'loading', [], '');
       window.showToast && window.showToast('Đã tham gia ' + (row.class_name || 'lớp học') + '. Đang mở danh sách bài tập…', 'success');
       input.value = '';
       refreshClassSwitcher();
@@ -447,11 +454,15 @@
     return '<article class="profile-card p-4 md:p-5 space-y-3"><div class="flex items-start justify-between gap-2"><div class="min-w-0"><p class="text-[10px] font-black uppercase tracking-widest text-cyan-700">' + escapeHtml(row.class_code || '') + '</p><h3 class="font-black text-lg truncate">' + escapeHtml(row.class_name || 'Lớp học') + '</h3><p class="text-[11px] text-ink-500">Khối ' + escapeHtml(row.grade || '—') + ' · ' + escapeHtml(row.subject || 'Chưa cập nhật môn') + '</p></div><span class="text-[10px] font-black rounded-full px-2.5 py-1 ' + (count ? 'bg-amber-50 text-amber-700' : 'bg-emerald-50 text-emerald-700') + '">' + count + ' bài chưa làm</span></div><div class="text-xs text-ink-600"><i class="fa-solid fa-chalkboard-user text-cyan-700 mr-1"></i>' + escapeHtml(row.teacher_name || 'Chưa có giáo viên') + '</div><div class="grid grid-cols-2 gap-2"><div class="rounded-xl bg-paper-50 p-3"><b class="block text-lg">' + Number(row.assignment_count || 0) + '</b><small class="text-[10px] text-ink-500">Bài tập</small></div><div class="rounded-xl bg-paper-50 p-3"><b class="block text-lg">' + avg + '</b><small class="text-[10px] text-ink-500">Điểm TB</small></div></div><div class="flex gap-2"><button type="button" class="btn-primary flex-1 py-2 rounded-xl text-xs font-black" onclick="hvStudentOpenClass(\'' + escapeHtml(row.class_id) + '\')">Vào lớp</button><button type="button" class="btn-ghost py-2 px-3 rounded-xl text-xs font-bold text-rose-700 border border-rose-100" onclick="hvStudentLeaveClass(\'' + escapeHtml(row.class_id) + '\')">Rời lớp</button></div></article>';
   }
   window.hvStudentOpenClass = function (classId) {
-    window.hvActiveClassFilter = String(classId);
-    safeSet(cacheKey('filter'), String(classId));
-    var row = (actor() && actor().classMemberships || []).find(function (x) { return x.class_id === String(classId); });
-    if (row) { try { currentClassIdForUser = row.class_id; } catch (_) {} window.currentClassIdForUser = row.class_id; }
-    try { window.hvSetStudentAssignmentCloudState && window.hvSetStudentAssignmentCloudState({ classId: String(classId), status: 'loading', rows: [], error: '' }); } catch (_) {}
+    var targetClassId = String(classId || '');
+    window.hvActiveClassFilter = targetClassId;
+    safeSet(cacheKey('filter'), targetClassId);
+    var row = (actor() && actor().classMemberships || []).find(function (x) { return x.class_id === targetClassId; });
+    if (row) targetClassId = String(row.class_id);
+    try { currentClassIdForUser = targetClassId; } catch (_) {}
+    window.currentClassIdForUser = targetClassId;
+    var classAssignments = (Array.isArray(window.assignmentsData) ? window.assignmentsData : assignmentRows()).filter(function (item) { return String(item.classId || item.class_id || '') === targetClassId; });
+    if (typeof window.hvSetStudentAssignmentCloudState === 'function') window.hvSetStudentAssignmentCloudState(targetClassId, 'loaded', classAssignments, '');
     window.switchTab && window.switchTab('assignments');
     if (typeof window.hvRefreshStudentAssignmentsFromCloud === 'function') window.hvRefreshStudentAssignmentsFromCloud(true);
     refreshClassSwitcher();
@@ -660,35 +671,57 @@
       try { memberships = await listMyClasses(true); } catch (membershipError) { console.warn('[PhysicsHub] membership refresh', membershipError); }
     }
     if (!memberships.length) {
-      if (typeof window.hvSetStudentAssignmentCloudState === 'function') window.hvSetStudentAssignmentCloudState({ classId: '', status: 'idle', rows: [], error: '' });
+      if (typeof window.hvSetStudentAssignmentCloudState === 'function') window.hvSetStudentAssignmentCloudState('', 'idle', [], '');
       if (typeof window.switchTab === 'function') window.switchTab('my-classes');
       if (typeof window.hvRenderMyClasses === 'function') window.hvRenderMyClasses();
       return false;
     }
-    var now = Date.now();
-    if (!force && now - lastAssignmentRefreshAt < 15000) return true;
     var currentClassId = String(window.hvGetActiveClassId ? window.hvGetActiveClassId() : (window.currentClassIdForUser || u.classId || '')).trim();
     if (!currentClassId || currentClassId === 'ALL') currentClassId = String(u.classId || memberships[0].class_id || '');
-    if (typeof window.hvSetStudentAssignmentCloudState === 'function') window.hvSetStudentAssignmentCloudState({ classId: currentClassId, status: 'loading', rows: [], error: '' });
+    var now = Date.now();
+    if (!force && now - lastAssignmentRefreshAt < 15000) {
+      // A recent successful all-membership pull already populated this class slice.
+      var throttledRows = assignmentRows().filter(function (row) { return String(row.classId || row.class_id || '') === currentClassId; });
+      if (typeof window.hvSetStudentAssignmentCloudState === 'function') window.hvSetStudentAssignmentCloudState(currentClassId, 'loaded', throttledRows, '');
+      if (typeof window.renderStudentAssignmentsFiltered === 'function') window.renderStudentAssignmentsFiltered();
+      return true;
+    }
+    var initialRows = assignmentRows().filter(function (row) { return String(row.classId || row.class_id || '') === currentClassId; });
+    if (typeof window.hvSetStudentAssignmentCloudState === 'function') window.hvSetStudentAssignmentCloudState(currentClassId, 'loading', initialRows, '');
     try {
       if (typeof window.hvIsStudentSyncLeader === 'function' && !window.hvIsStudentSyncLeader()) {
         var cachedRows = assignmentRows().filter(function (row) { return String(row.classId || row.class_id || '') === currentClassId; });
-        if (typeof window.hvSetStudentAssignmentCloudState === 'function') window.hvSetStudentAssignmentCloudState({ classId: currentClassId, status: cachedRows.length ? 'loaded' : 'loading', rows: cachedRows, error: '' });
+        if (typeof window.hvSetStudentAssignmentCloudState === 'function') window.hvSetStudentAssignmentCloudState(currentClassId, 'loaded', cachedRows, '');
+        if (typeof window.renderStudentAssignmentsFiltered === 'function') window.renderStudentAssignmentsFiltered();
         return true;
       }
       var result = await d.syncFromCloud();
-      if (result && result.ok === false && result.aborted) return false;
+      if (result && result.ok === false && result.aborted) {
+        var activeAfterAbort = String(window.hvGetActiveClassId ? window.hvGetActiveClassId() : (window.currentClassIdForUser || u.classId || '')).trim();
+        if (!activeAfterAbort || activeAfterAbort === 'ALL') activeAfterAbort = String(u.classId || memberships[0].class_id || '');
+        if (activeAfterAbort === currentClassId) {
+          var retainedRows = assignmentRows().filter(function (row) { return String(row.classId || row.class_id || '') === currentClassId; });
+          if (typeof window.hvSetStudentAssignmentCloudState === 'function') window.hvSetStudentAssignmentCloudState(currentClassId, 'loaded', retainedRows, '');
+          if (typeof window.renderStudentAssignmentsFiltered === 'function') window.renderStudentAssignmentsFiltered();
+        }
+        return false;
+      }
       lastAssignmentRefreshAt = Date.now();
+      var activeClassId = String(window.hvGetActiveClassId ? window.hvGetActiveClassId() : (window.currentClassIdForUser || u.classId || '')).trim();
+      if (!activeClassId || activeClassId === 'ALL') activeClassId = String(u.classId || memberships[0].class_id || '');
+      currentClassId = activeClassId;
       var activeRows = assignmentRows().filter(function (row) { return String(row.classId || row.class_id || '') === currentClassId; });
       var ok = result !== false && !(result && result.ok === false);
-      if (typeof window.hvSetStudentAssignmentCloudState === 'function') {
-        window.hvSetStudentAssignmentCloudState({ classId: currentClassId, status: ok ? 'loaded' : 'error', rows: activeRows, error: ok ? '' : (d.getSyncMessage ? d.getSyncMessage() : 'Không thể đồng bộ bài tập từ Supabase.') });
-      }
+      var syncError = ok ? '' : (d.getSyncMessage ? d.getSyncMessage() : 'Không thể đồng bộ bài tập từ Supabase.');
+      if (typeof window.hvSetStudentAssignmentCloudState === 'function') window.hvSetStudentAssignmentCloudState(currentClassId, ok ? 'loaded' : 'error', activeRows, syncError);
       if (typeof window.renderStudentAssignmentsFiltered === 'function') window.renderStudentAssignmentsFiltered();
       return ok;
     } catch (e) {
       console.warn('[PhysicsHub] multi-class assignment refresh', e);
-      if (typeof window.hvSetStudentAssignmentCloudState === 'function') window.hvSetStudentAssignmentCloudState({ classId: currentClassId, status: 'error', rows: [], error: String(e && e.message || e) });
+      var errorClassId = String(window.hvGetActiveClassId ? window.hvGetActiveClassId() : (window.currentClassIdForUser || u.classId || '')).trim();
+      if (!errorClassId || errorClassId === 'ALL') errorClassId = String(u.classId || memberships[0].class_id || '');
+      if (typeof window.hvSetStudentAssignmentCloudState === 'function') window.hvSetStudentAssignmentCloudState(errorClassId, 'error', [], String(e && e.message || e));
+      if (typeof window.renderStudentAssignmentsFiltered === 'function') window.renderStudentAssignmentsFiltered();
       return false;
     }
   };
@@ -855,7 +888,7 @@
         window.hvActiveClassFilter = String(joined.class_id);
         safeSet(cacheKey('filter'), String(joined.class_id));
         try { sessionStorage.removeItem('hv_pending_join_class'); } catch (_) {}
-        window.hvSetStudentAssignmentCloudState && window.hvSetStudentAssignmentCloudState({ classId: String(joined.class_id), status: 'loading', rows: [], error: '' });
+        window.hvSetStudentAssignmentCloudState && window.hvSetStudentAssignmentCloudState(String(joined.class_id), 'loading', [], '');
         window.switchTab && window.switchTab('assignments');
         if (typeof window.hvRefreshStudentAssignmentsFromCloud === 'function') await window.hvRefreshStudentAssignmentsFromCloud(true);
         window.hvRenderMyClasses && window.hvRenderMyClasses();
