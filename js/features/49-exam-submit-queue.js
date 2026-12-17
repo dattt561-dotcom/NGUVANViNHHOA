@@ -7,10 +7,12 @@
   if (!window || !document || window.__HV_EXAM_SUBMIT_QUEUE_631) return;
   window.__HV_EXAM_SUBMIT_QUEUE_631 = true;
 
-  var DB_NAME = 'hv-exam-submit-queue-v1';
-  var STORE = 'pending';
+  var DB_NAME = 'hv-student-submit-queue-v2';
+  var LEGACY_DB_NAME = 'hv-exam-submit-queue-v1';
+  var STORE = 'pending_by_account';
   var dbPromise = null;
   var flushPromise = null;
+  var lastForegroundFlushAt = 0;
 
   function actor() {
     try { if (typeof currentUser !== 'undefined' && currentUser) return currentUser; } catch (_) {}
@@ -79,23 +81,55 @@
       essayAttachments: safeEssayAttachments(payload.essayAttachments)
     };
     if (payload.antiCheat && typeof payload.antiCheat === 'object') out.antiCheat = payload.antiCheat;
+    out.idempotency_key = stableString(payload.idempotency_key || id);
     return out;
   }
 
+  function openLegacyDb() {
+    return new Promise(function (resolve, reject) {
+      var req; try { req = window.indexedDB.open(LEGACY_DB_NAME, 1); } catch (e) { reject(e); return; }
+      req.onsuccess = function () { resolve(req.result); };
+      req.onerror = function () { reject(req.error || new Error('Không mở được hàng đợi cũ.')); };
+    });
+  }
+  function migrateLegacyQueue(targetDb) {
+    return openLegacyDb().then(function (oldDb) {
+      if (!oldDb.objectStoreNames.contains('pending')) { oldDb.close(); return; }
+      return new Promise(function (resolve, reject) {
+        var tx = oldDb.transaction('pending', 'readonly'), req = tx.objectStore('pending').getAll();
+        req.onsuccess = async function () {
+          var rows = Array.isArray(req.result) ? req.result : [];
+          try {
+            for (var i = 0; i < rows.length; i++) {
+              var row = rows[i];
+              if (!row || !row.id) continue;
+              var scope = stableString(row.authId) || ('legacy-' + stableString(row.studentId) + '-' + stableString(row.classId));
+              row.queueKey = scope + ':' + stableString(row.id);
+              await new Promise(function (res, rej) { var putTx = targetDb.transaction(STORE, 'readwrite'); var putReq = putTx.objectStore(STORE).put(row); putTx.oncomplete = res; putTx.onerror = function(){rej(putTx.error);}; putTx.onabort = function(){rej(putTx.error);}; });
+            }
+            var clearTx = oldDb.transaction('pending', 'readwrite'); clearTx.objectStore('pending').clear();
+            clearTx.oncomplete = function(){ oldDb.close(); resolve(); };
+            clearTx.onerror = function(){ oldDb.close(); reject(clearTx.error); };
+          } catch (e) { oldDb.close(); reject(e); }
+        };
+        req.onerror = function () { oldDb.close(); reject(req.error); };
+      });
+    }).catch(function (e) { console.warn('[PhysicsHub] legacy queue migration', e); });
+  }
   function openDb() {
-    if (!window.indexedDB) return Promise.reject(new Error('Trình duyệt không hỗ trợ IndexedDB; không thể giữ bài thi ngoại tuyến an toàn.'));
+    if (!window.indexedDB) return Promise.reject(new Error('Trình duyệt không hỗ trợ IndexedDB; không thể giữ bài ngoại tuyến an toàn.'));
     if (dbPromise) return dbPromise;
     dbPromise = new Promise(function (resolve, reject) {
       var request;
       try { request = window.indexedDB.open(DB_NAME, 1); } catch (error) { reject(error); return; }
       request.onupgradeneeded = function () {
         var db = request.result;
-        if (!db.objectStoreNames.contains(STORE)) db.createObjectStore(STORE, { keyPath: 'id' });
+        if (!db.objectStoreNames.contains(STORE)) db.createObjectStore(STORE, { keyPath: 'queueKey' });
       };
       request.onsuccess = function () { resolve(request.result); };
       request.onerror = function () { dbPromise = null; reject(request.error || new Error('Không mở được kho bài chờ đồng bộ.')); };
-      request.onblocked = function () { reject(new Error('Kho IndexedDB đang bị tab khác khóa. Hãy đóng tab Physics Hub cũ rồi thử lại.')); };
-    });
+      request.onblocked = function () { dbPromise = null; reject(new Error('Kho IndexedDB đang bị tab khác khóa.')); };
+    }).then(async function (opened) { await migrateLegacyQueue(opened); return opened; }).catch(function (error) { dbPromise = null; throw error; });
     return dbPromise;
   }
 
@@ -125,12 +159,23 @@
   window.hvEnqueueExamSubmission = async function (rawPayload, metadata) {
     var payload = sanitizePayload(rawPayload);
     var user = actor();
-    var studentId = stableString(user.studentId || user.student_id);
-    var classId = stableString(user.classId || user.class_id || window.currentClassIdForUser);
-    if (!studentId || !classId) throw new Error('Không xác định được học sinh/lớp hiện tại. Hãy đăng nhập lại trước khi nộp ngoại tuyến.');
+    var authId = stableString(user.authId || user.auth_id || '');
+    var classId = stableString(payload.class_id || payload.classId || '');
+    var membership = (user.classMemberships || []).find(function (m) { return stableString(m.class_id || m.classId) === classId && String(m.status || 'active') === 'active'; });
+    // Auth-backed queues never trust student_id supplied by a browser payload.
+    // The membership/RPC pair is the authority for this class-specific roster id.
+    var studentId = authId
+      ? stableString(membership && (membership.student_id || membership.studentId))
+      : stableString(payload.student_id || payload.studentId || (membership && (membership.student_id || membership.studentId)) || (user.classId === classId ? (user.studentId || user.student_id) : ''));
+    if (!studentId || !classId) throw new Error('Không xác định được học sinh/lớp của bài thi này. Bài chưa được đưa vào hàng đợi ngoại tuyến.');
+    payload.student_id = studentId; payload.class_id = classId;
+    if (!authId && metadata && metadata.kind === 'homework') throw new Error('Bài tập ngoại tuyến cần tài khoản học sinh đã liên kết Supabase.');
     var record = {
+      queueKey: (authId || ('legacy-' + studentId + '-' + classId)) + ':' + payload.id,
       id: payload.id,
+      kind: metadata && metadata.kind === 'homework' ? 'homework' : 'exam',
       assignmentId: payload.assignment_id,
+      authId: authId,
       studentId: studentId,
       classId: classId,
       title: String(metadata && metadata.title || ''),
@@ -141,6 +186,7 @@
     };
     await transaction('readwrite', function (store) { return store.put(record); });
     emitQueueChanged();
+    try { if (typeof window.hvStudentBroadcast === 'function') window.hvStudentBroadcast({ type: 'queue-updated', assignmentId: record.assignmentId }); } catch (_) {}
     try {
       if (window.navigator && window.navigator.serviceWorker) {
         window.navigator.serviceWorker.ready.then(function (registration) {
@@ -168,27 +214,34 @@
       }
       if (!db.client) return { ok: false, unavailable: true, flushed: 0 };
       var user = actor();
-      var studentId = stableString(user.studentId || user.student_id);
-      var classId = stableString(user.classId || user.class_id || window.currentClassIdForUser);
-      if (!studentId || !classId) return { ok: false, identityMissing: true, flushed: 0 };
-
+      var authId = stableString(user.authId || user.auth_id || '');
+      var legacyToken = user.sessionToken || user.session_token || null;
+      if (typeof window.hvIsStudentSyncLeader === 'function' && !window.hvIsStudentSyncLeader()) return { ok: true, leader: false, flushed: 0, remaining: 0 };
       var rows = await window.hvGetPendingExamSubmissions();
       rows = (Array.isArray(rows) ? rows : []).filter(function (row) {
-        return stableString(row.studentId) === studentId && stableString(row.classId) === classId;
+        if (authId) return stableString(row.authId) === authId;
+        return !row.authId && !!legacyToken && stableString(row.studentId) === stableString(user.studentId || user.student_id) && stableString(row.classId) === stableString(user.classId || user.class_id || window.currentClassIdForUser);
       }).sort(function (a, b) { return String(a.queuedAt || '').localeCompare(String(b.queuedAt || '')); });
+      if (!rows.length) return { ok: true, flushed: 0, remaining: 0 };
       var flushed = 0;
       for (var i = 0; i < rows.length; i++) {
         var row = rows[i];
         try {
           if (window.navigator.onLine === false) break;
-          var token = user.sessionToken || user.session_token || null;
+          var token = legacyToken;
           var runSubmitRpc = async function () {
-            var res = await db.client.rpc('hv_grade_and_submit', {
-              p_token: token,
-              p_payload: sanitizePayload(row.payload)
-            });
-            if (res && res.error) throw res.error;
-            return res;
+            var rpcPayload = sanitizePayload(row.payload);
+            var result;
+            if (authId) {
+              // Account-bound RPC resolves student_id from auth.uid + active membership.
+              result = row.kind === 'homework'
+                ? await db.client.rpc('hv_student_save_submission_membership', { p_payload: rpcPayload })
+                : await db.client.rpc('hv_grade_and_submit_membership', { p_payload: rpcPayload });
+            } else {
+              result = await db.client.rpc('hv_grade_and_submit', { p_token: token, p_payload: rpcPayload });
+            }
+            if (result && result.error) throw result.error;
+            return result;
           };
           var response = typeof window.hvWithRetryBackoff === 'function'
             ? await window.hvWithRetryBackoff(runSubmitRpc, { maxRetries: 3, timeoutMs: 10000 })
@@ -200,7 +253,7 @@
           if (receipt.ok !== true || String(receipt.submission_id || '') !== String(row.id)) {
             throw new Error('Máy chủ chưa xác nhận đúng mã bài nộp ngoại tuyến.');
           }
-          await transaction('readwrite', function (store) { return store.delete(row.id); });
+          await transaction('readwrite', function (store) { return store.delete(row.queueKey || row.id); });
           var submissions = null;
           try { if (typeof submissionsData !== 'undefined' && Array.isArray(submissionsData)) submissions = submissionsData; } catch (_) {}
           if (!Array.isArray(submissions)) submissions = Array.isArray(window.submissionsData) ? window.submissionsData : [];
@@ -211,10 +264,10 @@
           if (!local) {
             local = {
               id: row.id,
-              studentId: studentId,
+              studentId: row.studentId,
               studentName: String(user.name || user.full_name || ''),
               assignmentId: row.assignmentId,
-              classId: classId,
+              classId: row.classId,
               content: String(row.payload && row.payload.content || ''),
               type: String(row.payload && row.payload.type || ''),
               topic: String(row.payload && row.payload.topic || ''),
@@ -229,13 +282,15 @@
           }
           local.pendingSync = false;
           local.pendingSyncAt = null;
-          local.examGradeServer = true;
-          local.status = receipt.status || 'GRADED';
-          local.examScoreVisible = receipt.score_visible === true;
-          local.examAnswersVisible = receipt.answers_visible === true;
-          local.score = local.examScoreVisible && receipt.score != null ? Number(receipt.score) : null;
-          local.questionResults = Array.isArray(receipt.question_results) ? receipt.question_results : [];
-          local.gradePending = receipt.status === 'PENDING_ESSAY';
+          local.status = receipt.status || (row.kind === 'homework' ? 'UNGRADED' : 'GRADED');
+          if (row.kind !== 'homework') {
+            local.examGradeServer = true;
+            local.examScoreVisible = receipt.score_visible === true;
+            local.examAnswersVisible = receipt.answers_visible === true;
+            local.score = local.examScoreVisible && receipt.score != null ? Number(receipt.score) : null;
+            local.questionResults = Array.isArray(receipt.question_results) ? receipt.question_results : [];
+            local.gradePending = receipt.status === 'PENDING_ESSAY';
+          }
           window.submissionsData = submissions;
           flushed++;
           try { if (typeof window.saveLocalData === 'function') window.saveLocalData(); } catch (_) {}
@@ -247,16 +302,22 @@
           // Keep order and stop. Later submissions must not jump ahead of a rejected attempt.
           if (window.showToast) {
             var message = /hv_grade_and_submit|schema cache|could not find the function|PGRST202|42883/i.test(row.lastError)
-              ? 'Bài vẫn nằm an toàn trong hàng đợi. Cần áp dụng migration chấm điểm máy chủ trước khi đồng bộ.'
+              ? 'Bài vẫn nằm an toàn trong hàng đợi. Cần áp dụng migration tài khoản đa lớp trước khi đồng bộ.'
               : 'Chưa đồng bộ được bài thi đang chờ: ' + row.lastError;
             window.showToast(message, 'warning');
           }
+          var backoff = Math.min(60000, 800 * Math.pow(2, Math.min(6, Number(row.attempts || 1) - 1)));
+          window.hvScheduleExamQueueRetry(backoff);
           break;
         }
       }
       if (flushed) {
-        try { if (typeof window.renderMySubmissionsList === 'function') window.renderMySubmissionsList(); } catch (_) {}
-        try { if (typeof window.renderStudentAssignmentsFiltered === 'function') window.renderStudentAssignmentsFiltered(); } catch (_) {}
+        var activeRunner = document.getElementById('hvQuizAttempt');
+        var examIsOpen = !!(activeRunner && !activeRunner.classList.contains('hidden')) || !!(document.body && document.body.classList.contains('hv-runner-open'));
+        if (!examIsOpen) {
+          try { if (typeof window.renderMySubmissionsList === 'function') window.renderMySubmissionsList(); } catch (_) {}
+          try { if (typeof window.renderStudentAssignmentsFiltered === 'function') window.renderStudentAssignmentsFiltered(); } catch (_) {}
+        }
         emitQueueChanged();
         if (window.showToast) window.showToast('Đã đồng bộ ' + flushed + ' bài thi ngoại tuyến lên Supabase.', 'success');
       }
@@ -284,8 +345,14 @@
   };
 
   window.addEventListener('online', function () { window.hvScheduleExamQueueRetry(0); });
-  window.addEventListener('focus', function () { if (!document.hidden) window.hvFlushExamSubmissionQueue(); });
-  document.addEventListener('visibilitychange', function () { if (!document.hidden) window.hvFlushExamSubmissionQueue(); });
+  function flushOnForeground() {
+    if (document.hidden || Date.now() - lastForegroundFlushAt < 15000) return;
+    lastForegroundFlushAt = Date.now();
+    window.hvFlushExamSubmissionQueue();
+  }
+  window.addEventListener('focus', flushOnForeground);
+  window.addEventListener('pageshow', flushOnForeground);
+  document.addEventListener('visibilitychange', function () { if (!document.hidden) flushOnForeground(); });
   if (window.navigator && window.navigator.serviceWorker) {
     window.navigator.serviceWorker.addEventListener('message', function (event) {
       if (event.data && event.data.t === 'flush-exam-submissions') window.hvFlushExamSubmissionQueue();
@@ -293,7 +360,7 @@
   }
   // A saved Auth session may already be restored before this additive module loads.
   if (window.navigator && window.navigator.onLine !== false) {
-    Promise.resolve().then(function () { if (actor().studentId || actor().student_id) window.hvFlushExamSubmissionQueue(); });
+    Promise.resolve().then(function () { if (actor().authId || actor().auth_id || actor().studentId || actor().student_id) window.hvFlushExamSubmissionQueue(); });
   }
 
   window.HVExamSubmitQueue = { sanitizePayload: sanitizePayload, safeEssayAttachments: safeEssayAttachments, dbName: DB_NAME, storeName: STORE };

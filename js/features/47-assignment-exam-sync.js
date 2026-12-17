@@ -726,8 +726,9 @@
     var actor=null;
     try { if (typeof currentUser !== 'undefined' && currentUser) actor=currentUser; } catch (_) {}
     if(!actor)actor=window.currentUser||{};
-    var student=String(actor.studentId||actor.student_id||actor.name||'anonymous');
-    return student+'::'+String(assignmentId||'');
+    var auth=String(actor.authId||actor.auth_id||'');
+    // New drafts are always scoped by Supabase Auth identity, never by class/name.
+    return 'hv_draft_'+(auth||'legacy-unclaimed')+'_'+String(assignmentId||'');
   }
   function hv47DraftDb(){
     if(!window.indexedDB)return Promise.reject(new Error('IndexedDB không khả dụng.'));
@@ -761,7 +762,8 @@
   function hv47EnsureSubmissionId(){if(!hv47RunnerSubmissionId)hv47RunnerSubmissionId='SUB_'+Date.now()+'_'+Math.random().toString(36).slice(2,8);return hv47RunnerSubmissionId;}
   function hv47SaveRunnerDraft(){
     if(!hv47RunnerAssignment||hv47RunnerSubmitting)return Promise.resolve(false);
-    var id=String(hv47RunnerAssignment.id),record={key:hv47DraftIdentity(id),assignmentId:id,submissionId:hv47EnsureSubmissionId(),answers:hv47ReadRunnerAnswers(),startedAt:hv47RunnerStartedAt||Date.now(),durationMs:hv47RunnerDurationMs||0,lastNow:hv47RunnerLastNow||Date.now(),endAt:hv47RunnerEndAt||0,seed:hv47RunnerSeed||'',attemptNo:Number(window.__hvExamAttemptNo)||1,antiCheatEvents:hv47AuditEvents.slice(-120),updatedAt:Date.now()};
+    if(typeof window.hvStudentCanWriteExamDraft==='function'&&!window.hvStudentCanWriteExamDraft(String(hv47RunnerAssignment.id)))return Promise.resolve(false);
+    var id=String(hv47RunnerAssignment.id),actor=window.currentUser||{},record={key:hv47DraftIdentity(id),authId:String(actor.authId||actor.auth_id||''),tabId:String(window.hvStudentTabId||''),assignmentId:id,submissionId:hv47EnsureSubmissionId(),answers:hv47ReadRunnerAnswers(),startedAt:hv47RunnerStartedAt||Date.now(),durationMs:hv47RunnerDurationMs||0,lastNow:hv47RunnerLastNow||Date.now(),endAt:hv47RunnerEndAt||0,seed:hv47RunnerSeed||'',attemptNo:Number(window.__hvExamAttemptNo)||1,antiCheatEvents:hv47AuditEvents.slice(-120),updatedAt:Date.now()};
     return hv47DraftTransaction('readwrite',function(store){return store.put(record);}).then(function(){var status=document.getElementById('hvDraftSaveStatus');if(status){var t=new Date();status.textContent='Đã lưu nháp lúc '+[t.getHours(),t.getMinutes(),t.getSeconds()].map(function(x){return String(x).padStart(2,'0');}).join(':');}return true;}).catch(function(error){console.warn('[PhysicsHub] Không lưu được bản nháp IndexedDB',error);return false;});
   }
   function hv47ScheduleDraftSave(){if(hv47DraftTimer)clearTimeout(hv47DraftTimer);hv47DraftTimer=setTimeout(function(){hv47DraftTimer=null;hv47SaveRunnerDraft();},350);}

@@ -101,6 +101,8 @@ async function hvWaitForServiceWorker(registration,worker,timeoutMs){
     });
 }
 async function hvReloadFresh(){
+    var activeExam=!!(document.body&&document.body.classList.contains('hv-runner-open'))||!!(document.getElementById('hvQuizAttempt')&&!document.getElementById('hvQuizAttempt').classList.contains('hidden'));
+    if(activeExam){try{window.showToast&&window.showToast('Đang làm bài thi. Bản cập nhật sẽ chờ đến khi em rời phòng thi.','warning');}catch(_){}return false;}
     try{if(typeof hvDraftSave==='function')hvDraftSave();}catch(_){}
     try{if(window.showToast)window.showToast('Đang tải bản Physics Hub mới nhất...','info');}catch(_){}
     // Ask the browser to fetch the latest worker before reloading. updateViaCache:none

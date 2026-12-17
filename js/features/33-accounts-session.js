@@ -12,12 +12,13 @@ function deleteClassStudents(){showToast('Bản 6.2.5 khóa xóa hàng loạt ro
 /* ----- Mỗi tài khoản chỉ đăng nhập trên 1 thiết bị ----- */
 const HV_SESS={ch:null,acct:null};
 function hvSid(){let v=safeSessionGet('hv_sid');if(!v){v='sid'+Date.now().toString(36)+Math.random().toString(36).slice(2,8);safeSessionSet('hv_sid',v);}return v;}
-function hvAcctKey(u){if(!u)return '';return String(u.role||'u')+':'+String(u.studentId||u.teacherCode||u.email||u.name||'')+(u.classId?'@'+u.classId:'');}
+function hvDeviceId(){try{let v=localStorage.getItem('hv_device_identity_v1');if(!v){v='dev'+Date.now().toString(36)+Math.random().toString(36).slice(2,8);localStorage.setItem('hv_device_identity_v1',v);}return v;}catch(_){return 'device-unknown';}}
+function hvAcctKey(u){if(!u)return '';const auth=String(u.authId||u.auth_id||'');if(auth)return String(u.role||'u')+':auth:'+auth;return String(u.role||'u')+':'+String(u.studentId||u.teacherCode||u.email||u.name||'');}
 function hvSleep(ms){return new Promise(function(r){setTimeout(r,ms);});}
 function hvOthers(acct,sid){
     const out=[];if(!HV_SESS.ch)return out;
     const st=HV_SESS.ch.presenceState();
-    Object.keys(st).forEach(function(k){(st[k]||[]).forEach(function(m){if(m&&m.acct===acct&&m.sid!==sid)out.push(m);});});
+    Object.keys(st).forEach(function(k){(st[k]||[]).forEach(function(m){if(m&&m.acct===acct&&m.sid!==sid&&String(m.deviceId||'')!==hvDeviceId())out.push(m);});});
     return out;
 }
 async function hvClaimSession(){
@@ -31,7 +32,7 @@ async function hvClaimSession(){
             const ready=new Promise(function(res){let done=false;const fin=function(v){if(!done){done=true;res(v);}};ch.subscribe(function(s){if(s==='SUBSCRIBED')fin(true);else if(s==='CHANNEL_ERROR'||s==='TIMED_OUT'||s==='CLOSED')fin(false);});setTimeout(function(){fin(false);},4500);});
             if(!(await ready)){try{c.removeChannel(ch);}catch(_){}HV_SESS.ch=null;return true;}
         }
-        await HV_SESS.ch.track({acct:acct,sid:sid,ts:t0,name:currentUser.name||''});
+        await HV_SESS.ch.track({acct:acct,sid:sid,deviceId:hvDeviceId(),ts:t0,name:currentUser.name||''});
         await hvSleep(900);
         const earlier=hvOthers(acct,sid).filter(function(m){return (m.ts||0)<t0||((m.ts||0)===t0&&String(m.sid)<sid);});
         if(earlier.length){try{await HV_SESS.ch.untrack();}catch(_){}return false;}

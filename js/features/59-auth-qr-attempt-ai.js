@@ -21,7 +21,7 @@
       var raw = String(rawInput == null ? '' : rawInput).trim().replace(/\s+/g, ' ');
       if (!raw) return '';
       if (raw.indexOf('@') >= 0) return raw.toLowerCase();
-      var nameSlug = window.hvSlugifyStudentToken(raw), classSlug = window.hvSlugifyStudentToken(String(classCode || '').trim().replace(/\s+/g, ''));
+      var nameSlug = window.hvSlugifyStudentToken(raw), classSlug = window.hvSlugifyStudentToken(String(classCode || '').trim());
       if (!nameSlug || !classSlug) return '';
       return 'hs.' + nameSlug + '.' + classSlug + '@student.physicshub.local';
     };
@@ -42,13 +42,16 @@
   // URL ?class=CODE and ?class=CODE&exam=ID; never put student credentials in URLs.
   function applyDeepLink() {
     try {
-      var u = new URL(window.location.href), code = String(u.searchParams.get('class') || '').trim().toUpperCase().replace(/\s+/g, ''), exam = String(u.searchParams.get('exam') || '').trim();
+      var u = new URL(window.location.href), hash = String(u.hash || '').replace(/^#/, ''), hp = new URLSearchParams(hash.replace(/^\?/, ''));
+      var code = String(u.searchParams.get('class') || hp.get('class') || '').trim().toUpperCase().replace(/\s+/g, '');
+      var exam = String(u.searchParams.get('exam') || hp.get('exam') || '').trim();
       if (code) {
-        ['loginRoleCode', 'regStudentClassCode'].forEach(function (id) { var field = $(id); if (field) field.value = code; });
+        try { sessionStorage.setItem('hv_pending_join_class', code); } catch (_) {}
+        ['loginRoleCode', 'regStudentClassCode'].forEach(function (id) { var field = $(id); if (field) { field.value = code; field.required = false; } });
         window.__hvPendingLoginCode = code;
       }
-      if (exam) { try { sessionStorage.setItem(EXAM_KEY, exam); } catch (_) {} }
-      if (window.currentUser && window.currentUser.role === 'student' && exam) setTimeout(function () { window.hvOpenDeepLinkedExam(); }, 500);
+      if (exam) { try { sessionStorage.setItem('hv_pending_exam_id', exam); sessionStorage.setItem(EXAM_KEY, exam); } catch (_) {} }
+      if (window.currentUser && window.currentUser.role === 'student' && (code || exam)) setTimeout(function () { if (typeof window.hvProcessPendingDeepLinks === 'function') window.hvProcessPendingDeepLinks(); else if (exam) window.hvOpenDeepLinkedExam(); }, 500);
     } catch (e) { console.warn('[PhysicsHub] Deep-link parsing skipped', e); }
   }
   window.hvOpenDeepLinkedExam = function () {
@@ -107,7 +110,7 @@
     return m;
   }
   function qrSvg(text) { var m=qrMatrix(text), n=m.length, scale=5, path=''; for(var y=0;y<n;y++)for(var x=0;x<n;x++)if(m[y][x])path+='M'+x+' '+y+'h1v1h-1z'; return '<svg xmlns="http://www.w3.org/2000/svg" viewBox="-4 -4 '+(n+8)+' '+(n+8)+'" width="280" height="280" role="img" aria-label="Mã QR vào lớp hoặc bài thi"><rect x="-4" y="-4" width="'+(n+8)+'" height="'+(n+8)+'" fill="#fff"/><path d="'+path+'" fill="#111"/></svg>'; }
-  function baseUrl(params) { var u=new URL(window.location.href);u.hash='';u.search='';Object.keys(params).forEach(function(k){if(params[k])u.searchParams.set(k,params[k]);});return u.toString(); }
+  function baseUrl(params) { var u=new URL(window.location.origin + window.location.pathname);u.hash='';u.search='';Object.keys(params).forEach(function(k){if(params[k])u.searchParams.set(k,String(params[k]).trim());});return u.toString(); }
   function openQr(title, url) {
     var root=$('hvLocalQrModal'); if(!root){root=document.createElement('div');root.id='hvLocalQrModal';root.className='hv-local-qr-modal';root.innerHTML='<div class="hv-local-qr-card"><header><b data-qr-title></b><button type="button" data-qr-close aria-label="Đóng">×</button></header><div class="hv-local-qr-svg" data-qr-svg></div><code data-qr-url></code><footer><button type="button" data-qr-copy>Copy link</button><button type="button" data-qr-close>Đóng</button></footer></div>';document.body.appendChild(root);root.addEventListener('click',function(e){if(e.target===root||e.target.closest('[data-qr-close]'))root.classList.remove('is-open');if(e.target.closest('[data-qr-copy]')){var u=root.dataset.url||'';navigator.clipboard&&navigator.clipboard.writeText(u).then(function(){toast('Đã copy link.','success');}).catch(function(){toast(u,'info');});}});}
     try{root.querySelector('[data-qr-title]').textContent=title;root.querySelector('[data-qr-svg]').innerHTML=qrSvg(url);root.querySelector('[data-qr-url]').textContent=url;root.dataset.url=url;root.classList.add('is-open');}catch(err){toast(err.message||'Không tạo được mã QR.','error');}
