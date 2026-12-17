@@ -294,7 +294,7 @@ const SupabaseDB = {
         return data[0].id;
     },
     row:{
-        classes(c){ return { id:c.id, name:c.name, code:c.code, teacher_code:c.teacherCode, grade:c.grade, created_at:c.createdAt || new Date().toISOString() }; },
+        classes(c){ return { id:c.id, name:c.name, code:c.code, teacher_code:c.teacherCode, grade:c.grade, subject:c.subject || null, created_at:c.createdAt || new Date().toISOString() }; },
         students(s){ return {
             id:s.id, name:s.name, class_id:s.classId,
             tx1:s.tx1, tx2:s.tx2, tx3:s.tx3, tx4:s.tx4, gk:s.gk, ck:s.ck, tbm:s.tbm,
@@ -487,7 +487,7 @@ const SupabaseDB = {
     },
     _applyPulled(d){
         const byTs = function(k, dir){ return function(a,b){ return dir*((a[k]||0)-(b[k]||0)); }; };
-        if(d.classes && (d.classes.length || currentUser)) classesData = d.classes.map(function(c){ return { id:c.id, name:c.name, code:c.code, teacherCode:c.teacher_code, grade:c.grade, createdAt:c.created_at }; });
+        if(d.classes && (d.classes.length || currentUser)) classesData = d.classes.map(function(c){ return { id:c.id, name:c.name, code:c.code, teacherCode:c.teacher_code, grade:c.grade, subject:c.subject||'', createdAt:c.created_at }; });
         if(d.students && (d.students.length || currentUser)) studentsData = d.students.map(function(s){ return {
             id:s.id, name:s.name, classId:s.class_id,
             tx1:s.tx1, tx2:s.tx2, tx3:s.tx3, tx4:s.tx4, gk:s.gk, ck:s.ck, tbm:s.tbm,
@@ -587,39 +587,48 @@ const SupabaseDB = {
         if(!this.client) this.init();
         if(!this.client || !this.online) return false;
         const self = this;
-        if(me.role === 'student' && me.classId){
-            const chName = 'hv-student-class-' + String(me.classId);
-            if(self._rt[chName]) { try{ this.startPresence(); }catch(_){} return true; }
-            try{
-                let ch = self.client.channel(chName);
-                ch = ch.on('postgres_changes', { event:'*', schema:'public', table:'assignments', filter:'class_id=eq.' + String(me.classId) }, function(payload){
-                    clearTimeout(self._rtTimers.assignments);
-                    const jitter = 200 + Math.floor(Math.random() * 601);
-                    self._rtTimers.assignments = setTimeout(async function(){
-                        try{ await self.syncTable('assignments'); }catch(_){}
-                        try{ self.renderers.assignments(payload); }catch(_){}
-                    }, jitter);
-                });
-                if(me.studentId){
-                    ch = ch.on('postgres_changes', { event:'*', schema:'public', table:'submissions', filter:'student_id=eq.' + String(me.studentId) }, function(payload){
-                        clearTimeout(self._rtTimers.submissions);
-                        const jitter = 200 + Math.floor(Math.random() * 601);
-                        self._rtTimers.submissions = setTimeout(async function(){
-                            try{ await self.syncTable('submissions'); }catch(_){}
-                            try{ self.renderers.submissions(payload); }catch(_){}
+        if(me.role === 'student' && (me.classId || (Array.isArray(me.classMemberships) && me.classMemberships.length))){
+            const memberships = Array.isArray(me.classMemberships) && me.classMemberships.length
+                ? me.classMemberships.filter(function(m){return m && m.class_id && m.status!=='left';})
+                : [{class_id:me.classId,student_id:me.studentId}];
+            const uniqueClasses = Array.from(new Set(memberships.map(function(m){return String(m.class_id);}))).filter(Boolean);
+            const uniqueStudents = Array.from(new Set(memberships.map(function(m){return String(m.student_id||'');}))).filter(Boolean);
+            if(!uniqueClasses.length && me.classId) uniqueClasses.push(String(me.classId));
+            uniqueClasses.forEach(function(classId,classIndex){
+                const safeKey = classId.replace(/[^A-Za-z0-9_-]/g,'_');
+                const chName = 'hv-student-class-' + safeKey;
+                if(self._rt[chName]) return;
+                try{
+                    let ch = self.client.channel(chName);
+                    ch = ch.on('postgres_changes', { event:'*', schema:'public', table:'assignments', filter:'class_id=eq.' + classId }, function(payload){
+                        clearTimeout(self._rtTimers.assignments);
+                        const jitter = 250 + Math.floor(Math.random() * 850);
+                        self._rtTimers.assignments = setTimeout(async function(){
+                            try{ await self.syncTable('assignments'); }catch(_){}
+                            try{ if(!document.body.classList.contains('hv-runner-open')) self.renderers.assignments(payload); }catch(_){}
                         }, jitter);
                     });
-                }
-                ch.subscribe(function(status){
-                    if(status==='SUBSCRIBED') self._rtRetry = 0;
-                    if(status==='CHANNEL_ERROR' || status==='TIMED_OUT' || status==='CLOSED'){
-                        try{ self.client.removeChannel(ch); }catch(_){}
-                        delete self._rt[chName];
-                        if(self._rtRetry < 4){ self._rtRetry++; setTimeout(function(){ try{ self.startRealtime(); }catch(_){} }, 4000 + Math.floor(Math.random()*1500)); }
-                    }
-                });
-                self._rt[chName] = ch;
-            }catch(e){ console.warn('student startRealtime', e); }
+                    if(classIndex===0) uniqueStudents.forEach(function(studentId){
+                        ch = ch.on('postgres_changes', { event:'*', schema:'public', table:'submissions', filter:'student_id=eq.' + studentId }, function(payload){
+                            clearTimeout(self._rtTimers.submissions);
+                            const jitter = 250 + Math.floor(Math.random() * 850);
+                            self._rtTimers.submissions = setTimeout(async function(){
+                                try{ await self.syncTable('submissions'); }catch(_){}
+                                try{ if(!document.body.classList.contains('hv-runner-open')) self.renderers.submissions(payload); }catch(_){}
+                            }, jitter);
+                        });
+                    });
+                    ch.subscribe(function(status){
+                        if(status==='SUBSCRIBED') self._rtRetry = 0;
+                        if(status==='CHANNEL_ERROR' || status==='TIMED_OUT' || status==='CLOSED'){
+                            try{ self.client.removeChannel(ch); }catch(_){}
+                            delete self._rt[chName];
+                            if(self._rtRetry < 4){ self._rtRetry++; setTimeout(function(){ try{ self.startRealtime(); }catch(_){} }, 4000 + Math.floor(Math.random()*1500)); }
+                        }
+                    });
+                    self._rt[chName] = ch;
+                }catch(e){ console.warn('student startRealtime', e); }
+            });
             try{ this.startPresence(); }catch(_){}
             return true;
         }

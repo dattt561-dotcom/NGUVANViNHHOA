@@ -104,9 +104,13 @@ function hvResolveStudentAuthEmail(rawInput, classCode) {
     if (!raw) return '';
     if (raw.indexOf('@') >= 0) return raw.toLowerCase();
     const nameSlug = hvSlugifyStudentToken(raw);
-    const classSlug = hvSlugifyStudentToken(String(classCode == null ? '' : classCode).trim().replace(/\s+/g, ''));
-    if (!nameSlug || !classSlug) return '';
-    return 'hs.' + nameSlug + '.' + classSlug + '@student.physicshub.local';
+    const classSlug = hvSlugifyStudentToken(String(classCode == null ? '' : classCode).trim());
+    if (!nameSlug) return '';
+    // New accounts use a stable identity independent of class membership.
+    // Passing a class code still builds the legacy address for backward compatibility.
+    return classSlug
+        ? 'hs.' + nameSlug + '.' + classSlug + '@student.physicshub.local'
+        : 'hs.' + nameSlug + '@student.physicshub.local';
 }
 window.hvSlugifyStudentToken = hvSlugifyStudentToken;
 window.hvResolveStudentAuthEmail = hvResolveStudentAuthEmail;
