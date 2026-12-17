@@ -2424,7 +2424,7 @@ async function handleSaveAssignment(e){
 function deleteAssignment(id){showConfirm('Xóa bài tập?','Bài tập sẽ bị xóa.',async()=>{const ok=await SupabaseDB.commit(()=>SupabaseDB.remove('assignments','id',id));if(!ok)return;assignmentsData=assignmentsData.filter(x=>x.id!==id);saveLocalData();renderAssignments();showToast('Đã xóa!','success');});}
 
 
-/* 6.2.5.57 — Student assignment refresh fallback. Postgres Changes may be unavailable
+/* 6.2.5.58 — Student assignment refresh fallback. Postgres Changes may be unavailable
    to a learner session because row-level access is granted through the sanitized view.
    Always refresh from that same safe view; never query the teacher-only assignments table. */
 var hvStudentAssignmentRefreshBusy=false,hvStudentAssignmentRefreshError='',hvStudentAssignmentRefreshErrorAt=0;
@@ -2434,21 +2434,12 @@ var hvStudentAssignmentAccessIssue='',hvStudentAssignmentAccessCache={userId:'',
 var hvStudentAssignmentCloudRows=[],hvStudentAssignmentCloudClassId='',hvStudentAssignmentCloudStatus='idle',hvStudentAssignmentCloudError='';
 // Shared state bridge used by the multi-class auth/runtime after a class join or cloud pull.
 // Keep the student feed sourced only from the answer-sanitized Supabase view.
-window.hvSetStudentAssignmentCloudState=function(state,status,rows,error){
-    const next=state&&typeof state==='object'?state:{classId:state,status:status,rows:rows,error:error};
-    const nextStatus=String(next.status||'idle');
-    hvStudentAssignmentCloudClassId=String(next.classId||'');
-    hvStudentAssignmentCloudStatus=['idle','loading','loaded','refreshing','error'].includes(nextStatus)?nextStatus:'error';
-    hvStudentAssignmentCloudRows=Array.isArray(next.rows)?next.rows.slice():[];
-    hvStudentAssignmentCloudError=String(next.error||'');
-    if(hvStudentAssignmentCloudStatus==='loaded'){
-        hvStudentAssignmentAccessIssue='';
-        hvStudentAssignmentAccessCache={userId:'',checkedAt:0,issue:''};
-    }
-    if(typeof window.renderStudentAssignmentsFiltered==='function'&&currentUser&&currentUser.role==='student'){
-        try{window.renderStudentAssignmentsFiltered();}catch(renderError){console.warn('[PhysicsHub] student assignment state render',renderError);}
-    }
-    return {classId:hvStudentAssignmentCloudClassId,status:hvStudentAssignmentCloudStatus,rows:hvStudentAssignmentCloudRows,error:hvStudentAssignmentCloudError};
+window.hvSetStudentAssignmentCloudState=function(classId,status,rows,err){
+    hvStudentAssignmentCloudClassId=String(classId||'');
+    hvStudentAssignmentCloudStatus=String(status||'loaded');
+    if(Array.isArray(rows))hvStudentAssignmentCloudRows=rows;
+    hvStudentAssignmentCloudError=String(err||'');
+    if(status==='loaded')hvStudentAssignmentAccessIssue='';
 };
 async function hvCheckStudentAssignmentAccess(force){
     if(!currentUser||currentUser.role!=='student')return '';
@@ -2501,19 +2492,15 @@ function hvRenderStudentAssignmentAccessNotice(){
             const grid=document.getElementById('assignmentsGrid');
             if(!grid)return;
             const memberships=Array.isArray(currentUser.classMemberships)?currentUser.classMemberships:[];
-            if(!memberships.length){
-                grid.innerHTML='<div class="col-span-full glass-card rounded-3xl p-8 text-center border border-cyan-100"><i class="fa-solid fa-school text-cyan-600 text-2xl"></i><h3 class="font-black mt-3">Nhập mã lớp để tham gia</h3><p class="text-xs text-ink-500 mt-2">Tài khoản của em chưa tham gia lớp nào. Nhập mã lớp do giáo viên cung cấp để xem bài tập.</p><button type="button" class="btn-primary mt-4 px-4 py-2 rounded-xl" onclick="switchTab(\'my-classes\')">Nhập mã lớp</button></div>';
-                return;
-            }
-            if(!classId){
-                grid.innerHTML='<div class="col-span-full glass-card rounded-3xl p-8 text-center"><h3 class="font-bold">Chọn lớp để xem bài tập</h3><button type="button" class="btn-primary mt-3 px-4 py-2 rounded-xl" onclick="switchTab(\'my-classes\')">Các lớp của em</button></div>';
+            if(!memberships.length||!classId){
+                grid.innerHTML='<div class="col-span-full glass-card rounded-3xl p-8 text-center border border-cyan-100"><i class="fa-solid fa-school text-cyan-600 text-2xl"></i><h3 class="font-black mt-3">Em chưa tham gia lớp nào — vào mục Các lớp để nhập mã lớp</h3><p class="text-xs text-ink-500 mt-2">Nhập mã lớp do giáo viên cung cấp để xem bài tập.</p><button type="button" class="btn-primary mt-4 px-4 py-2 rounded-xl" onclick="switchTab(\'my-classes\')">Các lớp</button></div>';
                 return;
             }
             if(hvStudentAssignmentAccessIssue){
                 hvRenderStudentAssignmentAccessNotice();
                 return;
             }
-            if(hvStudentAssignmentCloudClassId!==classId || hvStudentAssignmentCloudStatus==='idle' || hvStudentAssignmentCloudStatus==='loading'){
+            if(!window.__hvMultiClassStudentSyncActive && (hvStudentAssignmentCloudClassId!==classId || hvStudentAssignmentCloudStatus==='idle' || hvStudentAssignmentCloudStatus==='loading')){
                 grid.innerHTML='<div class="col-span-full glass-card rounded-3xl p-10 text-center"><i class="fa-solid fa-circle-notch fa-spin text-cyan-600 text-2xl"></i><h3 class="font-bold mt-3">Đang tải bài tập từ Supabase…</h3><p class="text-xs text-ink-500 mt-1">Danh sách được truy vấn trực tiếp theo lớp của em.</p></div>';
                 return;
             }
