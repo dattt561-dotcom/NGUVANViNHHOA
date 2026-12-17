@@ -483,6 +483,17 @@ window.hvStudentReviewNormalizeOptions=hvStudentReviewNormalizeOptions;
 function hvStudentReviewTFLabel(value){if(value===true||/^(true|1|đúng|dung)$/i.test(String(value==null?'':value).trim()))return 'Đúng';if(value===false||/^(false|0|sai)$/i.test(String(value==null?'':value).trim()))return 'Sai';return String(value==null?'':value);}
 function hvStudentReviewKind(q){const type=String(q&&q.type||'').toLowerCase();if(type==='mcq'||type==='single_choice'||type==='multiple_choice')return 'mcq';if(type==='tf_group'||type==='true_false'||type==='tf')return 'tf_group';if(type==='short'||type==='short_answer')return 'short';return 'essay';}
 function hvStudentReviewQuestionWrong(q,data){if(!data||data.answers_visible!==true)return false;if(Array.isArray(q&&q.statements))return q.statements.some(st=>st&&st.correct===false);return q&&q.correct===false;}
+function hvStudentReviewRawMaxPoints(assignment){
+    const a=assignment||{};
+    if(Array.isArray(a.questions)&&a.questions.length)return a.questions.reduce((sum,q)=>sum+Math.max(0,Number(q&&q.points)||1),0);
+    const mcq=(a.mcqs||[]).reduce((sum,q)=>sum+Math.max(0,Number(q&&q.points)||1),0);
+    const short=(a.shortAnswers||a.short_answers||[]).reduce((sum,q)=>sum+Math.max(0,Number(q&&q.points)||1),0);
+    const groups=new Map();(a.tfs||[]).forEach((q,index)=>{const key=q&&q.parserCardKey?'card:'+q.parserCardKey:q&&Number.isInteger(q.parserSeq)?'seq:'+q.parserSeq:q&&q.parentText?'parent:'+q.parentText:'chunk:'+Math.floor(index/4);groups.set(key,Math.max(groups.get(key)||0,Number(q&&q.points)||1));});
+    const tf=Array.from(groups.values()).reduce((sum,n)=>sum+n,0),essays=(a.essayQuestions||a.essay_questions||[]).reduce((sum,q)=>sum+Math.max(0,Number(q&&q.points)||1),0);
+    return mcq+tf+short+essays;
+}
+function hvStudentReviewScoreFactor(assignment){const total=hvStudentReviewRawMaxPoints(assignment);return total>0&&Math.abs(total-10)>=.005?10/total:1;}
+function hvStudentReviewScaledPoint(value,assignment){return (Number(value)||0)*hvStudentReviewScoreFactor(assignment);}
 function hvStudentReviewCard(q,index,assignment,data,submission){
     const kind=hvStudentReviewKind(q),canReveal=data&&data.answers_visible===true,canScore=data&&data.score_visible===true;
     let correct=canReveal&&typeof q.correct==='boolean'?q.correct:null;
@@ -490,7 +501,7 @@ function hvStudentReviewCard(q,index,assignment,data,submission){
     if(kind==='mcq'&&correct===null&&canReveal&&hvStudentReviewHas(q,'expectedAnswer')){const chosen=hvStudentReviewLetters(q.studentAnswer).slice().sort(),expected=hvStudentReviewLetters(q.expectedAnswer).slice().sort();correct=chosen.length===expected.length&&chosen.every((v,i)=>v===expected[i]);}
     const wrong=canReveal&&(correct===false||(kind==='tf_group'&&Array.isArray(q.statements)&&q.statements.some(st=>st.correct===false)));
     const resultBadge=!canReveal?'<span class="hv-review-result">Chưa mở đáp án</span>':(correct===true?'<span class="hv-review-result ok">Đúng</span>':correct===false?'<span class="hv-review-result bad">Chưa đúng</span>':'<span class="hv-review-result">Đã nộp</span>');
-    const points=canScore&&hvStudentReviewHas(q,'earned')&&hvStudentReviewHas(q,'maxScore')?`<div class="hv-review-muted" style="margin-top:8px">Điểm câu: ${Number(q.earned||0).toFixed(2)} / ${Number(q.maxScore||0).toFixed(2)}</div>`:'';
+    const points=canScore&&hvStudentReviewHas(q,'earned')&&hvStudentReviewHas(q,'maxScore')?`<div class="hv-review-muted" style="margin-top:8px">Điểm câu: ${hvStudentReviewScaledPoint(q.earned,assignment).toFixed(2)} / ${hvStudentReviewScaledPoint(q.maxScore,assignment).toFixed(2)}</div>`:'';
     let content='';
     if(kind==='mcq'){
         const source=hvStudentReviewQuestionSource(assignment,'mcq',q.index)||{};
@@ -507,7 +518,7 @@ function hvStudentReviewCard(q,index,assignment,data,submission){
         }).join('');
         const selectedLabel=selected.length?selected.join(', '):'Bỏ trống';
         const expectedLabel=canReveal?(expected.length?expected.join(', '):(correct===false?'Ẩn theo cài đặt':'Chưa có đáp án')):'Chưa mở';
-        const scoreLabel=canScore&&hvStudentReviewHas(q,'earned')&&hvStudentReviewHas(q,'maxScore')?`Điểm: ${Number(q.earned||0).toFixed(2)} / ${Number(q.maxScore||0).toFixed(2)}`:'';
+        const scoreLabel=canScore&&hvStudentReviewHas(q,'earned')&&hvStudentReviewHas(q,'maxScore')?`Điểm: ${hvStudentReviewScaledPoint(q.earned,assignment).toFixed(2)} / ${hvStudentReviewScaledPoint(q.maxScore,assignment).toFixed(2)}`:'';
         const meta=[`Em chọn: ${selectedLabel}`,`Đáp án đúng: ${expectedLabel}`,scoreLabel].filter(Boolean).join('　|　');
         content=`<div class="hv-review-rich">${hvStudentReviewRich(stem,assignment)}</div>${options.length?`<div class="hv-review-options">${optionHtml}</div>`:'<p class="hv-review-muted">Không có dữ liệu phương án an toàn trong bản đề đang tải.</p>'}<div class="hv-review-mcq-meta">${hvStudentReviewEscape(meta)}</div>`;
     } else if(kind==='tf_group'){
