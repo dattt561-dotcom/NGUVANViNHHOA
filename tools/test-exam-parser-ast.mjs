@@ -14,7 +14,7 @@ const here=path.dirname(fileURLToPath(import.meta.url));
 const full=fs.readFileSync(path.resolve(here,'../js/pages/12-teacher-assignments.js'),'utf8');
 const start=full.indexOf('function hvXmlDecode');
 const end=full.indexOf('function hvCompressImage',start);
-const astStart=full.indexOf('/* ======================================================================\n * PHYSICS HUB 6.2.5.55',end);
+const astStart=full.indexOf('/* ======================================================================\n * PHYSICS HUB 6.2.5.56',end);
 const runtimeStart=full.indexOf('/* Runtime adapters: AST -> exam builder / split-screen import workspace. */',astStart);
 assert(start>=0&&end>start&&astStart>end&&runtimeStart>astStart,'Parser AST source boundaries missing.');
 assert.equal((full.match(/function hvExamDeterministicParse\s*\(/g)||[]).length,1,'There must be exactly one canonical parser entry point.');
@@ -291,7 +291,7 @@ const typed=api.hvExamParseAnswerKey('1A 2B 3-C 4:SĐĐS',[]);
 assert(typed.records.some(r=>r.number===1&&r.type==='mcq'&&r.token==='A'));
 assert(typed.records.some(r=>r.number===4&&r.type==='tf'&&r.token==='SĐĐS'));
 assert.deepEqual(Object.entries(api.hvExamToTF('SĐĐS')),[['a',false],['b',true],['c',true],['d',false]]);
-assert.equal(api.hvExamToTF('SĐS'),null,'TF answer key requires exactly four marks.');
+assert.deepEqual(Object.entries(api.hvExamToTF('SĐS')),[['a',false],['b',true],['c',false]],'TF answer key supports any 2–8 marked statements, matching the parsed statement count.');
 const missingAuditQuestions=[
  {id:'ma1',section_index:1,questionIndex:1,type:'SINGLE_CHOICE',options:[{label:'A'},{label:'B'}],warnings:[],conflicts:[]},
  {id:'tf1',section_index:2,questionIndex:1,type:'TRUE_FALSE',subitems:[{label:'a'},{label:'b'},{label:'c'},{label:'d'}],warnings:[],conflicts:[]},
@@ -541,7 +541,7 @@ assert(full.includes('function hvExamBuildAssignmentQuestions()')&&full.includes
 assert(full.includes('var classTeachersData ='),'The assignment page must defensively declare classTeachersData before any class/Realtime callback can run.');
 const indexHtml=fs.readFileSync(path.resolve(here,'../index.html'),'utf8'),serviceWorker=fs.readFileSync(path.resolve(here,'../sw.js'),'utf8');
 assert(indexHtml.includes('js/features/47-assignment-exam-sync.js?v=')&&serviceWorker.includes('47-assignment-exam-sync.js?v='),'The new Exam Runner/Auth/Realtime bridge must be loaded and precached.');
-assert(indexHtml.includes('content="6.2.5.55"')&&serviceWorker.includes("hv-6.2.5.55"),'The service-worker cache version must be bumped for the teacher and student clients.');
+assert(indexHtml.includes('content="6.2.5.56"')&&serviceWorker.includes("hv-6.2.5.56"),'The service-worker cache version must be bumped for the teacher and student clients.');
 assert(full.includes('loadStudentAssignments(classId)')&&full.includes('},10000);'),'Student assignments must be refreshed periodically from the same secured Supabase view fallback.');
 // Suite 25 — Student visibility must distinguish an empty class from a legacy/stale Auth session.
 const accessCheckStart=full.indexOf('async function hvCheckStudentAssignmentAccess');
