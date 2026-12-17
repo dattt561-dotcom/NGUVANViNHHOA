@@ -197,7 +197,7 @@ function hvAuthReset(){
     ['loginRoleStage','loginRoleCodeStage','loginRoleCodeWrap','registerStudentPanel','registerTeacherPanel'].forEach(id=>hvAuthSetPanel(id,false));
     hvAuthSetPanel('loginCredentialsStage',true);hvAuthSetPanel('registerRoleStage',true);
     const code=document.getElementById('loginRoleCode');if(code)code.value='';
-    const loginEmail=document.getElementById('loginEmail'),loginPassword=document.getElementById('loginPassword');if(loginEmail)loginEmail.value='';if(loginPassword)loginPassword.value='';
+    const loginEmail=document.getElementById('loginEmail'),loginPassword=document.getElementById('loginPassword');if(loginEmail){try{loginEmail.value=localStorage.getItem('lastStudentUsername')||'';}catch(_){loginEmail.value='';}}if(loginPassword)loginPassword.value='';
     document.querySelectorAll('[data-login-role],[data-register-role]').forEach(el=>{el.classList.remove('selected');el.setAttribute('aria-pressed','false');});
     const regCode=document.getElementById('regTeacherCode');if(regCode)regCode.value='';
     const studentCode=document.getElementById('regStudentClassCode');if(studentCode)studentCode.value='';
@@ -225,7 +225,16 @@ function switchAuthTab(tab){
     if(tab==='login'){
         hvAuthSetPanel('loginCredentialsStage',true);hvAuthSetPanel('loginRoleStage',false);hvAuthSetPanel('loginRoleCodeStage',false);window.__hvLoginRole='';
     }
-    if(tab==='register'){hvAuthSetPanel('registerRoleStage',true);hvAuthSetPanel('registerStudentPanel',false);hvAuthSetPanel('registerTeacherPanel',false);window.__hvRegisterRole='';}
+    if(tab==='register'){
+        // Student registration is the default and only self-service registration path.
+        // Teacher access remains an authenticated login flow, not a public sign-up role.
+        hvAuthSetPanel('registerRoleStage',false);
+        hvAuthSetPanel('registerStudentPanel',true);
+        hvAuthSetPanel('registerTeacherPanel',false);
+        window.__hvRegisterRole='student';
+        const username=document.getElementById('regStudentUsername');
+        if(username)setTimeout(()=>username.focus(),40);
+    }
 }
 function hvProceedToLoginRoles(skipValidation){
     const email=document.getElementById('loginEmail'),pass=document.getElementById('loginPassword');
