@@ -49,8 +49,11 @@ assert.match(migration,/DROP INDEX IF EXISTS public\.profiles_student_phone_uq/)
 // Multi-class membership and assignment-state handoff remain wired after joining.
 assert.match(assignments,/window\.hvSetStudentAssignmentCloudState\s*=\s*function/);
 assert.match(assignments,/from\('class_memberships'\)/);
-assert.match(assignments,/Tài khoản của em chưa tham gia lớp nào/);
-assert.match(auth,/window\.hvSetStudentAssignmentCloudState\(\{ classId: String\(row\.class_id\), status: 'loading'/);
+assert.match(assignments,/Em chưa tham gia lớp nào — vào mục Các lớp để nhập mã lớp/);
+assert.match(assignments,/if\(!window\.__hvMultiClassStudentSyncActive && \(hvStudentAssignmentCloudClassId!==classId/);
+assert.match(auth,/window\.hvSetStudentAssignmentCloudState\(String\(row\.class_id\), 'loading'/);
+assert.match(auth,/window\.hvSetStudentClassFilter = function/);
+assert.match(auth,/window\.__hvMultiClassStudentSyncActive = true/);
 assert.match(auth,/window\.switchTab && window\.switchTab\('assignments'\)/);
 assert.match(auth,/window\.hvRefreshStudentAssignmentsFromCloud\(true\)/);
 assert.match(auth,/classMemberships/);
