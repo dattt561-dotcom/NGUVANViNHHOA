@@ -10,7 +10,7 @@
   const cleanText = (value) => {
     const raw=String(value==null?'':value);
     const cleaned=window.HVDocumentIntelligence&&window.HVDocumentIntelligence.cleanExtractedText
-      ?window.HVDocumentIntelligence.cleanExtractedText(raw)
+      ?window.HVDocumentIntelligence.cleanExtractedText(raw,{preserveLayout:true})
       :raw.replace(/\uFEFF/g,'').replace(/\r\n?/g,'\n').replace(/\u00a0/g,' ').replace(/[ \t]+\n/g,'\n').replace(/\n{3,}/g,'\n\n').trim();
     return cleaned.normalize?cleaned.normalize('NFC'):cleaned;
   };

@@ -23,12 +23,13 @@
     var converted=text.replace(pattern,function(token){return map[token]||token;});
     return converted.normalize?converted.normalize('NFC'):converted;
   }
-  function cleanExtractedText(value) {
+  function cleanExtractedText(value, options) {
+    var preserveLayout=!!(options&&options.preserveLayout===true);
     var text=String(value==null?'':value).replace(/^\uFEFF/,'').replace(/\r\n?/g,'\n')
       .replace(/[\u0000-\u0008\u000B\u000C\u000E-\u001F\u007F]/g,' ')
       .replace(/[\u200B-\u200D\u2060\uFEFF]/g,'').replace(/[\u00A0\u2007\u202F]/g,' ')
       .replace(/\uFFFD/g,' ').replace(/[ \t]+\n/g,'\n').replace(/\n[ \t]+/g,'\n')
-      .replace(/-[ \t]*\n[ \t]*(?=[a-zà-ỹ])/giu,'').replace(/[ \t]{2,}/g,' ')
+      .replace(/-[ \t]*\n[ \t]*(?=[a-zà-ỹ])/giu,'').replace(/[ \t]{2,}/g,preserveLayout?'$&':' ')
       .replace(/\n{3,}/g,'\n\n').trim();
     return text.normalize?text.normalize('NFC'):text;
   }

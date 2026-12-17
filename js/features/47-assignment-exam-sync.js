@@ -162,6 +162,26 @@
   function hv47TableHTML(tables,assignment){
     return (Array.isArray(tables)?tables:[]).map(function(table,ti){var rows=Array.isArray(table&&table.rows)?table.rows:[];if(!rows.length)return '';var cell=function(value,header){return '<'+(header?'th':'td')+' style=\"border:1px solid #cbd5e1;padding:7px 10px;text-align:center;vertical-align:middle;white-space:pre-wrap;min-width:54px;'+(header?'background:#eef5f8;color:#173548;font-weight:800;':'background:#fff;color:#263b49;')+'\">'+hv47Rich(value,assignment)+'</'+(header?'th':'td')+'>';};return '<div class=\"hv-exam-table-scroll\" role=\"region\" aria-label=\"Bảng số liệu '+(ti+1)+'\" tabindex=\"0\" style=\"max-width:100%;overflow-x:auto;-webkit-overflow-scrolling:touch;margin:10px 0 14px;border:1px solid #cbd5e1;border-radius:10px;background:#fff\"><table style=\"border-collapse:collapse;width:max-content;min-width:100%;font-size:12px;line-height:1.55\"><thead><tr>'+(rows[0]||[]).map(function(x){return cell(x,true);}).join('')+'</tr></thead><tbody>'+rows.slice(1).map(function(row){return '<tr>'+(Array.isArray(row)?row:[row]).map(function(x){return cell(x,false);}).join('')+'</tr>';}).join('')+'</tbody></table></div>';}).join('');
   }
+  function hv47AssignmentRawMaxPoints(assignment) {
+    var a=assignment||{};
+    if(Array.isArray(a.questions)&&a.questions.length){
+      return a.questions.reduce(function(sum,q){return sum+Math.max(0,Number(q&&q.points)||1);},0);
+    }
+    var mcq=(a.mcqs||[]).reduce(function(sum,q){return sum+Math.max(0,Number(q&&q.points)||1);},0);
+    var short=(a.shortAnswers||a.short_answers||[]).reduce(function(sum,q){return sum+Math.max(0,Number(q&&q.points)||1);},0);
+    var groups=new Map();(a.tfs||[]).forEach(function(q,index){var key=q&&q.parserCardKey?'card:'+q.parserCardKey:q&&Number.isInteger(q.parserSeq)?'seq:'+q.parserSeq:q&&q.parentText?'parent:'+q.parentText:'chunk:'+Math.floor(index/4);var current=groups.get(key)||0;groups.set(key,Math.max(current,Number(q&&q.points)||1));});
+    var tf=Array.from(groups.values()).reduce(function(sum,n){return sum+n;},0);
+    var essays=(a.essayQuestions||a.essay_questions||[]).reduce(function(sum,q){return sum+Math.max(0,Number(q&&q.points)||1);},0);
+    return mcq+tf+short+essays;
+  }
+  function hv47ScalePointsToTen(assignment,rawPoints){
+    var raw=Math.max(0,Number(rawPoints)||0),total=hv47AssignmentRawMaxPoints(assignment);
+    if(!(total>0)||Math.abs(total-10)<.005)return raw;
+    return raw*10/total;
+  }
+  window.hv47ScalePointsToTen=hv47ScalePointsToTen;
+  window.hv47AssignmentRawMaxPoints=hv47AssignmentRawMaxPoints;
+
   function hv47BuildQuestionModel(assignment) {
     var a = assignment;
     if (!a || typeof a !== 'object') return [];
@@ -291,7 +311,7 @@
   if(typeof window.hvShortAnswerValue!=='function')window.hvShortAnswerValue=hv47ShortValue;
   window.hvRenderQuizQuestion = function (ref, displayIndex) {
     var assignment=hv47GetAssignments().find(function(x){return String(x.id)===String(window.hvQuizCurrentAssignmentId);});if(!assignment||!ref)return '';
-    var number=Number(displayIndex)+1,q=ref.question||{},points=Number(q.points)||1,context=String(q.shared_context||q.sharedContext||q.group_context||'').trim();
+    var number=Number(displayIndex)+1,q=ref.question||{},points=hv47ScalePointsToTen(assignment,Number(q.points)||1).toFixed(2),context=String(q.shared_context||q.sharedContext||q.group_context||'').trim();
     var top='<div class="hv-runner-card-head"><span class="hv-runner-card-number">Câu '+number+(ref.kind==='tfGroup'?' · Đúng/Sai':ref.kind==='short'?' · Trả lời ngắn':ref.kind==='essay'?' · Tự luận':'')+'</span><span class="hv-runner-points">'+points+' điểm</span><button type="button" class="hv-runner-flag-btn" data-hv-flag-index="'+displayIndex+'" onclick="hvQuizToggleFlag('+displayIndex+')" aria-pressed="false">⚑ Đánh dấu xem lại</button></div>';
     if(ref.kind==='mcq'){
       var mcq=(assignment.mcqs||[])[ref.index]||{},name='mcq-'+ref.index,options=(mcq.options||[]).map(function(option,originalIndex){return {text:hv47OptionContent(option),originalIndex:originalIndex,originalKey:String(option&&option.originalKey||String.fromCharCode(65+originalIndex))};});

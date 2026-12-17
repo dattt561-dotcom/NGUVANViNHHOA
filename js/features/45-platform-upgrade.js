@@ -1,7 +1,7 @@
 /* Physics Hub 6.2.5.51 — platform reliability, multi-model AI client, exports and diagnostics */
 (function () {
   'use strict';
-  const APP_VERSION = '6.2.5.58';
+  const APP_VERSION = '6.2.5.59';
   const ROUTE_KEY = 'hv_ai_provider_order';
   const DEFAULT_ROUTE = 'openai,anthropic,gemini,deepseek,groq,mistral,openrouter';
   const allowedProviders = ['openai', 'anthropic', 'gemini', 'deepseek', 'groq', 'mistral', 'openrouter'];
