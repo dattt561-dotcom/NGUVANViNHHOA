@@ -82,10 +82,10 @@ result = await window.hvCheckUpdate(true);
 assert.equal(result.available, true);
 assert.equal(document.getElementById('hvUpdateBar'), null, 'dismissed version is not shown again');
 
-remoteVersion = '6.2.5.54';
+remoteVersion = '6.2.5.55';
 result = await window.hvCheckUpdate(true);
 assert.equal(result.available, true);
-assert.equal(document.getElementById('hvUpdateBar').children[0].textContent, 'Có bản cập nhật 6.2.5.54', 'a later release must bypass an older dismissed version');
+assert.equal(document.getElementById('hvUpdateBar').children[0].textContent, 'Có bản cập nhật 6.2.5.55', 'a later release must bypass an older dismissed version');
 
 remoteVersion = localVersion;
 result = await window.hvCheckUpdate(true);

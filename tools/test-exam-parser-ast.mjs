@@ -14,7 +14,7 @@ const here=path.dirname(fileURLToPath(import.meta.url));
 const full=fs.readFileSync(path.resolve(here,'../js/pages/12-teacher-assignments.js'),'utf8');
 const start=full.indexOf('function hvXmlDecode');
 const end=full.indexOf('function hvCompressImage',start);
-const astStart=full.indexOf('/* ======================================================================\n * PHYSICS HUB 6.2.5.53',end);
+const astStart=full.indexOf('/* ======================================================================\n * PHYSICS HUB 6.2.5.55',end);
 const runtimeStart=full.indexOf('/* Runtime adapters: AST -> exam builder / split-screen import workspace. */',astStart);
 assert(start>=0&&end>start&&astStart>end&&runtimeStart>astStart,'Parser AST source boundaries missing.');
 assert.equal((full.match(/function hvExamDeterministicParse\s*\(/g)||[]).length,1,'There must be exactly one canonical parser entry point.');
@@ -41,7 +41,7 @@ vm.runInContext(parserSource+`\nglobalThis.__api={
   hvExamInvariantAudit,hvExamPdfRunningHeaderFilter,hvExamBuildPdfAST,hvExamGroupTFBuilderCards,hvPdfFindColumns,hvPdfRows,hvPdfRowsToText,
   hvPdfColorHex,hvPdfDetectGridTables,hvPdfComposeScriptRuns,hvExamParseAnswerKey,hvExamToTF,
   hvExamExportGoogleFormsQuiz,hvExamMixVariants,hvExamExportRunner,hvOMMLNodeToLatex,hvOMMLSymbol,hvExamOptionSignals,hvExamParseInlineAnswerLine,hvExamStyles,
-  hvExamSplitInlineOptions,hvExamTakeTruthMarker,hvExamTableLooksLikeAnswer,hvResolveZipPath,parseAnswerTables,hvExamMapAnswerTableRecords,hvExamNormalizeLatex,
+  hvExamSplitInlineOptions,hvExamTakeTruthMarker,hvExamTFStyleMarked,hvExamTableHTML,hvExamLooksLikeAnswerKeyLine,hvExamTableLooksLikeAnswer,hvResolveZipPath,parseAnswerTables,hvExamMapAnswerTableRecords,hvExamNormalizeLatex,
   hvCfbReadStream,hvMtefToLatex,hvMtefLegacyToLatex,hvExtractMtefLatex,hvExamRichHTML,hvExamPreviewStemHTML,hvExamStripStyle,hvExamSplitDocxParagraph,hvExamDisplayText,hvExamTextRichHTML,hvRenderExamMath,hvExamQuestionStart,hvExamQuestionStartMatch,hvExamPostFlattenBlocks,hvExamMathSourceHTML,sanitizeLatexForKatex,hvMtefMapChar
 };`,context);
 const api=context.__api;
@@ -541,7 +541,7 @@ assert(full.includes('function hvExamBuildAssignmentQuestions()')&&full.includes
 assert(full.includes('var classTeachersData ='),'The assignment page must defensively declare classTeachersData before any class/Realtime callback can run.');
 const indexHtml=fs.readFileSync(path.resolve(here,'../index.html'),'utf8'),serviceWorker=fs.readFileSync(path.resolve(here,'../sw.js'),'utf8');
 assert(indexHtml.includes('js/features/47-assignment-exam-sync.js?v=')&&serviceWorker.includes('47-assignment-exam-sync.js?v='),'The new Exam Runner/Auth/Realtime bridge must be loaded and precached.');
-assert(indexHtml.includes('content="6.2.5.54"')&&serviceWorker.includes("hv-6.2.5.54"),'The service-worker cache version must be bumped for the teacher and student clients.');
+assert(indexHtml.includes('content="6.2.5.55"')&&serviceWorker.includes("hv-6.2.5.55"),'The service-worker cache version must be bumped for the teacher and student clients.');
 assert(full.includes('loadStudentAssignments(classId)')&&full.includes('},10000);'),'Student assignments must be refreshed periodically from the same secured Supabase view fallback.');
 // Suite 25 — Student visibility must distinguish an empty class from a legacy/stale Auth session.
 const accessCheckStart=full.indexOf('async function hvCheckStudentAssignmentAccess');
@@ -570,5 +570,52 @@ const refreshBody=full.slice(full.indexOf('async function hvRefreshStudentAssign
 assert(refreshBody.includes('await hvCheckStudentAssignmentAccess(!!force)'),'Student refresh must verify Auth/profile/class binding before querying.');
 assert(refreshBody.includes('await SupabaseDB.loadStudentAssignments(classId)'),'Student refresh must SELECT the secured class-filtered view directly from Supabase.');
 assert(!/\.from\(['"]assignments['"]\)/.test(refreshBody),'Student refresh must never read the teacher-only assignments table directly.');
-console.log('PASS 28 AST/UI suites: parser and two-column workspace preserved; assignment upsert/error handling; canonical class IDs; MIXED aliases; lean payload; secure student refresh and stale-auth diagnostics; 28 answer keys; KaTeX.'+(hvGridBundleTested?' Short-answer grid runtime also verified.':' Short-answer grid asset unchanged; runtime test skipped because that existing asset is not included in this patch workspace.'));
+console.log('PASS 28 legacy AST/UI suites: parser and two-column workspace preserved; assignment upsert/error handling; canonical class IDs; MIXED aliases; lean payload; secure student refresh and stale-auth diagnostics; 28 answer keys; KaTeX.'+(hvGridBundleTested?' Short-answer grid runtime also verified.':' Short-answer grid asset unchanged; runtime test skipped because that existing asset is not included in this patch workspace.'));
 
+
+// Suite 29 — final grouped-statistics table remains a live question table, not an answer key tail.
+const groupedStatsDocx=api.hvDocxXmlToBlocks(`<w:document xmlns:w="w"><w:body>
+<w:p><w:r><w:t>PHẦN III. Trả lời ngắn</w:t></w:r></w:p>
+<w:p><w:r><w:t>Câu 6. Tính giá trị trung bình của mẫu số liệu ghép nhóm.</w:t></w:r></w:p>
+<w:tbl>
+<w:tr><w:tc><w:p><w:r><w:t>Điểm số</w:t></w:r></w:p></w:tc><w:tc><w:p><w:r><w:t>[4;5)</w:t></w:r></w:p></w:tc><w:tc><w:p><w:r><w:t>[5;6)</w:t></w:r></w:p></w:tc><w:tc><w:p><w:r><w:t>[6;7)</w:t></w:r></w:p></w:tc><w:tc><w:p><w:r><w:t>[7;8)</w:t></w:r></w:p></w:tc><w:tc><w:p><w:r><w:t>[8;9)</w:t></w:r></w:p></w:tc><w:tc><w:p><w:r><w:t>[9;10)</w:t></w:r></w:p></w:tc></w:tr>
+<w:tr><w:tc><w:p><w:r><w:t>Số học sinh</w:t></w:r></w:p></w:tc><w:tc><w:p><w:r><w:t>4</w:t></w:r></w:p></w:tc><w:tc><w:p><w:r><w:t>8</w:t></w:r></w:p></w:tc><w:tc><w:p><w:r><w:t>14</w:t></w:r></w:p></w:tc><w:tc><w:p><w:r><w:t>14</w:t></w:r></w:p></w:tc><w:tc><w:p><w:r><w:t>6</w:t></w:r></w:p></w:tc><w:tc><w:p><w:r><w:t>4</w:t></w:r></w:p></w:tc></w:tr>
+</w:tbl><w:p><w:r><w:t>Tính số trung bình từ bảng số liệu trên.</w:t></w:r></w:p><w:p><w:r><w:t>Đáp án: 1,79</w:t></w:r></w:p>
+</w:body></w:document>`);
+assert.equal(api.hvExamTableLooksLikeAnswer(groupedStatsDocx.tables[0].rows),false,'Grouped intervals and statistical labels must override numeric answer-key heuristics.');
+const groupedParsed=api.hvExamDeterministicParse(groupedStatsDocx.text,{ast:groupedStatsDocx.ast,tables:groupedStatsDocx.tables});
+assert.equal(groupedParsed.questions.length,1,'Question after a final grouped-frequency table must not be swallowed.');
+assert.equal(groupedParsed.questions[0].correct_answer,'1.79','Final inline decimal answer must remain attached and normalize commas.');
+assert.equal(groupedParsed.questions[0].tables.length,1,'Statistical table must remain a structured table on the question.');
+assert.match(api.hvExamPreviewStemHTML(groupedParsed.questions[0],[]),/<table/,'Question preview must render a semantic HTML table.');
+assert.equal(api.hvExamLooksLikeAnswerKeyLine('[4;5) [5;6) [6;7)', ''),false);
+assert.equal(api.hvExamLooksLikeAnswerKeyLine('4 8 14 14 6 4', 'Điểm số [4;5) [5;6) [6;7)'),false,'The numeric frequency row under interval headers is not an answer key.');
+
+// Suite 30 — marked true/false subitems: style metadata is retained and style-outlier logic fills unmarked items as false.
+const styleTfDocx=api.hvDocxXmlToBlocks(`<w:document xmlns:w="w"><w:body>
+<w:p><w:r><w:t>PHẦN II. Đúng/Sai</w:t></w:r></w:p>
+<w:p><w:r><w:t>Câu 1. Đọc tư liệu và xác định các nhận định sau.</w:t></w:r></w:p>
+<w:p><w:r><w:rPr><w:color w:val="FF0000"/></w:rPr><w:t>a) Nhận định thứ nhất.</w:t></w:r></w:p>
+<w:p><w:r><w:t>b) Nhận định thứ hai.</w:t></w:r></w:p>
+<w:p><w:r><w:t>c) Nhận định thứ ba.</w:t></w:r></w:p>
+<w:p><w:r><w:t>d) Nhận định thứ tư.</w:t></w:r></w:p>
+</w:body></w:document>`);
+const styleTfParsed=api.hvExamDeterministicParse(styleTfDocx.text,{ast:styleTfDocx.ast,tables:styleTfDocx.tables});
+assert.equal(styleTfParsed.questions[0].answer_source,'style-tf');
+assert.equal(styleTfParsed.questions[0].answer_status,'RESOLVED');
+assert.equal(styleTfParsed.questions[0].confidence_score,.90);
+assert.deepEqual(Array.from(styleTfParsed.questions[0].subitems,s=>s.is_correct),[true,false,false,false]);
+assert(api.hvExamTFStyleMarked(['underline']));
+assert(api.hvExamTFStyleMarked(['color=c00000']));
+assert(api.hvExamTFStyleMarked(['color=0055ff']));
+assert(api.hvExamTFStyleMarked(['highlight=yellow']));
+assert(api.hvExamTFStyleMarked(['fill=ff0000']));
+assert.equal(api.hvExamTakeTruthMarker('Mệnh đề (Đ)').is_correct,true);
+assert.equal(api.hvExamTakeTruthMarker('Mệnh đề [S]').is_correct,false);
+assert.equal(api.hvExamTakeTruthMarker('Mệnh đề ✓').is_correct,true);
+assert.equal(api.hvExamTakeTruthMarker('Mệnh đề ✗').is_correct,false);
+
+// Suite 31 — table renderer keeps rows/cells instead of flattening them into pipe-delimited prose.
+const tableHtml=api.hvExamTableHTML([{rows:[['Khoảng','Tần số'],['[4;5)','4']]}],[]);
+assert.match(tableHtml,/<table/);assert.match(tableHtml,/<th/);assert.match(tableHtml,/<td/);assert.match(tableHtml,/overflow-x:auto/);
+console.log('PASS 31 AST/UI suites: grouped statistics tables, inline answers, TF style inference, semantic HTML table renderer and legacy suites.');

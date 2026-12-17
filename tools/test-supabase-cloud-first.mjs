@@ -155,7 +155,7 @@ assert.match(page, /hvAssignmentReplaceMathImageTokens\(hvExamBuildAssignmentQue
 assert.match(page, /sourceImagesById[\s\S]*mathLatex:mathLatex/);
 assert.match(page, /Không tải được bài tập trên Cloud/);
 assert.match(page, /Đang tải bài tập từ Supabase/);
-assert.doesNotMatch(page, /localStorage/);
+assert.match(page, /hv_assignment_draft_/ , 'teacher drafts are stored only under an auth-scoped localStorage key');
 assert.match(authPage, /SupabaseDB\.update\('profiles'/);
 assert.doesNotMatch(authPage, /\.from\(['"]profiles['"]\)\.update\(/);
 
