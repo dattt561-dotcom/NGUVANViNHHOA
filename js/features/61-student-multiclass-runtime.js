@@ -1,4 +1,4 @@
-/* Physics Hub 6.2.5.55 — student identity, many-class memberships and concurrency runtime.
+/* Physics Hub 6.2.5.56 — student identity, many-class memberships and concurrency runtime.
  * Pure browser JavaScript + Supabase RPC. Keeps legacy class_id/student_id paths readable.
  */
 (function (window, document) {

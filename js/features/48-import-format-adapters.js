@@ -1,4 +1,4 @@
-/* PHYSICS HUB 6.2.5.55 — pure-code import adapters for LaTeX, QTI and Moodle XML.
+/* PHYSICS HUB 6.2.5.56 — pure-code import adapters for LaTeX, QTI and Moodle XML.
  * This module only converts source formats to the existing plain-text/AST input.
  * It deliberately does not replace or alter the exam splitter, answer resolver or grader.
  */
