@@ -57,7 +57,12 @@ function renderTFForStudent(tfs){const a=document.getElementById('tfArea');a.cla
 async function handleStudentSubmitHomework(e){
     e.preventDefault();
     if(!isStudentRole())return false;
-    const name=currentUser.name,classId=currentClassIdForUser;
+    const name=currentUser.name;
+    const targetAssignment=currentAssignmentContext?(assignmentsData||[]).find(x=>String(x.id)===String(currentAssignmentContext)):null;
+    const classId=String(targetAssignment&&(targetAssignment.classId||targetAssignment.class_id)||window.hvGetActiveClassId&&window.hvGetActiveClassId()||currentClassIdForUser||'');
+    const membership=(currentUser.classMemberships||[]).find(x=>String(x.class_id||x.classId)===classId);
+    const legacySameClass = String(currentUser.classId || currentClassIdForUser || '') === classId;
+    const studentIdForClass=membership&&(membership.student_id||membership.studentId) || (legacySameClass ? currentUser.studentId : null) || null;
     const type=document.getElementById('submitTypeText').value;
     const topic=document.getElementById('submitTopic').value.trim();
     const splitActive = !document.getElementById('splitView').classList.contains('hidden');
@@ -70,7 +75,7 @@ async function handleStudentSubmitHomework(e){
         if(a?.mcqs)a.mcqs.forEach((q,i)=>{const el=document.querySelector(`input[name="mcq-${i}"]:checked`);mcqAnswers[i]=el?parseInt(el.value):null;});
         if(a?.tfs)a.tfs.forEach((q,i)=>{const el=document.querySelector(`input[name="tf-${i}"]:checked`);mcqAnswers['tf_'+i]=el?(el.value==='true'):null;});
     }
-    const newSub={id:(window.__hvExamSubmissionId||'SUB_'+Date.now()),studentId:(currentUser || window.currentUser)?.studentId || null,studentName:name,classId,type,topic,content,attachments:pendingAttachments.slice(),mcqAnswers,time:nowStr(),status:'UNGRADED',score:null,comment:'',assignmentId:currentAssignmentContext,isLate:false,parentViewScore:false};
+    const newSub={id:(window.__hvExamSubmissionId||'SUB_'+Date.now()),studentId:studentIdForClass,studentName:name,classId,type,topic,content,attachments:pendingAttachments.slice(),mcqAnswers,time:nowStr(),status:'UNGRADED',score:null,comment:'',assignmentId:currentAssignmentContext,isLate:false,parentViewScore:false};
     if (typeof submitActivityLog!=='undefined') { submitActivityLog.endTime=Date.now(); newSub.antiCheatLog=JSON.parse(JSON.stringify(submitActivityLog)); newSub.plagiarism=checkPlagiarism(newSub); }
     let serverGrade = null, gradeRpcUsed = false, gradeRpcUnavailable = false;
     const runnerAssignmentId = String(window.hvQuizCurrentAssignmentId || '');
@@ -78,16 +83,30 @@ async function handleStudentSubmitHomework(e){
         ? hvStudentCurrentAssignment() : null;
     const isRunnerExam = !!(assignmentForGrade && typeof window.hvIsQuizAssignment === 'function' && window.hvIsQuizAssignment(assignmentForGrade));
     const saveLegacySubmission = async function () {
-        if(currentUser?.sessionToken){
+        if (currentUser?.authId && newSub.assignmentId && SupabaseDB.client && typeof SupabaseDB.client.rpc === 'function') {
+            const { data, error } = await SupabaseDB.client.rpc('hv_student_save_submission_membership', {
+                p_payload: {
+                    id: newSub.id, idempotency_key: newSub.id, assignment_id: newSub.assignmentId,
+                    content: newSub.content, type: newSub.type,
+                    topic: newSub.topic, attachments: newSub.attachments,
+                    student_id: newSub.studentId,
+                    student_name: newSub.studentName,
+                    class_id: newSub.classId,
+                    mcqAnswers: newSub.mcqAnswers
+                }
+            });
+            if (error) throw error;
+            if (!data || data.ok !== true || String(data.submission_id || '') !== String(newSub.id)) throw new Error('Máy chủ chưa xác nhận đúng bài nộp.');
+        } else if(currentUser?.sessionToken){
             const { error } = await SupabaseDB.client.rpc('hv_student_submit', {
                 p_token: currentUser.sessionToken,
                 p_payload: {
-                    id: newSub.id, assignment_id: newSub.assignmentId,
+                    id: newSub.id, idempotency_key: newSub.id, assignment_id: newSub.assignmentId,
                     content: newSub.content, type: newSub.type,
                     topic: newSub.topic, attachments: newSub.attachments,
-                    student_id: currentUser.studentId,
-                    student_name: currentUser.name,
-                    class_id: currentClassIdForUser,
+                    student_id: newSub.studentId,
+                    student_name: newSub.studentName,
+                    class_id: newSub.classId,
                     mcqAnswers: newSub.mcqAnswers
                 }
             });
@@ -107,22 +126,23 @@ async function handleStudentSubmitHomework(e){
     }).filter(Boolean);
     const runnerPayload = {
         id: newSub.id,
+        idempotency_key: newSub.id,
         assignment_id: newSub.assignmentId,
-        student_id: newSub.studentId || currentUser?.studentId || null,
-        class_id: newSub.classId || currentClassIdForUser || null,
+        student_id: newSub.studentId || null,
+        class_id: newSub.classId || classId || null,
         content: newSub.content,
         type: newSub.type,
         topic: newSub.topic,
         attachments: slimAttachments,
         mcqAnswers: newSub.mcqAnswers
     };
-    const enqueueToLocalSafeQueue = async function () {
+    const enqueueToLocalSafeQueue = async function (queueOptions) {
         if (typeof window.hvEnqueueExamSubmission !== 'function') {
             showToast('Không có kho đồng bộ ngoại tuyến. Hãy giữ phòng thi mở và kết nối Internet rồi nộp lại.', 'error');
             return false;
         }
         try {
-            await window.hvEnqueueExamSubmission(runnerPayload, { title: assignmentForGrade?.title || assignmentForGrade?.topic || '' });
+            await window.hvEnqueueExamSubmission(runnerPayload, Object.assign({ title: assignmentForGrade?.title || assignmentForGrade?.topic || '' }, queueOptions || {}));
             pendingSync = true;
             okSub = true;
             if (typeof window.hvScheduleExamQueueRetry === 'function') window.hvScheduleExamQueueRetry(300);
@@ -132,15 +152,14 @@ async function handleStudentSubmitHomework(e){
             return false;
         }
     };
-    if (isRunnerExam && typeof navigator !== 'undefined' && navigator.onLine === false) {
-        if (!(await enqueueToLocalSafeQueue())) return false;
+    if ((isRunnerExam || (currentUser?.authId && newSub.assignmentId)) && typeof navigator !== 'undefined' && navigator.onLine === false) {
+        if (!(await enqueueToLocalSafeQueue({ kind: isRunnerExam ? 'exam' : 'homework' }))) return false;
     } else if (isRunnerExam && SupabaseDB.client && typeof SupabaseDB.client.rpc === 'function') {
         const invokeGradeRpc = async function () {
             const runOnce = async function () {
-                const { data, error } = await SupabaseDB.client.rpc('hv_grade_and_submit', {
-                    p_token: currentUser?.sessionToken || null,
-                    p_payload: runnerPayload
-                });
+                const rpcName = currentUser && currentUser.authId ? 'hv_grade_and_submit_membership' : 'hv_grade_and_submit';
+                const rpcArgs = rpcName === 'hv_grade_and_submit_membership' ? { p_payload: runnerPayload } : { p_token: currentUser?.sessionToken || null, p_payload: runnerPayload };
+                const { data, error } = await SupabaseDB.client.rpc(rpcName, rpcArgs);
                 if (error) throw error;
                 return data;
             };
@@ -174,6 +193,14 @@ async function handleStudentSubmitHomework(e){
                     return false;
                 }
             }
+        }
+    } else if (currentUser?.authId && newSub.assignmentId) {
+        try { await saveLegacySubmission(); okSub = true; }
+        catch (saveError) {
+            const retryable = typeof window.hvIsRetryableNetworkError === 'function' ? window.hvIsRetryableNetworkError(saveError) : /network|fetch|timeout|timed out|abort|502|503|504/i.test(String(saveError && saveError.message || saveError));
+            if (retryable && typeof window.hvEnqueueExamSubmission === 'function') {
+                if (!(await enqueueToLocalSafeQueue({ kind: 'homework' }))) return false;
+            } else { showToast('Lỗi nộp bài: ' + String(saveError && (saveError.message || saveError) || saveError).slice(0, 180), 'error'); return false; }
         }
     } else {
         okSub = await SupabaseDB.commit(saveLegacySubmission);
@@ -224,11 +251,13 @@ async function handleStudentSubmitHomework(e){
 function hvStudentOwnSubmissions(){
     const actor=(typeof currentUser!=='undefined'&&currentUser)||window.currentUser||{};
     let rows=[];try{rows=typeof submissionsData!=='undefined'&&Array.isArray(submissionsData)?submissionsData:(window.submissionsData||[]);}catch(_){rows=window.submissionsData||[];}
-    const studentId=String(actor.studentId||actor.student_id||'').trim();
+    const studentIds=new Set([actor.studentId||actor.student_id,...(actor.studentIds||[]),(actor.classMemberships||[]).map(x=>x.student_id||x.studentId)].flat().filter(Boolean).map(String));
+    const classFilter=window.hvActiveClassFilter||'ALL';
     return rows.filter(s=>{
         const sid=String(s.studentId||s.student_id||'').trim();
-        if(studentId&&sid)return sid===studentId;
-        return String(s.studentName||s.student_name||'')===String(actor.name||actor.full_name||'')&&(!actor.classId||!s.classId&&!s.class_id||String(s.classId||s.class_id)===String(actor.classId));
+        const belongs=studentIds.size&&sid?studentIds.has(sid):String(s.studentName||s.student_name||'')===String(actor.name||actor.full_name||'');
+        const classId=String(s.classId||s.class_id||'');
+        return belongs&&(classFilter==='ALL'||classId===String(classFilter));
     }).sort((a,b)=>hvStudentSubmissionTimestamp(b)-hvStudentSubmissionTimestamp(a));
 }
 function hvStudentSubmissionTimestamp(sub){const v=sub&&(sub.createdAt||sub.created_at||sub.time||sub.submittedAt||sub.submitted_at);const n=Date.parse(v||'');return Number.isFinite(n)?n:0;}
@@ -681,14 +710,15 @@ function discardAssignmentContext(){cancelAssignmentContext();hvClearStudentAssi
 window.hvClearStudentAssignmentContext=hvClearStudentAssignmentContext;window.discardAssignmentContext=discardAssignmentContext;
 function startSubmitFromAssignment(id){const a=assignmentsData.find(x=>x.id===id);if(!a)return;if (typeof resetAntiCheatLog==='function') resetAntiCheatLog();currentAssignmentContext=id;document.getElementById('submitTypeText').value=a.type;document.getElementById('submitTopic').value=a.topic;if(document.getElementById('submitContent'))document.getElementById('submitContent').value='';if(document.getElementById('submitContentNormal'))document.getElementById('submitContentNormal').value='';document.getElementById('currentAssignmentBanner').classList.remove('hidden');document.getElementById('bannerAssignmentTitle').innerText=a.title;document.getElementById('bannerAssignmentDeadline').innerText=`Hạn: ${formatDeadline(a.deadline)}`;switchTab('submit');showToast('Đã mở trang giấy!','success');}
 function renderStudentAssignmentsFiltered(){
-    const clsId=(typeof currentClassIdForUser!=='undefined'&&currentClassIdForUser)||window.currentClassIdForUser;
+    const clsId=(typeof currentClassIdForUser!=='undefined'&&currentClassIdForUser)||window.currentClassIdForUser||((window.currentUser||{}).classId)||'';
+    const classFilter=window.hvActiveClassFilter||'ALL';
     const actor=(typeof currentUser!=='undefined'&&currentUser)||window.currentUser||{};
     const hero=document.getElementById('studentHomeHero');
-    if(hero){hero.classList.toggle('hidden',!isStudentRole());if(isStudentRole()){const st=(typeof studentsData!=='undefined'?studentsData:window.studentsData||[]).find(s=>String(s.id)===String(actor.studentId||actor.student_id));const cl=getClassById(clsId);const mine=hvStudentOwnSubmissions();const pending=(typeof assignmentsData!=='undefined'?assignmentsData:window.assignmentsData||[]).filter(a=>String(a.classId||a.class_id)===String(clsId)&&!mine.some(sub=>String(sub.assignmentId||sub.assignment_id)===String(a.id))).length;const tbm=st?.tbm||0;const nameNode=document.getElementById('studentHeroName'),metaNode=document.getElementById('studentHeroMeta'),scoreNode=document.getElementById('studentProgressScore'),ring=document.getElementById('studentProgressRing');if(nameNode)nameNode.innerText=actor.name||actor.full_name||'Học sinh';if(metaNode)metaNode.innerText=`Lớp ${cl?.name||'—'} • ${pending} bài chưa làm.`;if(scoreNode)scoreNode.innerText=Number(tbm).toFixed(1);if(ring)ring.style.strokeDashoffset=(364.4*(1-Math.min(tbm/10,1))).toFixed(1);}}
+    if(hero){hero.classList.toggle('hidden',!isStudentRole());if(isStudentRole()){const mems=actor.classMemberships||[];const selected=classFilter==='ALL'?mems:mems.filter(m=>String(m.class_id)===String(classFilter));const stRows=(typeof studentsData!=='undefined'?studentsData:window.studentsData||[]);const st=stRows.find(s=>String(s.id)===String((selected[0]&&selected[0].student_id)||actor.studentId||actor.student_id));const cl=classFilter==='ALL'?null:getClassById(classFilter);const mine=hvStudentOwnSubmissions();const pending=(typeof assignmentsData!=='undefined'?assignmentsData:window.assignmentsData||[]).filter(a=>(classFilter==='ALL'||String(a.classId||a.class_id)===String(classFilter))&&!mine.some(sub=>String(sub.assignmentId||sub.assignment_id)===String(a.id))).length;const tbm=st?.tbm||0;const nameNode=document.getElementById('studentHeroName'),metaNode=document.getElementById('studentHeroMeta'),scoreNode=document.getElementById('studentProgressScore'),ring=document.getElementById('studentProgressRing');if(nameNode)nameNode.innerText=actor.name||actor.full_name||'Học sinh';if(metaNode)metaNode.innerText=`${classFilter==='ALL'?'Tất cả '+mems.length+' lớp':'Lớp '+(cl?.name||'—')} • ${pending} bài chưa làm.`;if(scoreNode)scoreNode.innerText=Number(tbm).toFixed(1);if(ring)ring.style.strokeDashoffset=(364.4*(1-Math.min(tbm/10,1))).toFixed(1);}}
     if(!clsId){document.getElementById('assignmentsGrid').innerHTML='<div class="col-span-full glass-card rounded-3xl p-12 text-center"><h3 class="font-bold">Chưa vào lớp.</h3></div>';return;}
-    const cls=getClassById(clsId),assignments=(typeof assignmentsData!=='undefined'&&Array.isArray(assignmentsData))?assignmentsData:(window.assignmentsData||[]);
-    document.getElementById('assignmentsSubtitleText').innerText=`Bài tập lớp ${cls?.name||''} — GV ${getTeacherName(cls?.teacherCode||'')}`;document.getElementById('assignmentsTitleText').innerText='Bài tập lớp em';document.getElementById('teacherAssignmentActions').style.display='none';document.getElementById('assignmentStatsRow').style.display='none';document.getElementById('teacherAssignmentsView').classList.add('hidden');
-    const filtered=assignments.filter(a=>String(a.classId||a.class_id)===String(clsId)).sort((a,b)=>new Date(b.createdAt||b.created_at||0)-new Date(a.createdAt||a.created_at||0)),grid=document.getElementById('assignmentsGrid');
+    const cls=getClassById(clsId)||((window.classesData||[])[0]||null),assignments=(typeof assignmentsData!=='undefined'&&Array.isArray(assignmentsData))?assignmentsData:(window.assignmentsData||[]);
+    document.getElementById('assignmentsSubtitleText').innerText=classFilter==='ALL'?'Bài tập từ tất cả các lớp đã tham gia':`Bài tập lớp ${getClassById(classFilter)?.name||cls?.name||''} — GV ${getTeacherName((getClassById(classFilter)||cls)?.teacherCode||'')}`;document.getElementById('assignmentsTitleText').innerText='Bài tập lớp em';document.getElementById('teacherAssignmentActions').style.display='none';document.getElementById('assignmentStatsRow').style.display='none';document.getElementById('teacherAssignmentsView').classList.add('hidden');
+    const filtered=assignments.filter(a=>classFilter==='ALL'||String(a.classId||a.class_id)===String(classFilter)).sort((a,b)=>new Date(b.createdAt||b.created_at||0)-new Date(a.createdAt||a.created_at||0)),grid=document.getElementById('assignmentsGrid');
     if(!filtered.length){grid.innerHTML='<div class="col-span-full glass-card rounded-3xl p-12 text-center"><h3 class="font-bold">Lớp em chưa có bài tập.</h3></div>';return;}
     hvStudentBindHistoryActions();
     grid.innerHTML=filtered.map(a=>{

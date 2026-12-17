@@ -5,7 +5,7 @@ if (typeof window !== 'undefined') window.classTeachersData = classTeachersData;
 var hvAssignmentSourceRaw='';
 var hvAssignmentInlineImages=[];
 var hvAssignmentSourceAST={type:'exam-document',format:'mixed',blocks:[],metadata:{}};
-window.HV_ASSIGNMENT_PARSER_BUILD='6.2.5.52-pure-js-ast-parser';
+window.HV_ASSIGNMENT_PARSER_BUILD='6.2.5.53-pure-js-ast-parser';
 function renderAssignments(){ if(!isTeacherRole())return; const vis=getVisibleClassIds(); let filtered=assignmentsData.filter(a=>vis.includes(a.classId)); filtered.sort((a,b)=>new Date(b.createdAt||0)-new Date(a.createdAt||0)); let open=0,urg=0,exp=0; const all=assignmentsData.filter(a=>vis.includes(a.classId)); all.forEach(a=>{const s=computeDeadlineStatus(a.deadline).code;if(s==='OPEN')open++;else if(s==='URGENT')urg++;else exp++;}); document.getElementById('stat-assign-total').innerText=all.length;document.getElementById('stat-assign-open').innerText=open;document.getElementById('stat-assign-urgent').innerText=urg;document.getElementById('stat-assign-expired').innerText=exp; renderTeacherStudentStatus(); const grid=document.getElementById('assignmentsGrid'); if(!filtered.length){grid.innerHTML='<div class="col-span-full glass-card rounded-3xl p-12 text-center"><h3 class="font-bold">Chưa có bài.</h3></div>';return;} grid.innerHTML=filtered.map(a=>{const st=computeDeadlineStatus(a.deadline);const subm=submissionsData.filter(s=>s.assignmentId===a.id).length;const total=getStudentsByClass(a.classId).length;const pct=total?Math.round((subm/total)*100):0;return `<div class="profile-card p-5 space-y-3 flex flex-col ${st.code==='URGENT'?'urgent-deadline':''}"><div class="flex justify-between items-start gap-2"><span class="bg-red-50 text-cyan-800 border border-cyan-200 text-[10px] font-extrabold px-2 py-0.5 rounded-lg uppercase">${a.type}</span><span class="text-[10px] font-extrabold px-2 py-0.5 rounded-full border ${st.code==='EXPIRED'?'bg-paper-100 text-ink-500':st.code==='URGENT'?'bg-rose-100 text-rose-700':'bg-emerald-100 text-emerald-700'}">${st.label}</span></div><h3 class="font-black text-base leading-tight">${escapeHtml(a.title)}</h3><p class="text-xs text-ink-600 italic">${escapeHtml(a.topic)}</p>${a.answerKey?'<p class="text-[10px] font-bold text-emerald-700 bg-emerald-50 inline-block px-2 py-0.5 rounded-full"><i class="fa-solid fa-key mr-1"></i>Đã có đáp án GV</p>':''}<div class="space-y-1 pt-2 border-t border-ink-100 text-[11px]"><div><i class="fa-solid fa-calendar-day text-cyan-600 w-4"></i> ${formatDeadline(a.deadline)}</div><div><i class="fa-solid fa-school text-blue-500 w-4"></i> ${getClassLabel(a.classId)}</div><div><i class="fa-solid fa-paper-plane text-blue-500 w-4"></i> Giao lúc ${formatCreated(a.createdAt)} <span class="hv-ago" data-ts="${hvParseDate(a.createdAt)||''}">(${hvAgo(a.createdAt)})</span></div></div><div class="space-y-1.5 pt-2 border-t border-ink-100"><div class="flex justify-between text-[10px] font-bold"><span>Tiến độ</span><span class="text-cyan-700">${subm}/${total} (${pct}%)</span></div><div class="w-full h-1.5 bg-paper-100 rounded-full overflow-hidden"><div class="h-full bg-gradient-to-r from-red-500 to-emerald-500" style="width:${pct}%"></div></div></div><div class="flex gap-1.5 pt-1"><button onclick="openEditAssignmentModal('${a.id}')" class="flex-1 btn-ghost text-cyan-800 text-[11px] font-bold py-1.5 rounded-lg"><i class="fa-solid fa-pen mr-1"></i>Sửa</button><button onclick="deleteAssignment('${a.id}')" class="bg-rose-50 text-rose-700 text-[11px] font-bold py-1.5 px-2.5 rounded-lg"><i class="fa-solid fa-trash"></i></button></div></div>`;}).join(''); }
 function hvSetStudentStatusClassFilter(cid){window.hvStudentStatusClassFilter=String(cid||'ALL');renderTeacherStudentStatus();}
 function renderTeacherStudentStatus(){const c=document.getElementById('teacherStudentStatusGrid');if(!c)return;const vis=getVisibleClassIds();const allList=studentsData.filter(s=>vis.includes(s.classId));let activeCid=String(window.hvStudentStatusClassFilter||'ALL');if(activeCid!=='ALL'&&!vis.map(String).includes(activeCid)){activeCid='ALL';window.hvStudentStatusClassFilter='ALL';}const pillsEl=document.getElementById('teacherStudentStatusClassPills');if(pillsEl){const visClasses=(typeof getVisibleClasses==='function'?getVisibleClasses():classesData.filter(x=>vis.includes(x.id)));const pillCls=(cid,label,cnt,onCnt)=>{const act=String(activeCid)===String(cid);return `<button type="button" onclick="hvSetStudentStatusClassFilter('${escapeHtml(String(cid))}')" class="text-[11px] font-bold px-2.5 py-1 rounded-full border transition ${act?'bg-cyan-700 text-white border-cyan-700 shadow-sm':'bg-paper-50 text-ink-600 border-ink-200 hover:border-cyan-400'}">${escapeHtml(label)} <span class="opacity-80">(${onCnt}/${cnt})</span></button>`;};const totalOn=allList.filter(s=>onlineStudents.has(s.id)).length;let pHtml=pillCls('ALL','Tất cả',allList.length,totalOn);visClasses.forEach(cl=>{const sub=allList.filter(s=>String(s.classId)===String(cl.id));const on=sub.filter(s=>onlineStudents.has(s.id)).length;pHtml+=pillCls(cl.id,cl.name||cl.id,sub.length,on);});pillsEl.innerHTML=pHtml;}const list=(activeCid==='ALL'?allList:allList.filter(s=>String(s.classId)===activeCid)).slice().sort((a,b)=>Number(onlineStudents.has(b.id))-Number(onlineStudents.has(a.id)));const onlineCount=list.filter(s=>onlineStudents.has(s.id)).length;const badge=document.getElementById('onlineCountBadge');if(badge)badge.innerText=`${onlineCount}/${list.length} online`;if(!list.length){c.innerHTML='<p class="text-xs italic text-ink-400 col-span-full text-center py-4">Chưa có HS trong lớp này.</p>';return;}c.innerHTML=list.map(s=>{const isOn=onlineStudents.has(s.id);const cls=getClassById(s.classId);const init=(s.name||'').split(' ').map(n=>n[0]).slice(-2).join('').toUpperCase();return `<div class="flex items-center gap-2.5 p-2.5 rounded-xl border transition ${isOn?'bg-emerald-50 border-emerald-200':'bg-paper-50 border-ink-100'}"><div class="w-9 h-9 rounded-full flex items-center justify-center text-white font-bold text-[11px] shrink-0" style="background:${isOn?'linear-gradient(135deg,#10b981,#059669)':'linear-gradient(135deg,#94a3b8,#64748b)'}">${init}</div><div class="flex-1 min-w-0"><p class="text-xs font-bold truncate">${escapeHtml(s.name)}</p><p class="text-[10px] text-ink-500 truncate">${cls?.name||''} • ${s.id}</p></div><span class="status-badge ${isOn?'online':'offline'}">${isOn?'<span class="online-dot"></span> Online':'<span class="offline-dot"></span> Offline'}</span></div>`;}).join('');}
@@ -76,11 +76,11 @@ function renderTFBuilder(){
 }
 
 /* ===== Word / Ảnh -> nội dung đề (không dùng thư viện ngoài) ===== */
-/* ===== PHYSICS HUB EXAM PARSER 6.2.5.52 — AST-BASED SELF-HEALING EXAM ENGINE ===== */
+/* ===== PHYSICS HUB EXAM PARSER 6.2.5.53 — AST-BASED SELF-HEALING EXAM ENGINE ===== */
 var hvAssignmentSourceTables=[];
 var hvAssignmentSourceImages=[];
 var hvAssignmentSourceWarnings=[];
-window.HV_ASSIGNMENT_PARSER_BUILD='6.2.5.52-pure-js-ast-parser';
+window.HV_ASSIGNMENT_PARSER_BUILD='6.2.5.53-pure-js-ast-parser';
 
 async function hvInflateRaw(u8){
     if(typeof DecompressionStream==='undefined')throw new Error('Trình duyệt chưa hỗ trợ giải nén ZIP/OOXML.');
@@ -126,8 +126,9 @@ function hvXmlAttr(node,qualifiedOrLocal){if(!node)return '';if(node.attrs[quali
 function hvXmlDescendants(node,name,out){out=out||[];if(!node)return out;for(const c of hvXmlChildren(node)){if(c.localName===name)out.push(c);hvXmlDescendants(c,name,out);}return out;}
 
 function hvOMMLSymbol(s){
-    const map={'α':'\\alpha ','β':'\\beta ','γ':'\\gamma ','δ':'\\delta ','ε':'\\epsilon ','θ':'\\theta ','λ':'\\lambda ','μ':'\\mu ','π':'\\pi ','ρ':'\\rho ','σ':'\\sigma ','φ':'\\phi ','ω':'\\omega ','Δ':'\\Delta ','Ω':'\\Omega ','Σ':'\\Sigma ','∞':'\\infty ','≤':'\\leq ','≥':'\\geq ','≠':'\\ne ','≈':'\\approx ','×':'\\times ','÷':'\\div ','·':'\\cdot ','±':'\\pm ','→':'\\to ','⇒':'\\Rightarrow ','∠':'\\angle ','°':'^{\\circ} ','√':'\\sqrt{}'};
-    return [...String(s||'')].map(ch=>map[ch]||(/^[A-Za-z0-9]$/.test(ch)?ch:(ch===' '?' ':'\\text{'+ch.replace(/[{}]/g,'')+'}'))).join('');
+    const map={'α':'\\alpha ','β':'\\beta ','γ':'\\gamma ','δ':'\\delta ','ε':'\\epsilon ','θ':'\\theta ','λ':'\\lambda ','μ':'\\mu ','π':'\\pi ','ρ':'\\rho ','σ':'\\sigma ','φ':'\\phi ','ω':'\\omega ','Δ':'\\Delta ','Ω':'\\Omega ','Σ':'\\Sigma ','∞':'\\infty ','≤':'\\leq ','≥':'\\geq ','≠':'\\ne ','≈':'\\approx ','×':'\\times ','÷':'\\div ','·':'\\cdot ','±':'\\pm ','→':'\\to ','⇒':'\\Rightarrow ','∠':'\\angle ','°':'^{\\circ} ','√':'\\sqrt{}','\\':'\\setminus ','{':'\\{','}':'\\}'};
+    // Printable ASCII math operators and punctuation remain literal TeX tokens.
+    return [...String(s||'')].map(ch=>map[ch]!==undefined?map[ch]:(/[\x20-\x7e]/.test(ch)?ch:'\\text{'+ch.replace(/[{}]/g,'')+'}')).join('');
 }
 function hvOMMLNodeToLatex(node){
     if(!node)return '';const n=node.localName||'';const kids=hvXmlChildren(node);const one=(name)=>kids.find(x=>x.localName===name)||null;const walk=x=>hvOMMLNodeToLatex(x);const text=()=>hvOMMLSymbol(hvXmlText(node));
@@ -140,9 +141,17 @@ function hvOMMLNodeToLatex(node){
     if(n==='sSub')return '{'+walk(one('e'))+'}_{'+walk(one('sub'))+'}';
     if(n==='sSubSup')return '{'+walk(one('e'))+'}_{'+walk(one('sub'))+'}^{'+walk(one('sup'))+'}';
     if(n==='sPre')return '{}_{'+walk(one('sub'))+'}^{'+walk(one('sup'))+'}{'+walk(one('e'))+'}';
+    if(n==='scr'){
+        const pr=one('scrPr'),styleNode=pr&&hvXmlFind(pr,'val'),style=(hvXmlAttr(styleNode,'val')||hvXmlAttr(pr,'val')||'').toLowerCase();
+        const bodyNode=one('e'),body=walk(bodyNode),plain=hvXmlText(bodyNode).trim();
+        if(/double[- ]?struck/.test(style))return /^[A-Z]$/.test(plain)?'\\mathbb{'+plain+'}':'\\mathbb{'+body+'}';
+        if(/fraktur/.test(style))return '\\mathfrak{'+body+'}';
+        if(/script/.test(style))return '\\mathcal{'+body+'}';
+        return body;
+    }
     if(n==='rad'){const degree=walk(one('deg')),body=walk(one('e'));return degree?'\\sqrt['+degree+']{'+body+'}':'\\sqrt{'+body+'}';}
     if(n==='nary'){const pr=one('naryPr'),chr=pr&&hvXmlFind(pr,'chr'),sym=hvXmlAttr(chr,'val')||'∑',latex=hvOMMLSymbol(sym).trim()||'\\sum';return latex+(one('sub')?'_{'+walk(one('sub'))+'}':'')+(one('sup')?'^{'+walk(one('sup'))+'}':'')+' '+walk(one('e'));}
-    if(n==='d'){const pr=one('dPr'),beg=pr&&hvXmlFind(pr,'begChr'),end=pr&&hvXmlFind(pr,'endChr'),left=hvXmlAttr(beg,'val')||'(',right=hvXmlAttr(end,'val')||')',els=kids.filter(x=>x.localName==='e').map(walk);return '\\left'+left+els.join(',')+'\\right'+right;}
+    if(n==='d'){const pr=one('dPr'),beg=pr&&hvXmlFind(pr,'begChr'),end=pr&&hvXmlFind(pr,'endChr'),left=hvOMMLSymbol(hvXmlAttr(beg,'val')||'(').trim(),right=hvOMMLSymbol(hvXmlAttr(end,'val')||')').trim(),els=kids.filter(x=>x.localName==='e').map(walk);return '\\left'+left+els.join(',')+'\\right'+right;}
     if(n==='bar')return '\\overline{'+walk(one('e'))+'}';
     if(n==='acc'){const pr=one('accPr'),ch=pr&&hvXmlFind(pr,'chr'),sym=hvXmlAttr(ch,'val')||'̂',cmd=sym==='⃗'?'\\vec':sym==='̃'?'\\tilde':sym==='̇'?'\\dot':'\\hat';return cmd+'{'+walk(one('e'))+'}';}
     if(n==='func'){const fn=walk(one('fName')),arg=walk(one('e'));return (fn||'')+'\\left('+arg+'\\right)';}
@@ -203,7 +212,7 @@ function hvDocxCellText(cell,imageRefs,fontMap){
                 if(line)out.push(line);
             }else if(child.localName==='tbl'){
                 const rows=hvXmlChildren(child,'tr').map(row=>hvXmlChildren(row,'tc').map(tc=>hvDocxCellText(tc,imageRefs,fontMap)));
-                rows.forEach(row=>out.push(row.filter(Boolean).join('\t')));
+                rows.forEach(row=>out.push(row.filter(Boolean).join(' | ')));
             }else if(['sdt','sdtContent','customXml','ins','smartTag','dir','bdo'].includes(child.localName))visit(child);
         }
     };
@@ -460,7 +469,7 @@ function hvExamMathSourceHTML(latex,display){
     return '<span class="hv-exam-math hv-exam-math-source" data-hv-display="'+(display?'1':'0')+'">'+(display?'$$':'$')+escapeHtml(tex)+(display?'$$':'$')+'</span>';
 }
 function hvExamTextRichHTML(value){
-    const source=String(value||''),re=/\$\$([\s\S]+?)\$\$|\\\[([\s\S]+?)\\\]|\\\(([\s\S]+?)\\\)|(?<!\\)\$((?:\\.|[^$\\n])+?)\$/g;
+    const source=String(value||''),re=/\$\$([\s\S]+?)\$\$|\\\[([\s\S]+?)\\\]|\\\(([\s\S]+?)\\\)|(?<!\\)\$((?:\\.|[^$\\\n])+?)\$/g;
     let out='',last=0,m;
     while((m=re.exec(source))){
         out+=escapeHtml(source.slice(last,m.index));
@@ -913,7 +922,7 @@ async function handleAssignmentSourceSelect(e){
     const files=Array.from(e.target.files||[]);e.target.value='';if(!files.length)return;hvAssignmentSourceRaw='';hvAssignmentSourceTables=[];hvAssignmentSourceImages=[];hvAssignmentSourceWarnings=[];
     const status=document.getElementById('assignmentSourceFileList'),progress=document.getElementById('assignmentParserStatus');if(files.length>8){showToast('Mỗi lần chọn tối đa 8 tệp nguồn.','error');return;}
     const title=document.getElementById('assignmentTitle');if(title&&!title.value.trim())title.value=String(files[0].name||'Đề từ tài liệu').replace(/\.[^.]+$/,'').slice(0,160);
-    let extracted=0,failed=[],names=[];if(progress)progress.textContent='Parser 6.2.5.52 · đang dựng AST XML/layout · không gọi AI/LLM…';
+    let extracted=0,failed=[],names=[];if(progress)progress.textContent='Parser 6.2.5.53 · đang dựng AST XML/layout · không gọi AI/LLM…';
     for(let fileIndex=0;fileIndex<files.length;fileIndex++){const f=files[fileIndex];try{
         if(f.size>50*1024*1024)throw new Error('Tệp vượt quá 50 MB.');
         const result=await hvExtractAssignmentText(f),imageIdMap=new Map();
@@ -988,7 +997,7 @@ function hvExamWorkspaceEnsure(){
     root.innerHTML=`
       <div class="hv-import-shell" role="dialog" aria-modal="true" aria-label="Biên tập đề đã phân tích">
         <header class="hv-import-head">
-          <div class="min-w-0"><div class="hv-import-kicker">PHYSICS HUB · AST PRODUCTION PARSER 6.2.5.52</div><h2 id="hvImportTitle">Biên tập đề từ tài liệu</h2><p id="hvImportStats">Đang chuẩn bị câu hỏi…</p></div>
+          <div class="min-w-0"><div class="hv-import-kicker">PHYSICS HUB · AST PRODUCTION PARSER 6.2.5.53</div><h2 id="hvImportTitle">Biên tập đề từ tài liệu</h2><p id="hvImportStats">Đang chuẩn bị câu hỏi…</p></div>
           <button type="button" id="hvImportClose" class="hv-import-iconbtn" aria-label="Đóng"><i class="fa-solid fa-xmark"></i></button>
         </header>
         <nav class="hv-import-mobile-tabs" aria-label="Chuyển vùng xem"><button type="button" data-hv-pane="questions" class="active">Câu hỏi & đáp án</button><button type="button" data-hv-pane="source">Đề gốc đã đọc</button></nav>
@@ -1070,10 +1079,10 @@ function hvOpenExamImportWorkspace(parsed){
 
 
 /* ======================================================================
- * PHYSICS HUB 6.2.5.52 — PRODUCTION EXAM PARSER ENGINE
+ * PHYSICS HUB 6.2.5.53 — PRODUCTION EXAM PARSER ENGINE
  * Deterministic only: XML / PDF layout / Regex / local OCR. No LLM calls.
  * ====================================================================== */
-window.HV_ASSIGNMENT_PARSER_BUILD = '6.2.5.52-pure-js-ast-parser';
+window.HV_ASSIGNMENT_PARSER_BUILD = '6.2.5.53-pure-js-ast-parser';
 
 function hvExamAstNode(type, fields) {
     return Object.assign({ type, children: [], warnings: [], source: { kind: 'unknown' } }, fields || {});
@@ -1183,7 +1192,7 @@ function hvDocxXmlToBlocks(xml, stylesXml) {
                 runs: runMetadata, formulas, source:{kind:'docx', paragraph:true, lineIndex}, page:null });
             astBlocks.push(block); text.push(line);
             if (hvExamQuestionStart(hvExamStripStyle(line))) lastQuestionBlock = astBlocks.length - 1;
-            if (/^(?:[-–—\s]*HẾT[-–—\s]*|ĐÁP\s*ÁN\b|BẢNG\s+ĐÁP\s+ÁN\b|ANSWER\s+KEY\b)/i.test(hvExamStripStyle(line))) { inAnswer = true; if(answerMarkerOrder<0)answerMarkerOrder=block.order; }
+            if (hvExamIsTerminalAnswerHeading(line)) { inAnswer = true; if(answerMarkerOrder<0)answerMarkerOrder=block.order; }
         });
         // Shape/text-box contents are included by hvDocxInlineText in XML order.
     };
@@ -1204,7 +1213,7 @@ function hvDocxXmlToBlocks(xml, stylesXml) {
         astBlocks.push(hvExamAstNode('table', { id:'docx-t-'+position, order:position++, table, rows,
             source:{kind:'docx', grid:true} }));
         if (looksLikeChoice && !answerArea) rows.forEach(row => row.forEach(cell => String(cell||'').split(/\n+/).map(x=>x.trim()).filter(Boolean).forEach(x=>text.push(x))));
-        else if (!answerArea) rows.forEach(row => text.push(row.filter(Boolean).join('\t')));
+        else if (!answerArea) rows.forEach(row => text.push(row.filter(Boolean).join(' | ')));
     };
     const walk = container => {
         for (const child of hvXmlChildren(container)) {
@@ -1319,6 +1328,22 @@ function hvExamQuestionStartMatch(line) {
     if(numbered){numbered[2]=(imagePrefix+numbered[2]).trim();return numbered;}
     return null;
 }
+function hvExamParseInlineAnswerLine(value){
+    const text=hvExamStripStyle(value||'').trim();
+    const match=text.match(/^(?:Đáp\s*án(?:\s+đúng)?|Kết\s*quả|KQ|Trả\s*lời)\s*[:：]\s*(.+?)\s*$/i);
+    if(!match)return null;
+    const raw=String(match[1]||'').trim().replace(/[。;；]+$/,'').trim();
+    if(!raw)return null;
+    const compact=raw.replace(/[\s,;/]+/g,'');
+    const normalized=raw.replace(/(\d),(\d)/g,'$1.$2');
+    const mcq=/^[A-H](?:\s*[,;/]\s*[A-H])*$/i.test(raw);
+    const tf=/^(?:[ĐDS]{4}|[TFS]{4})$/i.test(compact.replace(/D/g,'Đ').replace(/F/g,'S'));
+    return {raw,token:normalized,compact,kind:mcq?'mcq':(tf?'tf':'short')};
+}
+function hvExamIsTerminalAnswerHeading(value){
+    const text=hvExamStripStyle(value||'').trim();
+    return /^(?:[-–—\s]*HẾT[-–—\s]*|ĐÁP\s*ÁN|BẢNG\s+ĐÁP\s*ÁN|ANSWER\s+KEY)\s*[:：]?\s*$/i.test(text);
+}
 function hvExamParseExplanationAnswer(text) {
     const s=hvExamStripStyle(text||'');
     const m=s.match(/(?:chọn|đáp\s*án\s*(?:đúng)?|kết\s*luận)\s*[:：]?\s*([A-H](?:\s*[,;/]\s*[A-H])*)\b/i);
@@ -1329,11 +1354,15 @@ function hvExamOptionSignals(option, options) {
     if(option.explicit)votes.push({label:option.label,source:'explicit-marker',weight:6});
     if(styles.includes('underline'))votes.push({label:option.label,source:'underline',weight:5});
     const all=(options||[]).map(o=>o.styles||hvExamStyles(o.raw||''));
-    const colors=all.map(s=>s.find(x=>x.startsWith('color='))||'color=default'), color=colors.filter(x=>x!=='color=default');
-    const colorFreq=new Map();color.forEach(x=>colorFreq.set(x,(colorFreq.get(x)||0)+1));
-    const commonColor=[...colorFreq].sort((a,b)=>b[1]-a[1])[0]?.[0];
-    const ownColor=styles.find(x=>x.startsWith('color='));
-    if(ownColor&&commonColor&&ownColor!==commonColor)votes.push({label:option.label,source:'color-outlier',weight:3});
+    // Keep default color in the frequency table: three uncolored options establish
+    // the baseline, so a single red/blue answer becomes the outlier.
+    const colors=all.map(s=>s.find(x=>x.startsWith('color='))||'color=default');
+    const colorFreq=new Map();colors.forEach(x=>colorFreq.set(x,(colorFreq.get(x)||0)+1));
+    const rankedColors=[...colorFreq].sort((a,b)=>b[1]-a[1]);
+    const commonColor=rankedColors[0]?.[0],commonColorCount=rankedColors[0]?.[1]||0;
+    const ownColor=styles.find(x=>x.startsWith('color='))||'color=default';
+    if(commonColor&&ownColor!==commonColor&&(colorFreq.get(ownColor)||0)===1&&commonColorCount>=2)
+        votes.push({label:option.label,source:'color-outlier',weight:10});
     const fills=all.map(s=>s.find(x=>x.startsWith('highlight=')||x.startsWith('fill='))||'fill=default');
     const commonFill=[...new Map(fills.map(x=>[x,(fills.filter(y=>y===x).length)])).entries()].sort((a,b)=>b[1]-a[1])[0]?.[0];
     const ownFill=styles.find(x=>x.startsWith('highlight=')||x.startsWith('fill='));
@@ -1349,6 +1378,7 @@ function hvExamVoteMCQ(question, keyRecords) {
     (question.options||[]).forEach(option=>votes.push(...hvExamOptionSignals(option,question.options)));
     const styleOutlier=hvExamOutlierOption(question.options||[]);if(styleOutlier)votes.push({label:styleOutlier,source:'style-outlier',weight:4});
     hvExamParseExplanationAnswer(question.explanation).forEach(label=>votes.push({label,source:'explanation',weight:3}));
+    if(Array.isArray(question.inlineCorrectAnswers))question.inlineCorrectAnswers.forEach(label=>votes.push({label,source:'inline-answer',weight:10}));
     (keyRecords||[]).forEach(r=>{
         const raw=String(r.token||'').toUpperCase().replace(/\s/g,'');
         const labels=/^[A-H]{2,8}$/.test(raw)?[...raw]:raw.split(/[,;/]/).filter(Boolean);
@@ -1430,21 +1460,27 @@ function hvExamBuildHierarchicalAST(astOrSource, options) {
     options=options||{};
     const ast=typeof astOrSource==='string'?hvExamBuildTextAST(astOrSource,options):(astOrSource?.blocks?astOrSource:hvExamBuildTextAST('',options));
     const blocks=hvExamPostFlattenBlocks(ast.blocks||[]),bodyLines=[],tables=[],answerTail=[];let inAnswer=false,lastQuestionSeen=false;
-    const endMarker=/^(?:[-–—\s]*HẾT[-–—\s]*|ĐÁP\s*ÁN\b|BẢNG\s+ĐÁP\s+ÁN\b|ANSWER\s+KEY\b)/i;
-    blocks.forEach(block=>{
+    const hasLaterQuestionOrSection=(from)=>blocks.slice(from+1).some(candidate=>{
+        if(candidate?.type==='table')return false;
+        const value=hvExamStripStyle(candidate?.text||'');
+        return !!hvExamQuestionStartMatch(value)||/^(?:PHẦN|PART)\s+(?:[IVXLCDM]+|\d+)/i.test(value);
+    });
+    blocks.forEach((block,index)=>{
         if(block.type==='table'){
             const t=block.table||block;const isAnswer=t.answerArea===true||t.looksLikeAnswer===true||hvExamTableLooksLikeAnswer(t.rows||block.rows||[]);
             if(isAnswer){inAnswer=true;tables.push({...t,answerArea:true});}
             else if(!inAnswer){
                 const rows=t.rows||block.rows||[];const choice=rows.flat().some(x=>/(?:^|\s)[A-H][.)]\s/i.test(hvExamStripStyle(x)));
                 if(choice)rows.forEach(r=>r.forEach(cell=>String(cell||'').split(/\n+/).forEach(line=>bodyLines.push(line))));
-                else rows.forEach(r=>bodyLines.push(r.filter(Boolean).join('\t')));
+                else rows.forEach(r=>bodyLines.push(r.filter(Boolean).join(' | ')));
             } else tables.push({...t,answerArea:true});
             return;
         }
         const text=String(block.text||''),cleanText=hvExamStripStyle(text);
-        if(endMarker.test(cleanText))inAnswer=true;
-        else if(!inAnswer&&lastQuestionSeen&&hvExamLooksLikeAnswerKeyLine(cleanText))inAnswer=true;
+        if(hvExamIsTerminalAnswerHeading(cleanText))inAnswer=true;
+        // A compact answer-key stream may delimit the tail only if no later question/part exists.
+        // An answer value attached to a live question is retained as part of that question.
+        else if(!inAnswer&&lastQuestionSeen&&!hasLaterQuestionOrSection(index)&&hvExamLooksLikeAnswerKeyLine(cleanText))inAnswer=true;
         if(inAnswer)answerTail.push(text);else{bodyLines.push(text);if(hvExamQuestionStartMatch(cleanText))lastQuestionSeen=true;}
     });
     // If there was no explicit tail marker, preserve tables identified structurally as answer keys.
@@ -1498,6 +1534,13 @@ function hvExamBuildHierarchicalAST(astOrSource, options) {
     questions.forEach(q=>{
         const mcq=[],tf=[],stem=[];let explanationMode=false;
         (q._bodyLines||[]).forEach(raw=>{
+            const inlineAnswer=hvExamParseInlineAnswerLine(raw);
+            if(inlineAnswer){
+                if(inlineAnswer.kind==='mcq')q.inlineCorrectAnswers=inlineAnswer.raw.toUpperCase().split(/[,;/]/).map(x=>x.trim()).filter(Boolean);
+                else if(inlineAnswer.kind==='tf')q.inlineTFAnswer=inlineAnswer.compact.toUpperCase().replace(/D/g,'Đ').replace(/F/g,'S');
+                else q.inlineAnswerValue=inlineAnswer.token;
+                return;
+            }
             const fragments=hvExamSplitInlineOptions(raw);
             fragments.forEach(fragment=>{
                 let labelLine=String(fragment).replace(/^(?:\s*⟦HVSTYLE:[^⟧]*⟧\s*)+/,'');const explicit=/^\s*(?:\*|\[x\]|[✓✔])/i.test(labelLine);labelLine=labelLine.replace(/^\s*(?:\*\s*|\[x\]\s*|[✓✔]\s*)/i,'');
@@ -1514,8 +1557,10 @@ function hvExamBuildHierarchicalAST(astOrSource, options) {
         }else if(tf.length){
             q.type='TRUE_FALSE';q.legacyType='tf';q.subitems=tf.map((x,i)=>({...x,index:i,is_correct:typeof x.is_correct==='boolean'?x.is_correct:null,correct_answers:typeof x.is_correct==='boolean'?[x.is_correct?'Đúng':'Sai']:[]}));
             const expected=['a','b','c','d'];if(q.subitems.length!==4||q.subitems.some((x,i)=>x.label!==expected[i]))q.warnings.push('TF_SUBITEM_COUNT_MISMATCH');
-        }else if(/trả\s*lời\s*ngắn|short\s*answer|short\s*response|đáp\s*số|điền\s*kết\s*quả/i.test(String(q.section_title||''))){q.type='SHORT_ANSWER';q.legacyType='fill';q.correct_answer='';}
-        else{q.type='ESSAY';q.legacyType='essay';q.correct_answer='';}
+        }else if(q.inlineAnswerValue!==undefined||/trả\s*lời\s*ngắn|short\s*answer|short\s*response|đáp\s*số|điền\s*kết\s*quả/i.test(String(q.section_title||''))){
+            q.type='SHORT_ANSWER';q.legacyType='fill';q.correct_answer=q.inlineAnswerValue||'';
+            if(q.inlineAnswerValue!==undefined){q.answer=q.inlineAnswerValue;q.answer_source='inline-answer';q.answer_status='RESOLVED';q.confidence_score=.95;}
+        }else{q.type='ESSAY';q.legacyType='essay';q.correct_answer='';}
         delete q._bodyLines;delete q._explanationMode;
     });
     // The two fixed answer tables are parsed as a dedicated stage, not inferred
@@ -1555,14 +1600,19 @@ function hvExamResolveVotes(questions, answerMap, options) {
             else{q.correct_answers=vote.correct_answers;if(q.correct_answers.length>1)q.type='MULTIPLE_CHOICE';else if(q.correct_answers.length===1)q.type='SINGLE_CHOICE';q.options.forEach(o=>o.is_correct=q.correct_answers.includes(o.label));q.answer_status=q.correct_answers.length?'RESOLVED':'UNRESOLVED';q.confidence_score=vote.confidence;}
             if(!q.correct_answers.length&&!vote.conflicts.length)q.warnings.push('MISSING_ANSWER_KEY');
         }else if(q.type==='TRUE_FALSE'){
+            const inlineTF=q.inlineTFAnswer?hvExamToTF(q.inlineTFAnswer):null;
             const found=hvExamFindKeyRecords(q,records,'tf',questions);if(found.ambiguous)q.warnings.push('AMBIGUOUS_ANSWER_KEY');
-            if(found.records.length){const tf=hvExamToTF(found.records[0].token);if(tf){q.subitems.forEach(s=>{s.is_correct=tf[s.label]??null;s.correct_answers=s.is_correct===null?[]:[s.is_correct?'Đúng':'Sai'];});q.answer_source=found.records[0].origin;}}
-            const missing=q.subitems.some(s=>s.is_correct===null);if(missing)q.warnings.push('MISSING_ANSWER_KEY');q.answer_status=missing?'UNRESOLVED':'RESOLVED';q.confidence_score=missing?.45:.92;
+            const tf=inlineTF||(found.records.length?hvExamToTF(found.records[0].token):null);
+            if(tf){q.subitems.forEach(s=>{s.is_correct=tf[s.label]??null;s.correct_answers=s.is_correct===null?[]:[s.is_correct?'Đúng':'Sai'];});q.answer_source=inlineTF?'inline-answer':found.records[0].origin;}
+            const missing=q.subitems.some(s=>s.is_correct===null);if(missing)q.warnings.push('MISSING_ANSWER_KEY');q.answer_status=missing?'UNRESOLVED':'RESOLVED';q.confidence_score=missing?.45:(inlineTF?.95:.92);
         }else if(q.type==='ESSAY'||q.type==='SHORT_ANSWER'){
             const found=hvExamFindKeyRecords(q,records,'short',questions);if(found.ambiguous)q.warnings.push('AMBIGUOUS_ANSWER_KEY');
-            if(found.records.length){
+            if(q.inlineAnswerValue!==undefined){
+                if(found.records.length&&String(found.records[0].token).replace(/(\d),(\d)/g,'$1.$2')!==q.inlineAnswerValue){q.conflicts.push({code:'CONFLICT_DETECTED',kind:'inline-vs-answer-key',inline:q.inlineAnswerValue,key:found.records[0].token});q.answer_status='CONFLICT_DETECTED';q.confidence_score=.5;}
+                else{q.type='SHORT_ANSWER';q.legacyType='fill';q.correct_answer=q.inlineAnswerValue;q.answer=q.correct_answer;q.answer_source='inline-answer';q.answer_status='RESOLVED';q.confidence_score=.95;}
+            }else if(found.records.length){
                 if(q.type==='ESSAY'){q.type='SHORT_ANSWER';q.legacyType='fill';}
-                q.correct_answer=String(found.records[0].token).replace(',','.');q.answer=q.correct_answer;q.answer_source=found.records[0].origin;q.answer_status='RESOLVED';q.confidence_score=.92;
+                q.correct_answer=String(found.records[0].token).replace(/(\d),(\d)/g,'$1.$2');q.answer=q.correct_answer;q.answer_source=found.records[0].origin;q.answer_status='RESOLVED';q.confidence_score=.92;
             }else if(q.type==='SHORT_ANSWER'){
                 q.warnings.push('MISSING_ANSWER_KEY');q.answer_status='UNRESOLVED';q.confidence_score=.45;
             }else q.confidence_score=.58;
@@ -1599,12 +1649,13 @@ function hvExamInvariantAudit(questions,answerMap,options) {
     const compare=(kind,questionType)=>{
         const expected=typeCounts[kind],records=recordsByKind[kind],actual=records.length;
         const matches=q=>kind==='mcq'?['SINGLE_CHOICE','MULTIPLE_CHOICE'].includes(q.type):kind==='short'?(q.type==='SHORT_ANSWER'||(q.type==='ESSAY'&&isShortSection(q))):q.type===questionType;
-        if(!selectionRequired&&expected!==actual){warnings.push('ANSWER_COUNT_MISMATCH');questions.filter(matches).forEach(q=>{q.warnings=q.warnings||[];if(!q.warnings.includes('ANSWER_COUNT_MISMATCH'))q.warnings.push('ANSWER_COUNT_MISMATCH');});}
+        const targets=questions.filter(matches);
+        if(!selectionRequired&&expected!==actual&&targets.some(q=>q.answer_status!=='RESOLVED')){warnings.push('ANSWER_COUNT_MISMATCH');targets.filter(q=>q.answer_status!=='RESOLVED').forEach(q=>{q.warnings=q.warnings||[];if(!q.warnings.includes('ANSWER_COUNT_MISMATCH'))q.warnings.push('ANSWER_COUNT_MISMATCH');});}
         if(!selectionRequired){
             const sectionIds=[...new Set(questions.map(q=>q.section_index))];
             sectionIds.forEach(section=>{
-                const scoped=records.filter(r=>r.sectionIndex===section);
-                if(scoped.length){const local=questions.filter(q=>q.section_index===section&&matches(q)).length;if(local!==scoped.length){warnings.push('ANSWER_COUNT_MISMATCH');questions.filter(q=>q.section_index===section&&matches(q)).forEach(q=>{q.warnings=q.warnings||[];if(!q.warnings.includes('ANSWER_COUNT_MISMATCH'))q.warnings.push('ANSWER_COUNT_MISMATCH');});}}
+                const scoped=records.filter(r=>r.sectionIndex===section),localTargets=targets.filter(q=>q.section_index===section);
+                if(scoped.length&&scoped.length!==localTargets.length&&localTargets.some(q=>q.answer_status!=='RESOLVED')){warnings.push('ANSWER_COUNT_MISMATCH');localTargets.filter(q=>q.answer_status!=='RESOLVED').forEach(q=>{q.warnings=q.warnings||[];if(!q.warnings.includes('ANSWER_COUNT_MISMATCH'))q.warnings.push('ANSWER_COUNT_MISMATCH');});}
             });
         }
     };
@@ -1713,7 +1764,7 @@ handleAssignmentSourceSelect = async function(e) {
     if(files.length>8){showToast('Mỗi lần chọn tối đa 8 tệp nguồn.','error');return;}
     const title=document.getElementById('assignmentTitle');if(title&&!title.value.trim())title.value=String(files[0].name||'Đề từ tài liệu').replace(/\.[^.]+$/,'').slice(0,160);
     let extracted=0,failed=[],names=[];
-    if(progress)progress.textContent='Parser 6.2.5.52 · đang dựng Document AST và phân tích cấu trúc…';
+    if(progress)progress.textContent='Parser 6.2.5.53 · đang dựng Document AST và phân tích cấu trúc…';
     for(let fileIndex=0;fileIndex<files.length;fileIndex++){
         const f=files[fileIndex];
         try{
