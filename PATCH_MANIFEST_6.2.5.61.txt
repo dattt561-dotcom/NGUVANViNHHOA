@@ -1,0 +1,26 @@
+PHYSICS HUB 6.2.5.61 — PATCH MANIFEST
+====================================
+APPLICATION FILES (deploy)
+1. index.html
+2. sw.js
+3. version.json                         [NEW FILE — web root]
+4. js/features/30-community.js
+5. js/features/41-login-sync-password.js
+6. js/features/45-platform-upgrade.js
+
+REGRESSION FILES (optional to deploy; retain in source/repository)
+7. tools/test-update-channel-runtime.mjs
+8. tools/test-update-channel.mjs
+9. tools/test-release-assets.mjs
+10. tools/test-dark-mode-contrast.mjs
+11. tools/test-exam-parser-ast.mjs
+12. tools/test-physics-rebrand.mjs
+
+RELEASE DOCUMENTATION
+- README_6.2.5.61_PATCH.txt
+- CHANGELOG_6.2.5.61.md
+- BUILD_REPORT_6.2.5.61.txt
+- TEST_RESULTS_6.2.5.61.log
+- SHA256SUMS_6.2.5.61_PATCH.txt
+
+This is an overlay patch for Physics Hub 6.2.5.60, not a full-source archive.

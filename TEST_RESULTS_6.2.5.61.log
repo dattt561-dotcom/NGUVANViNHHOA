@@ -1,0 +1,223 @@
+PASS: hidden 2x2 answer-key normalization, native-table no-op, duplicate-key conflict protection, and bounded shared-context range/list attachment.
+PASS: multi-code table extraction and code-scoped conflicts, explicit exam-code selection, table/TextBox shared contexts, and visual-mark vs answer-key reconciliation.
+PASS: 6.2.5.44 integration against the real teacher parser for code selection, direct-mark conflicts, and table-based shared context.
+PASS: actual DOCX TextBox XML extraction attaches bounded context to the intended question group.
+[PhysicsHub] Could not render Exam Runner Error: simulated renderer failure
+    at window.hvRenderQuizQuestion (file:///mnt/data/physics_hub_6261_work/tools/test-assignment-exam-sync.mjs:236:51)
+    at 47-assignment-exam-sync.js:647:20
+    at Array.forEach (<anonymous>)
+    at hv47RenderRunner (47-assignment-exam-sync.js:644:10)
+    at window.hvStartQuizRunner (47-assignment-exam-sync.js:770:7)
+    at file:///mnt/data/physics_hub_6261_work/tools/test-assignment-exam-sync.mjs:237:21
+    at ModuleJob.run (node:internal/modules/esm/module_job:274:25)
+    at async onImport.tracePromise.__proto__ (node:internal/modules/esm/loader:644:26)
+    at async asyncRunEntryPointWithESMLoader (node:internal/modules/run_main:117:5)
+[PhysicsHub] Không lưu được bản nháp IndexedDB Error: IndexedDB không khả dụng.
+    at hv47DraftDb (47-assignment-exam-sync.js:506:48)
+    at hv47DraftTransaction (47-assignment-exam-sync.js:516:12)
+    at hv47SaveRunnerDraft (47-assignment-exam-sync.js:539:12)
+    at 47-assignment-exam-sync.js:541:140
+    at setTimeout (file:///mnt/data/physics_hub_6261_work/tools/test-assignment-exam-sync.mjs:167:25)
+    at hv47ScheduleDraftSave (47-assignment-exam-sync.js:541:98)
+    at hv47AuditEvent (47-assignment-exam-sync.js:493:5)
+    at hv47StartTimer (47-assignment-exam-sync.js:679:53)
+    at window.hvStartQuizRunner (47-assignment-exam-sync.js:773:7)
+    at window.startSubmitFromAssignment (47-assignment-exam-sync.js:789:18)
+[PhysicsHub] Không lưu được bản nháp IndexedDB Error: IndexedDB không khả dụng.
+    at hv47DraftDb (47-assignment-exam-sync.js:506:48)
+    at hv47DraftTransaction (47-assignment-exam-sync.js:516:12)
+    at hv47SaveRunnerDraft (47-assignment-exam-sync.js:539:12)
+    at 47-assignment-exam-sync.js:541:140
+    at setTimeout (file:///mnt/data/physics_hub_6261_work/tools/test-assignment-exam-sync.mjs:167:25)
+    at hv47ScheduleDraftSave (47-assignment-exam-sync.js:541:98)
+    at hv47AuditEvent (47-assignment-exam-sync.js:493:5)
+    at hv47StartTimer (47-assignment-exam-sync.js:679:53)
+    at window.hvStartQuizRunner (47-assignment-exam-sync.js:773:7)
+    at file:///mnt/data/physics_hub_6261_work/tools/test-assignment-exam-sync.mjs:247:21
+[PhysicsHub] Không lưu được bản nháp IndexedDB Error: IndexedDB không khả dụng.
+    at hv47DraftDb (47-assignment-exam-sync.js:506:48)
+    at hv47DraftTransaction (47-assignment-exam-sync.js:516:12)
+    at hv47SaveRunnerDraft (47-assignment-exam-sync.js:539:12)
+    at 47-assignment-exam-sync.js:541:140
+    at setTimeout (file:///mnt/data/physics_hub_6261_work/tools/test-assignment-exam-sync.mjs:167:25)
+    at hv47ScheduleDraftSave (47-assignment-exam-sync.js:541:98)
+    at hv47AuditEvent (47-assignment-exam-sync.js:493:5)
+    at hv47StartTimer (47-assignment-exam-sync.js:679:53)
+    at window.hvStartQuizRunner (47-assignment-exam-sync.js:773:7)
+    at file:///mnt/data/physics_hub_6261_work/tools/test-assignment-exam-sync.mjs:261:21
+[PhysicsHub] Không lưu được bản nháp IndexedDB Error: IndexedDB không khả dụng.
+    at hv47DraftDb (47-assignment-exam-sync.js:506:48)
+    at hv47DraftTransaction (47-assignment-exam-sync.js:516:12)
+    at hv47SaveRunnerDraft (47-assignment-exam-sync.js:539:12)
+    at hv47SubmitRunner (47-assignment-exam-sync.js:696:80)
+    at async file:///mnt/data/physics_hub_6261_work/tools/test-assignment-exam-sync.mjs:263:14
+[PhysicsHub] Không khôi phục được bản nháp IndexedDB Error: IndexedDB không khả dụng.
+    at hv47DraftDb (47-assignment-exam-sync.js:506:48)
+    at hv47DraftTransaction (47-assignment-exam-sync.js:516:12)
+    at hv47RestoreRunnerDraft (47-assignment-exam-sync.js:568:12)
+    at 47-assignment-exam-sync.js:655:64
+PASS assignment/exam-sync suites: runner closes and opens saved-results list only after explicit successful save; failed save keeps runner open; student_id/class_id submission RLS fallback; lexical + window Auth state; 18 MCQ + 4 grouped TF cards × 4 statements + 6 short cards; image token mapping; KaTeX source spans; four-cell short grid; answer-key stripping; legacy name+class auth guard; roster compatibility; Realtime.
+PASS: Audio Listening config, atomic per-attempt play limits, pause/resume semantics, and Exam Runner control.
+PASS: internal student email resolver, local QR matrix, auth guards, attempt persistence, mapping metadata, AI proxy route and overlay z-index.
+PASS test-cycle-aware-repair.mjs
+PASS: Dark Mode modal/header/breadcrumb/settings contrast, isolated exam surfaces and cache versions.
+PASS: MathML/LaTeX bridge, import adapters, recursive XY-Cut retention/order, Word VML + direct-format + DrawingML/text-box answer marks (unique and ambiguous cases), PDF vector circle/highlight detection.
+PASS: essay grading migration is additive, preserves all three legacy RPC signatures, secures per-item grading and Storage, and exposes provisional objective score.
+PASS: 6.2.5.44 Editor/Matrix/Multi-Code export unit and package tests
+PASS: parser protection, styled TF, quick key, teacher review/autosave/point balance, student data-table/flag UI and server scoring migration contracts.
+PASS 28 legacy AST/UI suites: parser and two-column workspace preserved; assignment upsert/error handling; canonical class IDs; MIXED aliases; lean payload; secure student refresh and stale-auth diagnostics; 28 answer keys; KaTeX. Short-answer grid runtime also verified.
+PASS 31 AST/UI suites: grouped statistics tables, inline answers, TF style inference, semantic HTML table renderer and legacy suites.
+PASS Exam Workflow tests: safe config defaults, 4-cell answer normalization, CTT p-value/discrimination, secured server grading migration, independent score/answer release, no public score/comment leakage, private teacher-grade hydration, PENDING_ESSAY and IndexedDB draft guards.
+PASS: self-contained authenticated Gemini Edge proxy, environment secrets, Hydrogen config, 429/503 fallback, shared-client routing and no static API key.
+PASS: LaTeX / QTI / Moodle import, PDF scan OCR preprocessing, answer markers, math preservation and legacy fallback.
+PASS E2E: generic import coverage + 7 required multi-subject/legacy scoring scenarios + parse/apply/workspace fault injection; only parse failure creates ESSAY fallback; isolated card failure retains every other question.
+{
+  "mixed": {
+    "total": 3,
+    "mcq": 1,
+    "tf": {
+      "true": 1,
+      "false": 1
+    },
+    "short": 1,
+    "essay": 0,
+    "letters": {
+      "A": 0,
+      "B": 1,
+      "C": 0,
+      "D": 0
+    },
+    "warnings": []
+  },
+  "answerTable": {
+    "total": 2,
+    "mcq": 2,
+    "tf": {
+      "true": 0,
+      "false": 0
+    },
+    "short": 0,
+    "essay": 0,
+    "letters": {
+      "A": 1,
+      "B": 1,
+      "C": 0,
+      "D": 0
+    },
+    "warnings": []
+  },
+  "multiCode": {
+    "total": 2,
+    "mcq": 2,
+    "tf": {
+      "true": 0,
+      "false": 0
+    },
+    "short": 0,
+    "essay": 0,
+    "letters": {
+      "A": 0,
+      "B": 0,
+      "C": 0,
+      "D": 0
+    },
+    "warnings": [
+      "EXAM_CODE_SELECTION_REQUIRED"
+    ]
+  },
+  "academic": {
+    "total": 4,
+    "mcq": 0,
+    "tf": {
+      "true": 0,
+      "false": 0
+    },
+    "short": 4,
+    "essay": 0,
+    "letters": {
+      "A": 0,
+      "B": 0,
+      "C": 0,
+      "D": 0
+    },
+    "warnings": []
+  },
+  "cardError": {
+    "total": 2,
+    "mcq": 1,
+    "tf": {
+      "true": 0,
+      "false": 0
+    },
+    "short": 0,
+    "essay": 1,
+    "letters": {
+      "A": 0,
+      "B": 0,
+      "C": 0,
+      "D": 0
+    },
+    "warnings": [
+      "ANSWER_COUNT_MISMATCH",
+      "PARSER_STRUCTURE_UNCERTAIN_REVIEW_REQUIRED",
+      "MISSING_ANSWER_KEY"
+    ]
+  },
+  "stageFailures": {
+    "applyRetained": 2,
+    "workspaceRetained": 2,
+    "parseFallback": 1
+  }
+}
+PASS test-mtef-equation-integrity.mjs
+PASS: class-filter/open-class/throttled/success/error cloud-state handoff; distinct student IDs for identical full names; teacher duplicate-name aliases; SQL patch invariants.
+PASS: durable offline exam queue, answer-key/token exclusion, idempotent server retry, local rehydration and credential-free Background Sync relay.
+PASS: Physics formula library catalogue, Physics categories, accent-insensitive search, safe LaTeX, inline/display formatting, cursor insertion and input event propagation.
+PASS: Physics-only branding, learning content, metadata, and legacy data compatibility.
+PASS: 69/69 HTML/SW cache fingerprints, version 6.2.5.61, dual-level module ordering and teacher parser MD5 fingerprints.
+PASS: idempotent teacher account RPC signatures, role guards, scope checks, session deletion, blocked fallback and authenticated grants.
+PASS: multi-class runtime, class-code normalization, RPC single-flight, per-account identity, deep-link preflight, leader/cache guards and Supabase membership/grading SQL contracts.
+PASS Student result/review UI: full-screen shell, five filters, four-choice rendering, per-attempt history, settings controls, rich media and hidden-score-safe result payload.
+PASS: username-only student auth, unique canonical username, no full-name login fallback, multi-class join and assignment-state handoff.
+Supabase write failed { message: 'RLS upsert denied', code: '42501' }
+PASS Supabase cloud-first tests: write errors; no-row UPDATE; insert/upsert propagation; direct safe-view SELECT + class filter; SELECT error propagation; detailed Toast; assignment payload columns; lexical/window bridges; learner loading/error states. SQL/RLS/view/RPC guards.
+PASS: teacher-only analytics, live audit, leaderboard, learning matrix, Canvas PNG, parent portal, Gemini remediation and server-side target privacy.
+TAP version 13
+# Subtest: cloud bank exports a safe sanitizer and captures MCQ, grouped TF and short-answer rows
+ok 1 - cloud bank exports a safe sanitizer and captures MCQ, grouped TF and short-answer rows
+  ---
+  duration_ms: 4.953475
+  type: 'test'
+  ...
+# Subtest: normalizes cognitive levels and stable serialization independent of object key order
+ok 2 - normalizes cognitive levels and stable serialization independent of object key order
+  ---
+  duration_ms: 0.789931
+  type: 'test'
+  ...
+# Subtest: insert adds complete question groups to the editor and assigns unique group IDs/sequences
+ok 3 - insert adds complete question groups to the editor and assigns unique group IDs/sequences
+  ---
+  duration_ms: 0.993016
+  type: 'test'
+  ...
+# Subtest: migration creates an additive private table protected by owner-scoped teacher RLS
+ok 4 - migration creates an additive private table protected by owner-scoped teacher RLS
+  ---
+  duration_ms: 0.605162
+  type: 'test'
+  ...
+1..4
+# tests 4
+# suites 0
+# pass 4
+# fail 0
+# cancelled 0
+# skipped 0
+# todo 0
+# duration_ms 18.466236
+PASS: SECURITY DEFINER RPC, admin authorization, role mapping, teacher auth linkage and login fallback.
+[PhysicsHub] Unified mixed-exam essay workflow and Physics keyboard loaded 6.2.5.58
+PASS: unified mixed-exam mode, native question-type preservation, 2/3-part and 100% ESSAY, per-question points/content preservation, Physics keyboard and caret insertion, and essay photo workflow guards.
+PASS: hidden latest status, visible manual success feedback, canonical JSON + HTML probes, forced update, exam-safe deferral, waiting-worker activation, route-preserving reload, retry recovery and stale-CDN detection.
+PASS: current release metadata, canonical update manifest, silent latest state, actionable retry/manual check, forced update, exam-safe deferral, real worker activation and no-store probe cache bypass.

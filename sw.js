@@ -1,5 +1,5 @@
-/* Physics Hub – Service Worker 6.2.5.60 (student username auth / multi-class assignments) */
-const VERSION = 'hv-6.2.5.60';
+/* Physics Hub – Service Worker 6.2.5.61 (student username auth / multi-class assignments) */
+const VERSION = 'hv-6.2.5.61';
 const SHELL_CACHE = 'hv-shell-' + VERSION;
 const ASSET_CACHE = 'hv-assets-' + VERSION;
 const SHELL = [
@@ -40,7 +40,7 @@ const SHELL = [
   './js/pages/20-social.js?v=9d70ca29',
   './js/pages/21-analytics.js?v=6b4e89e4',
   './js/pages/22-landing-init.js?v=a59857a0',
-  './js/features/30-community.js?v=33bafd55',
+  './js/features/30-community.js?v=18a006e6',
   './js/features/31-feedback-pwa.js?v=2160661c',
   './js/features/32-effects-landing.js?v=ccb570c8',
   './js/features/33-accounts-session.js?v=864f5dfd',
@@ -51,11 +51,11 @@ const SHELL = [
   './js/features/38-focus-timer.js?v=635bb766',
   './js/features/39-perf-extras.js?v=d46a92e2',
   './js/features/40-modern-apis.js?v=8379ca06',
-  './js/features/41-login-sync-password.js?v=2131fa09',
+  './js/features/41-login-sync-password.js?v=bb4a10af',
   './js/features/42-gpu-bg.js?v=34a367cd',
   './js/features/43-device-runtime.js?v=b23c6bbc',
   './js/features/44-motion-system.js?v=d94998d0',
-  './js/features/45-platform-upgrade.js?v=5cf9d443',
+  './js/features/45-platform-upgrade.js?v=71219f5f',
   './js/features/46-exam-workflow.js?v=44019c15',
   './js/features/47-assignment-exam-sync.js?v=7a5e7875',
   './js/features/48-import-format-adapters.js?v=857be431',
@@ -154,6 +154,9 @@ self.addEventListener('fetch', function (e) {
   try { url = new URL(req.url); } catch (_) { return; }
   if (url.protocol !== 'http:' && url.protocol !== 'https:') return;
   if (NEVER_CACHE.some(function (h) { return url.hostname.indexOf(h) !== -1; })) return;
+
+  // Version probes must reach the origin/CDN and must not create one cache entry per nonce.
+  if (url.searchParams.has('_hv_version_probe') || /(?:^|\/)version\.json$/i.test(url.pathname)) return;
 
   // Trang HTML: mạng trước (có Navigation Preload), mất mạng mới dùng cache
   if (req.mode === 'navigate') {

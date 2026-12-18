@@ -20,7 +20,7 @@
 <meta property="og:type" content="website">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="mobile-web-app-capable" content="yes">
-<title>Physics Hub 6.2.5.60 — Hệ thống học tập môn Vật lí</title>
+<title>Physics Hub 6.2.5.61 — Hệ thống học tập môn Vật lí</title>
 <link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'><text y='.9em' font-size='90'>⚛️</text></svg>">
 <script src="https://cdn.tailwindcss.com"></script>
 <script defer src="https://cdn.jsdelivr.net/npm/gsap@3.15.1/dist/gsap.min.js"></script>
@@ -75,8 +75,8 @@ tailwind.config = {
 <script id="hvDeepLinkPreflight">
 (function(){try{var u=new URL(location.href),c=u.searchParams.get('class')||'',e=u.searchParams.get('exam')||'';var h=String(location.hash||'').replace(/^#/,''),hp=new URLSearchParams(h);if(!c)c=hp.get('class')||'';if(!e)e=hp.get('exam')||'';if(c)sessionStorage.setItem('hv_pending_join_class',String(c).trim().toUpperCase());if(e)sessionStorage.setItem('hv_pending_exam_id',String(e).trim());}catch(_){}})();
 </script>
-<meta name="hv-version" content="6.2.5.60">
-<!-- hv-compat: const HV_VERSION='6.2.5.60'; (giữ dòng này để các tab đang mở bản cũ nhận ra có bản mới) -->
+<meta name="hv-version" content="6.2.5.61">
+<!-- hv-compat: const HV_VERSION='6.2.5.61'; (giữ dòng này để các tab đang mở bản cũ nhận ra có bản mới) -->
 
 <script type="speculationrules">{"prefetch":[{"source":"document","where":{"href_matches":"/*"},"eagerness":"moderate"}]}</script>
 <!-- JS (defer: chạy đúng thứ tự như bản 1 tệp) -->
@@ -98,7 +98,7 @@ tailwind.config = {
 <script defer src="js/pages/20-social.js?v=9d70ca29"></script>
 <script defer src="js/pages/21-analytics.js?v=6b4e89e4"></script>
 <script defer src="js/pages/22-landing-init.js?v=a59857a0"></script>
-<script defer src="js/features/30-community.js?v=33bafd55"></script>
+<script defer src="js/features/30-community.js?v=18a006e6"></script>
 <script defer src="js/features/31-feedback-pwa.js?v=2160661c"></script>
 <script defer src="js/features/32-effects-landing.js?v=ccb570c8"></script>
 <script defer src="js/features/33-accounts-session.js?v=864f5dfd"></script>
@@ -109,11 +109,11 @@ tailwind.config = {
 <script defer src="js/features/38-focus-timer.js?v=635bb766"></script>
 <script defer src="js/features/39-perf-extras.js?v=d46a92e2"></script>
 <script defer src="js/features/40-modern-apis.js?v=8379ca06"></script>
-<script defer src="js/features/41-login-sync-password.js?v=2131fa09"></script>
+<script defer src="js/features/41-login-sync-password.js?v=bb4a10af"></script>
 <script defer src="js/features/42-gpu-bg.js?v=34a367cd"></script>
 <script defer src="js/features/43-device-runtime.js?v=b23c6bbc"></script>
 <script defer src="js/features/44-motion-system.js?v=d94998d0"></script>
-<script defer src="js/features/45-platform-upgrade.js?v=5cf9d443"></script>
+<script defer src="js/features/45-platform-upgrade.js?v=71219f5f"></script>
 <script defer src="js/features/46-exam-workflow.js?v=44019c15"></script>
 <script defer src="js/features/47-assignment-exam-sync.js?v=7a5e7875"></script>
 <script defer src="js/features/48-import-format-adapters.js?v=857be431"></script>
@@ -134,7 +134,7 @@ tailwind.config = {
 </head>
 <body class="h-full antialiased custom-scrollbar">
 
-<!-- ============ PHYSICS DISCOVERY INTRO 6.2.5.60 ============ -->
+<!-- ============ PHYSICS DISCOVERY INTRO 6.2.5.61 ============ -->
 <div id="introSplash" class="intro-cinematic intro-discovery" aria-label="Physics Hub đang khởi động">
     <div class="intro-topline"><span class="intro-mark"><i class="fa-solid fa-atom"></i> KHÔNG GIAN KHÁM PHÁ VẬT LÍ</span><button class="skip-intro-btn" onclick="skipIntro()"><i class="fa-solid fa-forward"></i><span>Bỏ qua</span></button></div>
     <div class="intro-layout">
@@ -158,7 +158,7 @@ tailwind.config = {
                 <span class="discipline-chip physics-chip"><i class="fa-solid fa-bolt"></i> Điện · Từ</span>
                 <span class="discipline-chip physics-chip"><i class="fa-solid fa-wave-square"></i> Sóng · Quang</span>
             </div>
-            <span class="badge-version"><i class="fa-solid fa-sparkles"></i> VERSION 6.2.5.60 <b>•</b> PHYSICS LEARNING EDITION</span>
+            <span class="badge-version"><i class="fa-solid fa-sparkles"></i> VERSION 6.2.5.61 <b>•</b> PHYSICS LEARNING EDITION</span>
             <div class="intro-progress-wrap"><div class="intro-progress-heading"><span id="introLoadingText" aria-live="polite">Đang khởi tạo phòng thí nghiệm Vật lí số…</span><span class="intro-live-indicator"><i></i> READYING</span></div><div class="loader-track" role="progressbar" aria-label="Tiến trình khởi tạo" aria-valuemin="0" aria-valuemax="100" aria-valuenow="0"><div class="loader-bar"></div></div><p class="loader-pct">0%</p></div>
             <div class="intro-footnote"><span><i class="fa-solid fa-cloud-arrow-up"></i> CLOUD CONNECT</span><span><i class="fa-solid fa-shield-halved"></i> SAFE LEARNING</span><span><i class="fa-solid fa-bolt"></i> FAST EXPERIENCE</span></div>
         </div>
@@ -187,7 +187,7 @@ tailwind.config = {
             <button onclick="toggleChatWidget()" style="background:rgba(255,255,255,.2); border:none; color:white; width:32px; height:32px; border-radius:10px; cursor:pointer;"><i class="fa-solid fa-xmark"></i></button>
         </div>
         <div class="chat-messages custom-scrollbar" id="chatMessagesWidget">
-            <div class="chat-msg bot">Xin chào! Tôi là trợ lý ảo Physics Hub 6.2.5.60. Bạn cần tìm mục nào? <br>💡 Gợi ý: <b>"chấm bài"</b>, <b>"học bạ"</b>, <b>"khám phá thí nghiệm"</b>, <b>"phòng thi"</b>...</div>
+            <div class="chat-msg bot">Xin chào! Tôi là trợ lý ảo Physics Hub 6.2.5.61. Bạn cần tìm mục nào? <br>💡 Gợi ý: <b>"chấm bài"</b>, <b>"học bạ"</b>, <b>"khám phá thí nghiệm"</b>, <b>"phòng thi"</b>...</div>
         </div>
         <div class="chat-quick" id="chatQuickBtns">
             <button onclick="quickChat('Chấm bài ở đâu?')">Chấm bài</button>
@@ -560,7 +560,7 @@ tailwind.config = {
     </section>
 
     <footer class="py-10 px-4 md:px-8 border-t border-ink-100 z-10 relative" style="backdrop-filter:blur(20px); background:rgba(253,252,248,.6);">
-        <div class="max-w-7xl mx-auto text-center text-xs text-ink-400"><div class="hv-foot-links"><a onclick="showCommunityPage('forum')">💬 Diễn đàn</a><a onclick="showCommunityPage('guide')">🧭 Hướng dẫn</a><a onclick="showCommunityPage('ref')">📚 Tham khảo</a><a onclick="showCommunityPage('faq')">❓ Hỏi đáp</a><a onclick="showCommunityPage('trust')">🛡️ Minh bạch</a><a onclick="openFeedback()">⭐ Đánh giá</a></div><p>© 2026 Tổ bộ môn Vật lí — Trường THCS & THPT Vĩnh Hòa. Bản quyền thuộc về nhà trường.</p><p class="mt-2"><hv-version id="hvVerBadge"><template shadowrootmode="open"><style>:host{display:inline-block}.b{display:inline-flex;gap:7px;align-items:center;padding:4px 14px;border-radius:999px;font:700 11px Inter,system-ui,sans-serif;background:linear-gradient(135deg,rgba(8,145,178,.12),rgba(5,150,105,.12));border:1px solid rgba(127,127,127,.3);color:inherit}.d{width:7px;height:7px;border-radius:50%;background:#10b981;box-shadow:0 0 0 0 rgba(16,185,129,.7);animation:p 1.8s infinite}@keyframes p{70%{box-shadow:0 0 0 8px rgba(16,185,129,0)}100%{box-shadow:0 0 0 0 rgba(16,185,129,0)}}</style><span class="b"><i class="d"></i><span id="v">Phiên bản</span></span></template></hv-version> <button type="button" onclick="window.hvReloadFresh&&window.hvReloadFresh()" class="ml-2 inline-flex items-center gap-1 px-3 py-1 rounded-full text-[11px] font-bold bg-cyan-600 text-white hover:bg-cyan-700 shadow-sm cursor-pointer"><i class="fa-solid fa-arrows-rotate"></i> Cập nhật web</button></p></div>
+        <div class="max-w-7xl mx-auto text-center text-xs text-ink-400"><div class="hv-foot-links"><a onclick="showCommunityPage('forum')">💬 Diễn đàn</a><a onclick="showCommunityPage('guide')">🧭 Hướng dẫn</a><a onclick="showCommunityPage('ref')">📚 Tham khảo</a><a onclick="showCommunityPage('faq')">❓ Hỏi đáp</a><a onclick="showCommunityPage('trust')">🛡️ Minh bạch</a><a onclick="openFeedback()">⭐ Đánh giá</a></div><p>© 2026 Tổ bộ môn Vật lí — Trường THCS & THPT Vĩnh Hòa. Bản quyền thuộc về nhà trường.</p><p class="mt-2"><hv-version id="hvVerBadge"><template shadowrootmode="open"><style>:host{display:inline-block}.b{display:inline-flex;gap:7px;align-items:center;padding:4px 14px;border-radius:999px;font:700 11px Inter,system-ui,sans-serif;background:linear-gradient(135deg,rgba(8,145,178,.12),rgba(5,150,105,.12));border:1px solid rgba(127,127,127,.3);color:inherit}.d{width:7px;height:7px;border-radius:50%;background:#10b981;box-shadow:0 0 0 0 rgba(16,185,129,.7);animation:p 1.8s infinite}@keyframes p{70%{box-shadow:0 0 0 8px rgba(16,185,129,0)}100%{box-shadow:0 0 0 0 rgba(16,185,129,0)}}</style><span class="b"><i class="d"></i><span id="v">Phiên bản</span></span></template></hv-version> <button type="button" onclick="window.hvCheckUpdateNow&&window.hvCheckUpdateNow()" class="ml-2 inline-flex items-center gap-1 px-3 py-1 rounded-full text-[11px] font-bold bg-cyan-600 text-white hover:bg-cyan-700 shadow-sm cursor-pointer"><i class="fa-solid fa-arrows-rotate"></i> Kiểm tra cập nhật</button></p></div>
     </footer>
 </div>
 
@@ -661,7 +661,7 @@ tailwind.config = {
     <div class="space-y-3 pt-4 border-t border-ink-100">
         <div id="cloudStatusBadge" class="text-[10px] font-bold px-2 py-1"></div>
         <div class="sound-toggle" onclick="toggleSound(event)" id="soundToggleApp"><div class="sound-icon"><i class="fa-solid fa-volume-high text-sm" id="soundIconApp"></i></div><span class="text-xs font-bold" id="soundLabelApp">Âm thanh</span></div>
-        <button type="button" onclick="window.hvReloadFresh&&window.hvReloadFresh()" class="w-full btn-ghost text-cyan-700 border border-cyan-200 bg-cyan-50/60 hover:bg-cyan-100 text-[11px] font-bold py-2 px-3 rounded-xl flex items-center justify-center gap-1.5"><i class="fa-solid fa-arrows-rotate"></i><span>Cập nhật phiên bản mới</span></button>
+        <button type="button" onclick="window.hvCheckUpdateNow&&window.hvCheckUpdateNow()" class="w-full btn-ghost text-cyan-700 border border-cyan-200 bg-cyan-50/60 hover:bg-cyan-100 text-[11px] font-bold py-2 px-3 rounded-xl flex items-center justify-center gap-1.5"><i class="fa-solid fa-arrows-rotate"></i><span>Kiểm tra cập nhật</span></button>
         <div id="teacherBackupControls" class="space-y-2 teacher-backup-full"><div class="grid grid-cols-2 gap-2"><button onclick="backupSystemData()" class="btn-ghost text-ink-700 text-[11px] font-bold py-2 rounded-lg flex items-center justify-center gap-1.5"><i class="fa-solid fa-download text-cyan-600"></i> Export</button><label class="btn-ghost text-ink-700 text-[11px] font-bold py-2 rounded-lg flex items-center justify-center gap-1.5 cursor-pointer"><i class="fa-solid fa-upload text-emerald-500"></i> Import<input type="file" accept=".json" class="hidden" onchange="restoreSystemData(event)"></label></div></div>
         <div class="bg-paper-50 rounded-2xl p-3 flex items-center justify-between border border-ink-100 sidebar-user-row">
             <div class="flex items-center space-x-2.5 overflow-hidden sidebar-user-info min-w-0"><div id="userAvatar" class="w-9 h-9 rounded-full bg-gradient-to-tr from-cyan-500 to-emerald-500 text-white flex items-center justify-center font-bold text-xs shrink-0">GV</div><div class="overflow-hidden min-w-0"><p id="userNameDisplay" class="text-xs font-bold truncate">GV</p><p id="userEmailDisplay" class="text-[10px] text-ink-500 truncate">email</p></div></div>
@@ -671,7 +671,7 @@ tailwind.config = {
 </aside>
 <header class="md:hidden bg-white/90 backdrop-blur-xl border-b border-ink-100 p-4 flex justify-between items-center sticky top-0 z-30 no-print">
     <div class="flex items-center space-x-2.5"><div class="bg-gradient-to-tr from-cyan-600 to-emerald-500 text-white p-2 rounded-xl text-sm"><i class="fa-solid fa-atom"></i></div><div><span class="hero-title font-black text-base tracking-tight block leading-none">Physics Hub</span><span class="text-[8px] font-bold text-cyan-700 tracking-widest">VĨNH HÒA</span></div></div>
-    <div class="flex items-center gap-2"><button onclick="switchTab('call')" class="text-emerald-600 p-2 text-sm"><i class="fa-solid fa-video"></i></button><button id="editTeacherNameBtnMobile" type="button" onclick="openTeacherNameEditor()" title="Đổi tên hiển thị" aria-label="Đổi tên giáo viên" class="text-cyan-700 p-2 text-sm hidden"><i class="fa-solid fa-user-pen"></i></button><button type="button" onclick="window.hvReloadFresh&&window.hvReloadFresh()" title="Cập nhật web" aria-label="Cập nhật web" class="text-cyan-700 p-2 text-sm"><i class="fa-solid fa-arrows-rotate"></i></button><button onclick="switchTab('settings')" class="text-ink-500 p-2 text-sm"><i class="fa-solid fa-gear"></i></button><button onclick="handleLogout()" class="text-cyan-600 p-2 text-sm"><i class="fa-solid fa-right-from-bracket"></i></button></div>
+    <div class="flex items-center gap-2"><button onclick="switchTab('call')" class="text-emerald-600 p-2 text-sm"><i class="fa-solid fa-video"></i></button><button id="editTeacherNameBtnMobile" type="button" onclick="openTeacherNameEditor()" title="Đổi tên hiển thị" aria-label="Đổi tên giáo viên" class="text-cyan-700 p-2 text-sm hidden"><i class="fa-solid fa-user-pen"></i></button><button type="button" onclick="window.hvCheckUpdateNow&&window.hvCheckUpdateNow()" title="Kiểm tra cập nhật" aria-label="Kiểm tra cập nhật" class="text-cyan-700 p-2 text-sm"><i class="fa-solid fa-arrows-rotate"></i></button><button onclick="switchTab('settings')" class="text-ink-500 p-2 text-sm"><i class="fa-solid fa-gear"></i></button><button onclick="handleLogout()" class="text-cyan-600 p-2 text-sm"><i class="fa-solid fa-right-from-bracket"></i></button></div>
 </header>
 <nav class="md:hidden fixed bottom-0 left-0 right-0 bg-white/95 backdrop-blur-xl border-t border-ink-100 flex justify-around p-2 z-40 no-print overflow-x-auto" id="mobileNav"></nav>
 <main class="flex-1 p-4 md:p-8 mb-16 md:mb-0 max-w-7xl mx-auto w-full overflow-y-auto">
@@ -987,7 +987,7 @@ tailwind.config = {
                 <div class="flex justify-end gap-2"><button type="button" onclick="testSupabaseConfig()" class="btn-ghost text-xs font-bold px-4 py-2 rounded-xl"><i class="fa-solid fa-vial mr-1"></i>Test</button><button type="button" onclick="saveSupabaseConfig()" class="btn-primary text-xs font-bold px-5 py-2.5 rounded-xl"><i class="fa-solid fa-floppy-disk mr-1"></i>Lưu</button></div>
             </div>
         </div>
-        <div class="space-y-4"><div class="glass-card rounded-3xl p-5"><h3 class="font-bold text-xs uppercase mb-3"><i class="fa-solid fa-right-from-bracket text-ink-500 mr-1"></i> Phiên</h3><button type="button" onclick="window.hvReloadFresh&&window.hvReloadFresh()" class="w-full mb-2 bg-gradient-to-r from-cyan-600 to-teal-600 text-white font-bold text-xs py-2.5 px-3 rounded-xl"><i class="fa-solid fa-arrows-rotate mr-1"></i>Cập nhật phiên bản mới</button><button onclick="handleLogout()" class="w-full bg-gradient-to-r from-rose-500 to-red-600 text-white font-bold text-xs py-2.5 px-3 rounded-xl"><i class="fa-solid fa-power-off mr-1"></i>Đăng xuất</button></div></div>
+        <div class="space-y-4"><div class="glass-card rounded-3xl p-5"><h3 class="font-bold text-xs uppercase mb-3"><i class="fa-solid fa-right-from-bracket text-ink-500 mr-1"></i> Phiên</h3><button type="button" onclick="window.hvCheckUpdateNow&&window.hvCheckUpdateNow()" class="w-full mb-2 bg-gradient-to-r from-cyan-600 to-teal-600 text-white font-bold text-xs py-2.5 px-3 rounded-xl"><i class="fa-solid fa-arrows-rotate mr-1"></i>Kiểm tra cập nhật</button><button onclick="handleLogout()" class="w-full bg-gradient-to-r from-rose-500 to-red-600 text-white font-bold text-xs py-2.5 px-3 rounded-xl"><i class="fa-solid fa-power-off mr-1"></i>Đăng xuất</button></div></div>
     </div>
 </section>
 

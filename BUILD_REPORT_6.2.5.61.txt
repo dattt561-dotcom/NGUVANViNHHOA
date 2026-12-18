@@ -1,0 +1,41 @@
+PHYSICS HUB 6.2.5.61 — BUILD / REGRESSION REPORT
+================================================
+
+VERSION
+-------
+HTML meta/title, Service Worker VERSION, app metadata va version.json: 6.2.5.61
+
+RESULTS
+-------
+JavaScript syntax (node --check):       52 / 52 PASS
+Automated regression suites:            33 / 33 PASS
+HTML <-> Service Worker MD5 fingerprints:69 / 69 PASS
+HTMLParser IDs:                          585 / 585 UNIQUE
+Local CSS/JS assets present:              69 / 69 PASS
+ZIP archive integrity:                   PASS
+SHA-256 manifest:                        VERIFIED
+
+UPDATE CHANNEL RUNTIME CASES
+----------------------------
+- Latest remote == local: floating bar removed; manual check emits success toast.
+- version.json absent: fallback to index.html meta.
+- version.json/index.html mismatch: explicit deployment inconsistency; no false latest.
+- Remote version > local: required tab and blocking overlay.
+- Pending mandatory version survives reload; clears after local build catches up.
+- Active exam: overlay deferred; update bar moves to safe bottom position.
+- Service Worker initially installing: reaches installed, receives SKIP_WAITING,
+  activates, then route-preserving reload occurs.
+- Network failure: retry tab remains; successful retry clears it.
+- CDN/hosting version lower than running build: treated as stale-source error.
+
+SOURCE SCOPE
+------------
+Six application files (including new version.json) and six updated regression
+files only. Existing application modules not listed in PATCH_MANIFEST are not
+replaced. No SQL migration and no new external API dependency.
+
+LIMITATION
+----------
+All checks ran against the assembled local source and Node VM harness. The live
+site/CDN/browser was not accessed, so the deployment must still be verified on
+the actual hosting domain after the six release files are deployed atomically.
