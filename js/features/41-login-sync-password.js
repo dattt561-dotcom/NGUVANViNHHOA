@@ -17,11 +17,15 @@ async function hvSignInRobust(email,pass){
     for(const x of c){const r=await SupabaseDB.signIn(x.e,x.p);if(r&&r.ok)return r;last=r;}
     return last||{ok:false,error:'Sai thông tin'};
 }
-/* ----- Kênh cập nhật: kiểm tra HTML đã triển khai, an toàn với GitHub Pages/subpath ----- */
+/* ----- Kênh cập nhật bắt buộc: tab luôn hiện, probe mạng độc lập, an toàn PWA/subpath ----- */
 let hvUpdLast=0,hvUpdShown=false,hvUpdVersion='';
+const HV_UPDATE_REQUIRED_KEY='hv_update_required_version';
 function hvGetCurrentBuildVersion(){
     const meta=document.querySelector('meta[name="hv-version"]');
-    return String(meta&&meta.content||'0.0.0').trim();
+    const fromMeta=String(meta&&meta.content||'').trim();
+    const fromRoot=String(document.documentElement&&document.documentElement.getAttribute&&document.documentElement.getAttribute('data-hv-version')||'').trim();
+    const version=fromMeta||fromRoot||'0.0.0';
+    return /^\d+(?:\.\d+){1,5}$/.test(version)?version:'0.0.0';
 }
 function hvCompareBuildVersions(a,b){
     const aa=String(a||'0').split('.').map(function(x){return parseInt(x,10)||0;});
@@ -33,16 +37,31 @@ function hvCompareBuildVersions(a,b){
     return 0;
 }
 function hvGetSiteIndexUrl(){
-    // Resolve from the active document directory (not origin root) so /owner/repo/ works.
-    const base=new URL('.',document.baseURI||location.href);
-    const url=new URL('index.html',base);
+    // Resolve app root from the loaded updater script first. This survives nested
+    // GitHub Pages paths and SPA routes such as /repo/exam/room without probing
+    // an accidental /repo/exam/index.html.
+    let url=null;
+    try{
+        const scripts=Array.from(document.scripts||[]);
+        const script=scripts.find(function(node){return /(?:^|\/)js\/features\/41-login-sync-password\.js(?:\?|$)/i.test(String(node.src||node.getAttribute&&node.getAttribute('src')||''));});
+        if(script){const src=script.src||script.getAttribute('src');if(src)url=new URL('../../index.html',src);}
+    }catch(_){}
+    if(!url){
+        const active=new URL(location.href);active.hash='';active.search='';
+        const path=active.pathname||'/';
+        if(!/\/index\.html?$/i.test(path)&&!path.endsWith('/'))active.pathname=path.slice(0,path.lastIndexOf('/')+1)||'/';
+        else if(/\/index\.html?$/i.test(path))active.pathname=path.replace(/[^/]+$/,'');
+        url=new URL('index.html',active);
+    }
+    url.search='';url.hash='';
     url.searchParams.set('_hv_version_probe',String(Date.now()));
     return url;
 }
 function hvReadRemoteBuildVersion(html){
-    const tag=String(html||'').match(/<meta\b(?=[^>]*\bname\s*=\s*["']hv-version["'])[^>]*>/i);
+    const tags=String(html||'').match(/<meta\b[^>]*>/gi)||[];
+    const tag=tags.find(function(item){return /\bname\s*=\s*["']hv-version["']/i.test(item);});
     if(!tag)return '';
-    const content=tag[0].match(/\bcontent\s*=\s*["']([^"']+)["']/i);
+    const content=tag.match(/\bcontent\s*=\s*["']([^"']+)["']/i);
     const version=content?content[1].trim():'';
     return /^\d+(?:\.\d+){1,5}$/.test(version)?version:'';
 }
@@ -51,47 +70,81 @@ function hvUpdateExamActive(){
     return !!(document.body&&document.body.classList&&document.body.classList.contains('hv-runner-open'))||!!(runner&&!runner.classList.contains('hidden'));
 }
 function hvUpdateRemove(id){const node=document.getElementById(id);if(node&&node.parentNode)node.parentNode.removeChild(node);else if(node&&node.remove)node.remove();}
-function hvUpdateEnforce(){
-    if(!hvUpdVersion)return false;
-    const bar=document.getElementById('hvUpdateBar'),active=hvUpdateExamActive();
-    if(active){
-        hvUpdateRemove('hvMandatoryUpdateOverlay');
-        if(bar){bar.style.cssText='position:fixed;left:50%;bottom:max(14px,env(safe-area-inset-bottom));transform:translateX(-50%);z-index:100080;display:flex;align-items:center;gap:10px;max-width:min(96vw,560px);padding:10px 12px;border:1px solid #d59b39;border-radius:13px;background:#fff7e7;color:#74440a;box-shadow:0 8px 28px rgba(28,65,82,.22);font:800 12px/1.35 Inter,system-ui,sans-serif';const label=bar.querySelector('[data-hv-update-label]');if(label)label.textContent='CÓ BẢN MỚI '+hvUpdVersion+' · CẬP NHẬT SAU KHI NỘP BÀI';}
-        return true;
+function hvUpdateStoreRequiredVersion(version){try{if(version)localStorage.setItem(HV_UPDATE_REQUIRED_KEY,String(version));else localStorage.removeItem(HV_UPDATE_REQUIRED_KEY);}catch(_){}}
+function hvUpdateGetRequiredVersion(){try{return String(localStorage.getItem(HV_UPDATE_REQUIRED_KEY)||'').trim();}catch(_){return '';}}
+function hvUpdateEnsureTab(){
+    let bar=document.getElementById('hvUpdateBar');
+    if(!bar){
+        bar=document.createElement('div');bar.id='hvUpdateBar';bar.setAttribute('role','status');bar.setAttribute('aria-live','assertive');bar.setAttribute('aria-atomic','true');
+        const label=document.createElement('span');label.setAttribute('data-hv-update-label','');
+        const button=document.createElement('button');button.type='button';button.textContent='Kiểm tra';button.setAttribute('aria-label','Kiểm tra và cập nhật Physics Hub');
+        button.addEventListener('click',function(){if(hvUpdVersion)hvReloadFresh();else hvCheckUpdate(true);});
+        bar.append(label,button);(document.body||document.documentElement).appendChild(bar);
     }
-    if(bar){bar.style.cssText='position:fixed;left:50%;top:max(10px,env(safe-area-inset-top));transform:translateX(-50%);z-index:100202;display:flex;align-items:center;gap:10px;max-width:min(96vw,560px);padding:10px 12px;border:1px solid #d59b39;border-radius:13px;background:#fff7e7;color:#74440a;box-shadow:0 8px 28px rgba(28,65,82,.22);font:900 12px/1.35 Inter,system-ui,sans-serif';const label=bar.querySelector('[data-hv-update-label]');if(label)label.textContent='CÓ BẢN MỚI '+hvUpdVersion+' · CẬP NHẬT BẮT BUỘC';}
-    let overlay=document.getElementById('hvMandatoryUpdateOverlay');if(overlay)return true;
+    bar.style.cssText='position:fixed;right:max(9px,env(safe-area-inset-right));top:max(9px,env(safe-area-inset-top));z-index:2147483647;display:flex;align-items:center;gap:8px;max-width:min(96vw,520px);padding:7px 9px 7px 11px;border:1px solid #8ab9c7;border-radius:12px;background:#f1fbff;color:#16465a;box-shadow:0 5px 22px rgba(12,45,60,.22);font:900 10px/1.35 Inter,system-ui,sans-serif;letter-spacing:.015em;pointer-events:auto;';
+    return bar;
+}
+function hvUpdateSetTabState(message,buttonText){
+    const bar=hvUpdateEnsureTab(),label=bar&&bar.querySelector('[data-hv-update-label]'),button=bar&&bar.querySelector('button');
+    if(label)label.textContent=String(message||'KIỂM TRA CẬP NHẬT');
+    if(button){button.textContent=String(buttonText||'Kiểm tra');button.disabled=false;button.style.cssText='border:0;border-radius:8px;background:#087f9c;color:#fff;padding:7px 9px;font:900 10px Inter,system-ui,sans-serif;white-space:nowrap;cursor:pointer';}
+    return !!bar;
+}
+function hvUpdateEnforce(){
+    const bar=hvUpdateEnsureTab();
+    if(!hvUpdVersion){hvUpdateSetTabState('KIỂM TRA CẬP NHẬT · v'+hvGetCurrentBuildVersion(),'Kiểm tra');return false;}
+    const active=hvUpdateExamActive(),label=bar&&bar.querySelector('[data-hv-update-label]'),button=bar&&bar.querySelector('button');
+    if(bar){
+        bar.style.cssText='position:fixed;'+(active?'right:max(9px,env(safe-area-inset-right));bottom:max(14px,env(safe-area-inset-bottom));':'right:max(9px,env(safe-area-inset-right));top:max(9px,env(safe-area-inset-top));')+'z-index:2147483647;display:flex;align-items:center;gap:8px;max-width:min(96vw,560px);padding:8px 10px;border:1px solid #d59b39;border-radius:12px;background:#fff7e7;color:#74440a;box-shadow:0 8px 28px rgba(28,65,82,.22);font:900 10px/1.35 Inter,system-ui,sans-serif;pointer-events:auto;';
+        if(label)label.textContent=active?'CÓ BẢN MỚI '+hvUpdVersion+' · CẬP NHẬT SAU KHI NỘP BÀI':'CÓ BẢN MỚI '+hvUpdVersion+' · CẬP NHẬT BẮT BUỘC';
+        if(button){button.textContent=active?'Sau khi nộp bài':'Cập nhật ngay';button.style.cssText='border:0;border-radius:8px;background:#9b620a;color:#fff;padding:7px 9px;font:900 10px Inter,system-ui,sans-serif;white-space:nowrap;cursor:pointer';}
+    }
+    if(active){hvUpdateRemove('hvMandatoryUpdateOverlay');return true;}
+    let overlay=document.getElementById('hvMandatoryUpdateOverlay');
+    if(overlay){const detail=overlay.querySelector('[data-hv-update-detail]');if(detail)detail.textContent='Phiên bản đang chạy: '+hvGetCurrentBuildVersion()+' · Phiên bản mới: '+hvUpdVersion+'. Thầy cô và học sinh cần cập nhật để tiếp tục sử dụng hệ thống.';return true;}
     overlay=document.createElement('div');overlay.id='hvMandatoryUpdateOverlay';overlay.setAttribute('role','presentation');
-    overlay.style.cssText='position:fixed;inset:0;z-index:100200;display:grid;place-items:center;padding:20px;background:rgba(8,20,29,.88);backdrop-filter:blur(7px);font-family:Inter,system-ui,sans-serif;pointer-events:auto';
+    overlay.style.cssText='position:fixed;inset:0;z-index:2147483646;display:grid;place-items:center;padding:20px;background:rgba(8,20,29,.88);backdrop-filter:blur(7px);font-family:Inter,system-ui,sans-serif;pointer-events:auto';
     const card=document.createElement('section');card.setAttribute('role','dialog');card.setAttribute('aria-modal','true');card.setAttribute('aria-labelledby','hvMandatoryUpdateTitle');
     card.style.cssText='width:min(100%,440px);padding:26px 22px;border-radius:20px;background:#fff;color:#173647;box-shadow:0 24px 80px rgba(0,0,0,.35);text-align:center';
     const tab=document.createElement('div');tab.textContent='CẬP NHẬT BẮT BUỘC';tab.style.cssText='display:inline-flex;padding:7px 11px;border-radius:999px;background:#fff0d5;color:#8a5200;font-size:10px;font-weight:900;letter-spacing:.08em';
     const title=document.createElement('h2');title.id='hvMandatoryUpdateTitle';title.textContent='Đã có phiên bản Physics Hub mới';title.style.cssText='margin:16px 0 8px;font-size:21px;line-height:1.3;font-weight:900';
-    const detail=document.createElement('p');detail.textContent='Phiên bản đang chạy: '+hvGetCurrentBuildVersion()+' · Phiên bản mới: '+hvUpdVersion+'. Thầy cô và học sinh cần cập nhật để tiếp tục sử dụng hệ thống.';detail.style.cssText='margin:0 0 18px;color:#536d7b;font-size:13px;line-height:1.65';
-    const button=document.createElement('button');button.type='button';button.textContent='CẬP NHẬT NGAY';button.style.cssText='width:100%;border:0;border-radius:12px;background:#087f9c;color:#fff;padding:13px 16px;font-size:13px;font-weight:900;letter-spacing:.04em;cursor:pointer';button.addEventListener('click',hvReloadFresh);
-    const note=document.createElement('small');note.textContent='Lưu ý: nếu đang làm bài thi, cập nhật sẽ tự chờ đến khi nộp bài.';note.style.cssText='display:block;margin-top:13px;color:#718590;font-size:10px;line-height:1.5';
-    card.append(tab,title,detail,button,note);overlay.appendChild(card);(document.body||document.documentElement).appendChild(overlay);
-    try{button.focus();}catch(_){}
+    const detail=document.createElement('p');detail.setAttribute('data-hv-update-detail','');detail.textContent='Phiên bản đang chạy: '+hvGetCurrentBuildVersion()+' · Phiên bản mới: '+hvUpdVersion+'. Thầy cô và học sinh cần cập nhật để tiếp tục sử dụng hệ thống.';detail.style.cssText='margin:0 0 18px;color:#536d7b;font-size:13px;line-height:1.65';
+    const updateButton=document.createElement('button');updateButton.type='button';updateButton.textContent='CẬP NHẬT NGAY';updateButton.style.cssText='width:100%;border:0;border-radius:12px;background:#087f9c;color:#fff;padding:13px 16px;font-size:13px;font-weight:900;letter-spacing:.04em;cursor:pointer';updateButton.addEventListener('click',hvReloadFresh);
+    const note=document.createElement('small');note.textContent='Nếu đang làm bài thi, hệ thống sẽ chờ đến khi nộp bài mới cho phép cập nhật.';note.style.cssText='display:block;margin-top:13px;color:#718590;font-size:10px;line-height:1.5';
+    card.append(tab,title,detail,updateButton,note);overlay.appendChild(card);(document.body||document.documentElement).appendChild(overlay);
+    try{updateButton.focus();}catch(_){}
     return true;
 }
+function hvUpdateRestorePending(){
+    const local=hvGetCurrentBuildVersion(),saved=hvUpdateGetRequiredVersion();
+    if(saved&&hvCompareBuildVersions(saved,local)>0){hvUpdVersion=saved;hvUpdateEnforce();return true;}
+    if(saved)hvUpdateStoreRequiredVersion('');
+    hvUpdateSetTabState('ĐANG KIỂM TRA CẬP NHẬT · v'+local,'Kiểm tra');return false;
+}
 async function hvCheckUpdate(force){
+    const localVersion=hvGetCurrentBuildVersion();
     try{
-        if(navigator.onLine===false||document.hidden){if(hvUpdVersion)hvUpdateEnforce();return {available:!!hvUpdVersion,offline:true};}
-        if(!force&&Date.now()-hvUpdLast<45000){if(hvUpdVersion)hvUpdateEnforce();return {available:!!hvUpdVersion};}
+        if(navigator.onLine===false){if(hvUpdVersion)hvUpdateEnforce();else hvUpdateSetTabState('ĐANG NGOẠI TUYẾN · v'+localVersion,'Thử lại');return {available:!!hvUpdVersion,offline:true};}
+        if(!force&&Date.now()-hvUpdLast<30000){if(hvUpdVersion)hvUpdateEnforce();return {available:!!hvUpdVersion,localVersion:localVersion};}
         hvUpdLast=Date.now();
-        const localVersion=hvGetCurrentBuildVersion(),updateUrl=hvGetSiteIndexUrl();
-        const opts={cache:'no-store',credentials:'same-origin',redirect:'follow',headers:{'Cache-Control':'no-cache, no-store, max-age=0','Pragma':'no-cache'}};
+        const updateUrl=hvGetSiteIndexUrl(),opts={cache:'no-store',mode:'same-origin',credentials:'same-origin',redirect:'follow',headers:{'Cache-Control':'no-cache, no-store, max-age=0','Pragma':'no-cache','X-HV-Version-Probe':'1'}};
         if(typeof AbortSignal!=='undefined'&&typeof AbortSignal.timeout==='function')opts.signal=AbortSignal.timeout(12000);
         const response=await fetch(updateUrl.href,opts);
-        if(!response.ok)throw new Error('HTTP '+response.status+' khi kiểm tra index.html');
+        if(!response||!response.ok)throw new Error('HTTP '+(response&&response.status||'không rõ')+' khi kiểm tra index.html');
+        if(response.url){const finalUrl=new URL(response.url,updateUrl.href);if(finalUrl.origin!==updateUrl.origin)throw new Error('Probe phiên bản bị chuyển hướng sang nguồn khác.');}
         const remoteVersion=hvReadRemoteBuildVersion(await response.text());
-        if(!remoteVersion)throw new Error('HTML trên hosting không có meta hv-version hợp lệ');
+        if(!remoteVersion)throw new Error('Hosting chưa công bố meta hv-version hợp lệ.');
         if(hvCompareBuildVersions(remoteVersion,localVersion)<=0){
-            hvUpdVersion='';hvUpdShown=false;hvUpdateRemove('hvUpdateBar');hvUpdateRemove('hvMandatoryUpdateOverlay');
+            hvUpdVersion='';hvUpdShown=false;hvUpdateStoreRequiredVersion('');hvUpdateRemove('hvMandatoryUpdateOverlay');
+            hvUpdateSetTabState('ĐÃ DÙNG BẢN MỚI NHẤT · v'+localVersion,'Kiểm tra lại');
             return {available:false,localVersion:localVersion,remoteVersion:remoteVersion};
         }
         hvShowUpdateBar(remoteVersion);return {available:true,localVersion:localVersion,remoteVersion:remoteVersion};
-    }catch(error){if(hvUpdVersion)hvUpdateEnforce();console.debug('Physics Hub update check skipped:',error&&error.message||error);return {available:false,error:error,required:!!hvUpdVersion};}
+    }catch(error){
+        if(hvUpdVersion)hvUpdateEnforce();else hvUpdateSetTabState('CHƯA KIỂM TRA ĐƯỢC · v'+localVersion,'Thử lại');
+        console.debug('Physics Hub update check skipped:',error&&error.message||error);
+        return {available:false,error:error,required:!!hvUpdVersion};
+    }
 }
 async function hvWaitForServiceWorker(registration,worker,timeoutMs){
     if(!worker||worker.state==='activated')return true;
@@ -111,26 +164,34 @@ async function hvReloadFresh(){
     try{if(typeof hvDraftSave==='function')hvDraftSave();}catch(_){}
     try{if(window.showToast)window.showToast('Đang tải bản Physics Hub mới nhất...','info');}catch(_){}
     try{if(navigator.serviceWorker&&typeof navigator.serviceWorker.getRegistration==='function'){
-        const registration=await navigator.serviceWorker.getRegistration();if(registration){try{await registration.update();}catch(_){}const worker=registration.waiting||registration.installing;if(worker)await hvWaitForServiceWorker(registration,worker,10000);}
+        const registration=await navigator.serviceWorker.getRegistration();if(registration){try{await registration.update();}catch(_){}const worker=registration.waiting||registration.installing;if(worker)await hvWaitForServiceWorker(registration,worker,12000);}
     }}catch(_){}
-    const target=new URL(location.href);target.searchParams.set('_hv_refresh',String(Date.now()));location.replace(target.href);
+    const target=new URL(location.href);target.searchParams.set('_hv_refresh',String(Date.now()));location.replace(target.href);return true;
 }
 window.hvReloadFresh=hvReloadFresh;window.hvCheckUpdate=hvCheckUpdate;window.hvShowUpdateBar=hvShowUpdateBar;window.hvEnforceRequiredUpdate=hvUpdateEnforce;
 function hvShowUpdateBar(version){
-    hvUpdVersion=String(version||'');if(!hvUpdVersion)return false;
-    let bar=document.getElementById('hvUpdateBar');
-    if(!bar){bar=document.createElement('div');bar.id='hvUpdateBar';bar.setAttribute('role','status');bar.setAttribute('aria-live','assertive');
-        const label=document.createElement('span');label.setAttribute('data-hv-update-label','');
-        const button=document.createElement('button');button.type='button';button.textContent='Cập nhật ngay';button.style.cssText='border:0;border-radius:9px;background:#9b620a;color:white;padding:8px 11px;font:900 11px Inter,system-ui,sans-serif;white-space:nowrap';button.addEventListener('click',hvReloadFresh);
-        bar.append(label,button);(document.body||document.documentElement).appendChild(bar);
-    }
-    const label=bar.querySelector('[data-hv-update-label]');if(label)label.textContent='CÓ BẢN MỚI '+hvUpdVersion+' · CẬP NHẬT';
-    hvUpdShown=true;hvUpdateEnforce();return true;
+    const candidate=String(version||'').trim();if(!/^\d+(?:\.\d+){1,5}$/.test(candidate))return false;
+    if(hvCompareBuildVersions(candidate,hvGetCurrentBuildVersion())<=0)return false;
+    hvUpdVersion=candidate;hvUpdShown=true;hvUpdateStoreRequiredVersion(candidate);hvUpdateEnforce();return true;
 }
-setTimeout(function(){hvCheckUpdate(true);},1500);
-setInterval(function(){if(hvUpdVersion)hvUpdateEnforce();hvCheckUpdate(false);},60000);
+// The text tab is created before the network probe. Thus a blocked/slow probe,
+// offline boot or a client on a nested path never leaves the user without an
+// explicit update entry point; a newer remote build turns it into a forced tab.
+hvUpdateEnsureTab();hvUpdateRestorePending();
+setTimeout(function(){hvCheckUpdate(true);},1200);
+setInterval(function(){if(hvUpdVersion)hvUpdateEnforce();hvCheckUpdate(false);},30000);
 document.addEventListener('visibilitychange',function(){if(!document.hidden)hvCheckUpdate(true);});
 window.addEventListener('online',function(){hvCheckUpdate(true);});
+window.addEventListener('hv-exam-submitted',function(){if(hvUpdVersion)hvUpdateEnforce();});
+if(typeof MutationObserver!=='undefined'){
+    try{
+        let lastExamState=hvUpdateExamActive();const observer=new MutationObserver(function(){
+            const active=hvUpdateExamActive();if(active!==lastExamState){lastExamState=active;if(hvUpdVersion)hvUpdateEnforce();}
+        });
+        if(document.body)observer.observe(document.body,{attributes:true,attributeFilter:['class']});
+        const examRunner=document.getElementById('hvQuizAttempt');if(examRunner)observer.observe(examRunner,{attributes:true,attributeFilter:['class','style','hidden']});
+    }catch(_){}
+}
 /* ----- Thuộc tính bàn phím cho ô đăng nhập (không tự viết hoa / sửa chính tả / thêm dấu cách) ----- */
 (function(){
     const set=function(id,attrs){const e=document.getElementById(id);if(!e)return;Object.keys(attrs).forEach(function(k){e.setAttribute(k,attrs[k]);});};
