@@ -17,181 +17,413 @@ async function hvSignInRobust(email,pass){
     for(const x of c){const r=await SupabaseDB.signIn(x.e,x.p);if(r&&r.ok)return r;last=r;}
     return last||{ok:false,error:'Sai thông tin'};
 }
-/* ----- Kênh cập nhật bắt buộc: tab luôn hiện, probe mạng độc lập, an toàn PWA/subpath ----- */
-let hvUpdLast=0,hvUpdShown=false,hvUpdVersion='';
-const HV_UPDATE_REQUIRED_KEY='hv_update_required_version';
-function hvGetCurrentBuildVersion(){
-    const meta=document.querySelector('meta[name="hv-version"]');
-    const fromMeta=String(meta&&meta.content||'').trim();
-    const fromRoot=String(document.documentElement&&document.documentElement.getAttribute&&document.documentElement.getAttribute('data-hv-version')||'').trim();
-    const version=fromMeta||fromRoot||'0.0.0';
-    return /^\d+(?:\.\d+){1,5}$/.test(version)?version:'0.0.0';
+/* ----- Kênh cập nhật bắt buộc: chỉ ghim thanh khi có bản mới hoặc lỗi cần người dùng xử lý ----- */
+let hvUpdLast = 0, hvUpdVersion = '', hvUpdPromise = null, hvUpdRequestNo = 0, hvUpdChecking = false;
+const HV_UPDATE_REQUIRED_KEY = 'hv_update_required_version';
+
+function hvIsBuildVersion(value) {
+    return /^\d+(?:\.\d+){1,5}$/.test(String(value || '').trim());
 }
-function hvCompareBuildVersions(a,b){
-    const aa=String(a||'0').split('.').map(function(x){return parseInt(x,10)||0;});
-    const bb=String(b||'0').split('.').map(function(x){return parseInt(x,10)||0;});
-    for(let i=0;i<Math.max(aa.length,bb.length,3);i++){
-        const av=aa[i]||0,bv=bb[i]||0;
-        if(av>bv)return 1;if(av<bv)return -1;
+function hvGetCurrentBuildVersion() {
+    const meta = document.querySelector('meta[name="hv-version"]');
+    const fromMeta = String(meta && meta.content || '').trim();
+    const fromRoot = String(document.documentElement && document.documentElement.getAttribute && document.documentElement.getAttribute('data-hv-version') || '').trim();
+    const version = fromMeta || fromRoot || '0.0.0';
+    return hvIsBuildVersion(version) ? version : '0.0.0';
+}
+function hvCompareBuildVersions(a, b) {
+    const aa = String(a || '0').split('.').map(function (x) { return parseInt(x, 10) || 0; });
+    const bb = String(b || '0').split('.').map(function (x) { return parseInt(x, 10) || 0; });
+    for (let i = 0; i < Math.max(aa.length, bb.length, 3); i++) {
+        const av = aa[i] || 0, bv = bb[i] || 0;
+        if (av > bv) return 1;
+        if (av < bv) return -1;
     }
     return 0;
 }
-function hvGetSiteIndexUrl(){
-    // Resolve app root from the loaded updater script first. This survives nested
-    // GitHub Pages paths and SPA routes such as /repo/exam/room without probing
-    // an accidental /repo/exam/index.html.
-    let url=null;
-    try{
-        const scripts=Array.from(document.scripts||[]);
-        const script=scripts.find(function(node){return /(?:^|\/)js\/features\/41-login-sync-password\.js(?:\?|$)/i.test(String(node.src||node.getAttribute&&node.getAttribute('src')||''));});
-        if(script){const src=script.src||script.getAttribute('src');if(src)url=new URL('../../index.html',src);}
-    }catch(_){}
-    if(!url){
-        const active=new URL(location.href);active.hash='';active.search='';
-        const path=active.pathname||'/';
-        if(!/\/index\.html?$/i.test(path)&&!path.endsWith('/'))active.pathname=path.slice(0,path.lastIndexOf('/')+1)||'/';
-        else if(/\/index\.html?$/i.test(path))active.pathname=path.replace(/[^/]+$/,'');
-        url=new URL('index.html',active);
+function hvFindUpdaterScript() {
+    try {
+        return Array.from(document.scripts || []).find(function (node) {
+            return /(?:^|\/)js\/features\/41-login-sync-password\.js(?:\?|$)/i.test(String(node.src || node.getAttribute && node.getAttribute('src') || ''));
+        }) || null;
+    } catch (_) { return null; }
+}
+function hvGetSiteIndexUrl() {
+    const script = hvFindUpdaterScript();
+    if (script) {
+        try {
+            const src = script.src || script.getAttribute('src');
+            if (src) return new URL('../../index.html', src);
+        } catch (_) {}
     }
-    url.search='';url.hash='';
-    url.searchParams.set('_hv_version_probe',String(Date.now()));
-    return url;
+    const active = new URL(location.href);
+    active.hash = '';
+    active.search = '';
+    const path = active.pathname || '/';
+    if (!/\/index\.html?$/i.test(path) && !path.endsWith('/')) active.pathname = path.slice(0, path.lastIndexOf('/') + 1) || '/';
+    else if (/\/index\.html?$/i.test(path)) active.pathname = path.replace(/[^/]+$/, '');
+    return new URL('index.html', active);
 }
-function hvReadRemoteBuildVersion(html){
-    const tags=String(html||'').match(/<meta\b[^>]*>/gi)||[];
-    const tag=tags.find(function(item){return /\bname\s*=\s*["']hv-version["']/i.test(item);});
-    if(!tag)return '';
-    const content=tag.match(/\bcontent\s*=\s*["']([^"']+)["']/i);
-    const version=content?content[1].trim():'';
-    return /^\d+(?:\.\d+){1,5}$/.test(version)?version:'';
-}
-function hvUpdateExamActive(){
-    const runner=document.getElementById('hvQuizAttempt');
-    return !!(document.body&&document.body.classList&&document.body.classList.contains('hv-runner-open'))||!!(runner&&!runner.classList.contains('hidden'));
-}
-function hvUpdateRemove(id){const node=document.getElementById(id);if(node&&node.parentNode)node.parentNode.removeChild(node);else if(node&&node.remove)node.remove();}
-function hvUpdateStoreRequiredVersion(version){try{if(version)localStorage.setItem(HV_UPDATE_REQUIRED_KEY,String(version));else localStorage.removeItem(HV_UPDATE_REQUIRED_KEY);}catch(_){}}
-function hvUpdateGetRequiredVersion(){try{return String(localStorage.getItem(HV_UPDATE_REQUIRED_KEY)||'').trim();}catch(_){return '';}}
-function hvUpdateEnsureTab(){
-    let bar=document.getElementById('hvUpdateBar');
-    if(!bar){
-        bar=document.createElement('div');bar.id='hvUpdateBar';bar.setAttribute('role','status');bar.setAttribute('aria-live','assertive');bar.setAttribute('aria-atomic','true');
-        const label=document.createElement('span');label.setAttribute('data-hv-update-label','');
-        const button=document.createElement('button');button.type='button';button.textContent='Kiểm tra';button.setAttribute('aria-label','Kiểm tra và cập nhật Physics Hub');
-        button.addEventListener('click',function(){if(hvUpdVersion)hvReloadFresh();else hvCheckUpdate(true);});
-        bar.append(label,button);(document.body||document.documentElement).appendChild(bar);
+function hvGetSiteResourceUrl(name) {
+    const script = hvFindUpdaterScript();
+    if (script) {
+        try {
+            const src = script.src || script.getAttribute('src');
+            if (src) return new URL('../../' + String(name || '').replace(/^\/+/, ''), src);
+        } catch (_) {}
     }
-    bar.style.cssText='position:fixed;right:max(9px,env(safe-area-inset-right));top:max(9px,env(safe-area-inset-top));z-index:2147483647;display:flex;align-items:center;gap:8px;max-width:min(96vw,520px);padding:7px 9px 7px 11px;border:1px solid #8ab9c7;border-radius:12px;background:#f1fbff;color:#16465a;box-shadow:0 5px 22px rgba(12,45,60,.22);font:900 10px/1.35 Inter,system-ui,sans-serif;letter-spacing:.015em;pointer-events:auto;';
+    return new URL(String(name || '').replace(/^\/+/, ''), hvGetSiteIndexUrl());
+}
+function hvWithUpdateNonce(url) {
+    const out = new URL(url.href || String(url));
+    out.searchParams.set('_hv_version_probe', String(Date.now()) + '-' + (++hvUpdRequestNo));
+    out.hash = '';
+    return out;
+}
+function hvUpdateFetchText(url) {
+    const requestUrl = hvWithUpdateNonce(url);
+    const options = {
+        cache: 'no-store', mode: 'same-origin', credentials: 'same-origin', redirect: 'follow',
+        headers: { 'Cache-Control': 'no-cache, no-store, max-age=0', 'Pragma': 'no-cache', 'Expires': '0', 'X-HV-Version-Probe': '1' }
+    };
+    let timer = 0;
+    let controller = null;
+    if (typeof AbortController !== 'undefined') {
+        controller = new AbortController();
+        options.signal = controller.signal;
+        timer = setTimeout(function () { try { controller.abort(); } catch (_) {} }, 12000);
+    } else if (typeof AbortSignal !== 'undefined' && typeof AbortSignal.timeout === 'function') {
+        options.signal = AbortSignal.timeout(12000);
+    }
+    return fetch(requestUrl.href, options).then(function (response) {
+        if (!response || !response.ok) throw new Error('HTTP ' + (response && response.status || 'không rõ') + ' khi đọc ' + requestUrl.pathname);
+        if (response.url) {
+            const finalUrl = new URL(response.url, requestUrl.href);
+            if (finalUrl.origin !== requestUrl.origin) throw new Error('Probe phiên bản bị chuyển hướng sang nguồn khác.');
+        }
+        return response.text();
+    }).finally(function () { if (timer) clearTimeout(timer); });
+}
+function hvReadRemoteBuildVersionFromJson(raw) {
+    try {
+        const data = JSON.parse(String(raw || ''));
+        const version = typeof data === 'string' ? data : data && (data.version || data.currentVersion || data.current_version || data.buildVersion);
+        return hvIsBuildVersion(version) ? String(version).trim() : '';
+    } catch (_) { return ''; }
+}
+function hvReadRemoteBuildVersionFromHtml(html) {
+    const tags = String(html || '').match(/<meta\b[^>]*>/gi) || [];
+    const tag = tags.find(function (item) { return /\bname\s*=\s*["']hv-version["']/i.test(item); });
+    if (!tag) return '';
+    const content = tag.match(/\bcontent\s*=\s*["']([^"']+)["']/i);
+    const version = content ? content[1].trim() : '';
+    return hvIsBuildVersion(version) ? version : '';
+}
+async function hvFetchRemoteBuildVersion() {
+    const candidates = [];
+    const failures = [];
+    const endpoints = [
+        { url: hvGetSiteResourceUrl('version.json'), read: hvReadRemoteBuildVersionFromJson, name: 'version.json' },
+        { url: hvGetSiteIndexUrl(), read: hvReadRemoteBuildVersionFromHtml, name: 'index.html' }
+    ];
+    const results = await Promise.all(endpoints.map(async function (endpoint) {
+        try {
+            const body = await hvUpdateFetchText(endpoint.url);
+            const version = endpoint.read(body);
+            if (!version) throw new Error(endpoint.name + ' không chứa version hợp lệ');
+            return { version: version, source: endpoint.name };
+        } catch (error) {
+            failures.push(endpoint.name + ': ' + String(error && error.message || error));
+            return null;
+        }
+    }));
+    results.filter(Boolean).forEach(function (item) { candidates.push(item); });
+    if (!candidates.length) throw new Error('Không đọc được version.json hoặc index.html. ' + failures.join(' · '));
+    if (candidates.length > 1 && hvCompareBuildVersions(candidates[0].version, candidates[1].version) !== 0) {
+        throw new Error('Hosting chưa đồng bộ phiên bản: version.json=' + candidates[0].version + ', index.html=' + candidates[1].version + '. Hãy hoàn tất deploy hai tệp cùng một lượt rồi kiểm tra lại.');
+    }
+    return candidates[0];
+}
+function hvUpdateExamActive() {
+    const runner = document.getElementById('hvQuizAttempt');
+    return !!(document.body && document.body.classList && document.body.classList.contains('hv-runner-open')) || !!(runner && !runner.classList.contains('hidden'));
+}
+function hvUpdateRemove(id) {
+    const node = document.getElementById(id);
+    if (!node) return;
+    if (node.parentNode && node.parentNode.removeChild) node.parentNode.removeChild(node);
+    else if (node.remove) node.remove();
+}
+function hvUpdateStoreRequiredVersion(version) {
+    try { if (version) localStorage.setItem(HV_UPDATE_REQUIRED_KEY, String(version)); else localStorage.removeItem(HV_UPDATE_REQUIRED_KEY); } catch (_) {}
+}
+function hvUpdateGetRequiredVersion() {
+    try { return String(localStorage.getItem(HV_UPDATE_REQUIRED_KEY) || '').trim(); } catch (_) { return ''; }
+}
+function hvUpdateEnsureTab() {
+    let bar = document.getElementById('hvUpdateBar');
+    if (!bar) {
+        bar = document.createElement('div');
+        bar.id = 'hvUpdateBar';
+        bar.setAttribute('role', 'status');
+        bar.setAttribute('aria-live', 'assertive');
+        bar.setAttribute('aria-atomic', 'true');
+        const label = document.createElement('span');
+        label.setAttribute('data-hv-update-label', '');
+        const button = document.createElement('button');
+        button.type = 'button';
+        button.textContent = 'Thử lại';
+        button.setAttribute('aria-label', 'Kiểm tra và cập nhật Physics Hub');
+        button.addEventListener('click', function () {
+            if (hvUpdChecking) return false;
+            if (hvUpdVersion) return hvReloadFresh();
+            return window.hvCheckUpdateNow();
+        });
+        bar.append(label, button);
+        (document.body || document.documentElement).appendChild(bar);
+    }
+    bar.style.cssText = 'position:fixed;right:max(9px,env(safe-area-inset-right));top:max(9px,env(safe-area-inset-top));z-index:2147483647;display:flex;align-items:center;gap:8px;max-width:min(96vw,520px);padding:7px 9px 7px 11px;border:1px solid #8ab9c7;border-radius:12px;background:#f1fbff;color:#16465a;box-shadow:0 5px 22px rgba(12,45,60,.22);font:900 10px/1.35 Inter,system-ui,sans-serif;letter-spacing:.015em;pointer-events:auto;';
     return bar;
 }
-function hvUpdateSetTabState(message,buttonText){
-    const bar=hvUpdateEnsureTab(),label=bar&&bar.querySelector('[data-hv-update-label]'),button=bar&&bar.querySelector('button');
-    if(label)label.textContent=String(message||'KIỂM TRA CẬP NHẬT');
-    if(button){button.textContent=String(buttonText||'Kiểm tra');button.disabled=false;button.style.cssText='border:0;border-radius:8px;background:#087f9c;color:#fff;padding:7px 9px;font:900 10px Inter,system-ui,sans-serif;white-space:nowrap;cursor:pointer';}
+function hvUpdateSetTabState(message, buttonText, kind, busy) {
+    const bar = hvUpdateEnsureTab();
+    const label = bar && bar.querySelector('[data-hv-update-label]');
+    const button = bar && bar.querySelector('button');
+    if (label) label.textContent = String(message || 'KIỂM TRA CẬP NHẬT');
+    if (bar) {
+        const warning = kind === 'warning' || kind === 'error';
+        bar.style.borderColor = warning ? '#d59b39' : '#8ab9c7';
+        bar.style.background = warning ? '#fff7e7' : '#f1fbff';
+        bar.style.color = warning ? '#74440a' : '#16465a';
+    }
+    if (button) {
+        button.textContent = String(buttonText || 'Thử lại');
+        button.disabled = !!busy;
+        button.style.cssText = 'border:0;border-radius:8px;background:' + (kind === 'error' || kind === 'warning' ? '#9b620a' : '#087f9c') + ';color:#fff;padding:7px 9px;font:900 10px Inter,system-ui,sans-serif;white-space:nowrap;cursor:' + (busy ? 'wait' : 'pointer') + ';opacity:' + (busy ? '.75' : '1');
+    }
     return !!bar;
 }
-function hvUpdateEnforce(){
-    const bar=hvUpdateEnsureTab();
-    if(!hvUpdVersion){hvUpdateSetTabState('KIỂM TRA CẬP NHẬT · v'+hvGetCurrentBuildVersion(),'Kiểm tra');return false;}
-    const active=hvUpdateExamActive(),label=bar&&bar.querySelector('[data-hv-update-label]'),button=bar&&bar.querySelector('button');
-    if(bar){
-        bar.style.cssText='position:fixed;'+(active?'right:max(9px,env(safe-area-inset-right));bottom:max(14px,env(safe-area-inset-bottom));':'right:max(9px,env(safe-area-inset-right));top:max(9px,env(safe-area-inset-top));')+'z-index:2147483647;display:flex;align-items:center;gap:8px;max-width:min(96vw,560px);padding:8px 10px;border:1px solid #d59b39;border-radius:12px;background:#fff7e7;color:#74440a;box-shadow:0 8px 28px rgba(28,65,82,.22);font:900 10px/1.35 Inter,system-ui,sans-serif;pointer-events:auto;';
-        if(label)label.textContent=active?'CÓ BẢN MỚI '+hvUpdVersion+' · CẬP NHẬT SAU KHI NỘP BÀI':'CÓ BẢN MỚI '+hvUpdVersion+' · CẬP NHẬT BẮT BUỘC';
-        if(button){button.textContent=active?'Sau khi nộp bài':'Cập nhật ngay';button.style.cssText='border:0;border-radius:8px;background:#9b620a;color:#fff;padding:7px 9px;font:900 10px Inter,system-ui,sans-serif;white-space:nowrap;cursor:pointer';}
+function hvUpdateEnforce() {
+    if (!hvUpdVersion || hvCompareBuildVersions(hvUpdVersion, hvGetCurrentBuildVersion()) <= 0) {
+        hvUpdVersion = '';
+        hvUpdateStoreRequiredVersion('');
+        hvUpdateRemove('hvMandatoryUpdateOverlay');
+        hvUpdateRemove('hvUpdateBar');
+        return false;
     }
-    if(active){hvUpdateRemove('hvMandatoryUpdateOverlay');return true;}
-    let overlay=document.getElementById('hvMandatoryUpdateOverlay');
-    if(overlay){const detail=overlay.querySelector('[data-hv-update-detail]');if(detail)detail.textContent='Phiên bản đang chạy: '+hvGetCurrentBuildVersion()+' · Phiên bản mới: '+hvUpdVersion+'. Thầy cô và học sinh cần cập nhật để tiếp tục sử dụng hệ thống.';return true;}
-    overlay=document.createElement('div');overlay.id='hvMandatoryUpdateOverlay';overlay.setAttribute('role','presentation');
-    overlay.style.cssText='position:fixed;inset:0;z-index:2147483646;display:grid;place-items:center;padding:20px;background:rgba(8,20,29,.88);backdrop-filter:blur(7px);font-family:Inter,system-ui,sans-serif;pointer-events:auto';
-    const card=document.createElement('section');card.setAttribute('role','dialog');card.setAttribute('aria-modal','true');card.setAttribute('aria-labelledby','hvMandatoryUpdateTitle');
-    card.style.cssText='width:min(100%,440px);padding:26px 22px;border-radius:20px;background:#fff;color:#173647;box-shadow:0 24px 80px rgba(0,0,0,.35);text-align:center';
-    const tab=document.createElement('div');tab.textContent='CẬP NHẬT BẮT BUỘC';tab.style.cssText='display:inline-flex;padding:7px 11px;border-radius:999px;background:#fff0d5;color:#8a5200;font-size:10px;font-weight:900;letter-spacing:.08em';
-    const title=document.createElement('h2');title.id='hvMandatoryUpdateTitle';title.textContent='Đã có phiên bản Physics Hub mới';title.style.cssText='margin:16px 0 8px;font-size:21px;line-height:1.3;font-weight:900';
-    const detail=document.createElement('p');detail.setAttribute('data-hv-update-detail','');detail.textContent='Phiên bản đang chạy: '+hvGetCurrentBuildVersion()+' · Phiên bản mới: '+hvUpdVersion+'. Thầy cô và học sinh cần cập nhật để tiếp tục sử dụng hệ thống.';detail.style.cssText='margin:0 0 18px;color:#536d7b;font-size:13px;line-height:1.65';
-    const updateButton=document.createElement('button');updateButton.type='button';updateButton.textContent='CẬP NHẬT NGAY';updateButton.style.cssText='width:100%;border:0;border-radius:12px;background:#087f9c;color:#fff;padding:13px 16px;font-size:13px;font-weight:900;letter-spacing:.04em;cursor:pointer';updateButton.addEventListener('click',hvReloadFresh);
-    const note=document.createElement('small');note.textContent='Nếu đang làm bài thi, hệ thống sẽ chờ đến khi nộp bài mới cho phép cập nhật.';note.style.cssText='display:block;margin-top:13px;color:#718590;font-size:10px;line-height:1.5';
-    card.append(tab,title,detail,updateButton,note);overlay.appendChild(card);(document.body||document.documentElement).appendChild(overlay);
-    try{updateButton.focus();}catch(_){}
+    const bar = hvUpdateEnsureTab();
+    const active = hvUpdateExamActive();
+    const label = bar && bar.querySelector('[data-hv-update-label]');
+    const button = bar && bar.querySelector('button');
+    if (bar) {
+        bar.style.cssText = 'position:fixed;' + (active ? 'right:max(9px,env(safe-area-inset-right));bottom:max(14px,env(safe-area-inset-bottom));' : 'right:max(9px,env(safe-area-inset-right));top:max(9px,env(safe-area-inset-top));') + 'z-index:2147483647;display:flex;align-items:center;gap:8px;max-width:min(96vw,560px);padding:8px 10px;border:1px solid #d59b39;border-radius:12px;background:#fff7e7;color:#74440a;box-shadow:0 8px 28px rgba(28,65,82,.22);font:900 10px/1.35 Inter,system-ui,sans-serif;pointer-events:auto;';
+        if (label) label.textContent = active ? 'CÓ BẢN MỚI ' + hvUpdVersion + ' · CẬP NHẬT SAU KHI NỘP BÀI' : 'CÓ BẢN MỚI ' + hvUpdVersion + ' · CẬP NHẬT BẮT BUỘC';
+        if (button) { button.textContent = active ? 'Sau khi nộp bài' : 'Cập nhật ngay'; button.disabled = !!active; button.style.cssText = 'border:0;border-radius:8px;background:#9b620a;color:#fff;padding:7px 9px;font:900 10px Inter,system-ui,sans-serif;white-space:nowrap;cursor:' + (active ? 'not-allowed' : 'pointer') + ';'; }
+    }
+    if (active) { hvUpdateRemove('hvMandatoryUpdateOverlay'); return true; }
+    let overlay = document.getElementById('hvMandatoryUpdateOverlay');
+    if (overlay) {
+        const detail = overlay.querySelector('[data-hv-update-detail]');
+        if (detail) detail.textContent = 'Phiên bản đang chạy: ' + hvGetCurrentBuildVersion() + ' · Phiên bản mới: ' + hvUpdVersion + '. Thầy cô và học sinh cần cập nhật để tiếp tục sử dụng hệ thống.';
+        return true;
+    }
+    overlay = document.createElement('div');
+    overlay.id = 'hvMandatoryUpdateOverlay';
+    overlay.setAttribute('role', 'presentation');
+    overlay.style.cssText = 'position:fixed;inset:0;z-index:2147483646;display:grid;place-items:center;padding:20px;background:rgba(8,20,29,.88);backdrop-filter:blur(7px);font-family:Inter,system-ui,sans-serif;pointer-events:auto';
+    const card = document.createElement('section');
+    card.setAttribute('role', 'dialog'); card.setAttribute('aria-modal', 'true'); card.setAttribute('aria-labelledby', 'hvMandatoryUpdateTitle');
+    card.style.cssText = 'width:min(100%,440px);padding:26px 22px;border-radius:20px;background:#fff;color:#173647;box-shadow:0 24px 80px rgba(0,0,0,.35);text-align:center';
+    const tab = document.createElement('div'); tab.textContent = 'CẬP NHẬT BẮT BUỘC'; tab.style.cssText = 'display:inline-flex;padding:7px 11px;border-radius:999px;background:#fff0d5;color:#8a5200;font-size:10px;font-weight:900;letter-spacing:.08em';
+    const title = document.createElement('h2'); title.id = 'hvMandatoryUpdateTitle'; title.textContent = 'Đã có phiên bản Physics Hub mới'; title.style.cssText = 'margin:16px 0 8px;font-size:21px;line-height:1.3;font-weight:900';
+    const detail = document.createElement('p'); detail.setAttribute('data-hv-update-detail', ''); detail.textContent = 'Phiên bản đang chạy: ' + hvGetCurrentBuildVersion() + ' · Phiên bản mới: ' + hvUpdVersion + '. Thầy cô và học sinh cần cập nhật để tiếp tục sử dụng hệ thống.'; detail.style.cssText = 'margin:0 0 18px;color:#536d7b;font-size:13px;line-height:1.65';
+    const updateButton = document.createElement('button'); updateButton.type = 'button'; updateButton.textContent = 'CẬP NHẬT NGAY'; updateButton.style.cssText = 'width:100%;border:0;border-radius:12px;background:#087f9c;color:#fff;padding:13px 16px;font-size:13px;font-weight:900;letter-spacing:.04em;cursor:pointer'; updateButton.addEventListener('click', hvReloadFresh);
+    const note = document.createElement('small'); note.textContent = 'Nếu đang làm bài thi, hệ thống sẽ chờ đến khi nộp bài mới cho phép cập nhật.'; note.style.cssText = 'display:block;margin-top:13px;color:#718590;font-size:10px;line-height:1.5';
+    card.append(tab, title, detail, updateButton, note); overlay.appendChild(card); (document.body || document.documentElement).appendChild(overlay);
+    try { updateButton.focus(); } catch (_) {}
     return true;
 }
-function hvUpdateRestorePending(){
-    const local=hvGetCurrentBuildVersion(),saved=hvUpdateGetRequiredVersion();
-    if(saved&&hvCompareBuildVersions(saved,local)>0){hvUpdVersion=saved;hvUpdateEnforce();return true;}
-    if(saved)hvUpdateStoreRequiredVersion('');
-    hvUpdateSetTabState('ĐANG KIỂM TRA CẬP NHẬT · v'+local,'Kiểm tra');return false;
+function hvUpdateRestorePending() {
+    const local = hvGetCurrentBuildVersion();
+    const saved = hvUpdateGetRequiredVersion();
+    if (hvIsBuildVersion(saved) && hvCompareBuildVersions(saved, local) > 0) { hvUpdVersion = saved; hvUpdateEnforce(); return true; }
+    if (saved) hvUpdateStoreRequiredVersion('');
+    hvUpdateRemove('hvMandatoryUpdateOverlay');
+    hvUpdateRemove('hvUpdateBar');
+    hvUpdVersion = '';
+    return false;
 }
-async function hvCheckUpdate(force){
-    const localVersion=hvGetCurrentBuildVersion();
-    try{
-        if(navigator.onLine===false){if(hvUpdVersion)hvUpdateEnforce();else hvUpdateSetTabState('ĐANG NGOẠI TUYẾN · v'+localVersion,'Thử lại');return {available:!!hvUpdVersion,offline:true};}
-        if(!force&&Date.now()-hvUpdLast<30000){if(hvUpdVersion)hvUpdateEnforce();return {available:!!hvUpdVersion,localVersion:localVersion};}
-        hvUpdLast=Date.now();
-        const updateUrl=hvGetSiteIndexUrl(),opts={cache:'no-store',mode:'same-origin',credentials:'same-origin',redirect:'follow',headers:{'Cache-Control':'no-cache, no-store, max-age=0','Pragma':'no-cache','X-HV-Version-Probe':'1'}};
-        if(typeof AbortSignal!=='undefined'&&typeof AbortSignal.timeout==='function')opts.signal=AbortSignal.timeout(12000);
-        const response=await fetch(updateUrl.href,opts);
-        if(!response||!response.ok)throw new Error('HTTP '+(response&&response.status||'không rõ')+' khi kiểm tra index.html');
-        if(response.url){const finalUrl=new URL(response.url,updateUrl.href);if(finalUrl.origin!==updateUrl.origin)throw new Error('Probe phiên bản bị chuyển hướng sang nguồn khác.');}
-        const remoteVersion=hvReadRemoteBuildVersion(await response.text());
-        if(!remoteVersion)throw new Error('Hosting chưa công bố meta hv-version hợp lệ.');
-        if(hvCompareBuildVersions(remoteVersion,localVersion)<=0){
-            hvUpdVersion='';hvUpdShown=false;hvUpdateStoreRequiredVersion('');hvUpdateRemove('hvMandatoryUpdateOverlay');
-            hvUpdateSetTabState('ĐÃ DÙNG BẢN MỚI NHẤT · v'+localVersion,'Kiểm tra lại');
-            return {available:false,localVersion:localVersion,remoteVersion:remoteVersion};
-        }
-        hvShowUpdateBar(remoteVersion);return {available:true,localVersion:localVersion,remoteVersion:remoteVersion};
-    }catch(error){
-        if(hvUpdVersion)hvUpdateEnforce();else hvUpdateSetTabState('CHƯA KIỂM TRA ĐƯỢC · v'+localVersion,'Thử lại');
-        console.debug('Physics Hub update check skipped:',error&&error.message||error);
-        return {available:false,error:error,required:!!hvUpdVersion};
+function hvUpdateToast(message, kind) {
+    try { if (typeof window.showToast === 'function') window.showToast(message, kind || 'info'); } catch (_) {}
+}
+async function hvCheckUpdate(force, options) {
+    options = options || {};
+    const manual = !!options.manual;
+    const localVersion = hvGetCurrentBuildVersion();
+    if (hvUpdPromise) {
+        if (!manual) return hvUpdPromise;
+        hvUpdateSetTabState('ĐANG KIỂM TRA PHIÊN BẢN · v' + localVersion, 'Đang kiểm tra…', 'info', true);
+        return hvUpdPromise.then(function (result) {
+            if (result && result.latest) hvUpdateToast('Đã kiểm tra thành công. Bạn đang dùng phiên bản mới nhất ' + localVersion + '.', 'success');
+            else if (result && result.error) hvUpdateToast('Kiểm tra cập nhật chưa thành công: ' + String(result.error && result.error.message || result.error), 'warning');
+            return result;
+        });
     }
+    if (!force && hvUpdLast && Date.now() - hvUpdLast < 30000) return { skipped: true, available: !!hvUpdVersion, localVersion: localVersion };
+    if (navigator.onLine === false) {
+        const error = new Error('Thiết bị đang ngoại tuyến.');
+        if (hvUpdVersion) hvUpdateEnforce();
+        else hvUpdateSetTabState('ĐANG NGOẠI TUYẾN · v' + localVersion, 'Thử lại', 'warning', false);
+        if (manual) hvUpdateToast('Chưa thể kiểm tra cập nhật vì thiết bị đang ngoại tuyến.', 'warning');
+        return { available: !!hvUpdVersion, offline: true, error: error };
+    }
+    hvUpdLast = Date.now();
+    hvUpdChecking = true;
+    if (manual) hvUpdateSetTabState('ĐANG KIỂM TRA PHIÊN BẢN · v' + localVersion, 'Đang kiểm tra…', 'info', true);
+    const request = (async function () {
+        try {
+            const remote = await hvFetchRemoteBuildVersion();
+            const remoteVersion = remote.version;
+            const comparison = hvCompareBuildVersions(remoteVersion, localVersion);
+            if (comparison > 0) {
+                hvShowUpdateBar(remoteVersion);
+                if (manual) hvUpdateToast('Đã phát hiện Physics Hub ' + remoteVersion + '. Hệ thống yêu cầu cập nhật.', 'warning');
+                return { available: true, localVersion: localVersion, remoteVersion: remoteVersion, source: remote.source };
+            }
+            if (comparison < 0) throw new Error('Hosting đang trả về phiên bản ' + remoteVersion + ' thấp hơn bản đang chạy ' + localVersion + '. Kiểm tra lại CDN/deploy version.json và index.html.');
+            hvUpdVersion = '';
+            hvUpdateStoreRequiredVersion('');
+            hvUpdateRemove('hvMandatoryUpdateOverlay');
+            hvUpdateRemove('hvUpdateBar');
+            if (manual) hvUpdateToast('Đã kiểm tra thành công. Bạn đang dùng phiên bản mới nhất ' + localVersion + '.', 'success');
+            return { available: false, latest: true, localVersion: localVersion, remoteVersion: remoteVersion, source: remote.source };
+        } catch (error) {
+            if (hvUpdVersion) hvUpdateEnforce();
+            else hvUpdateSetTabState('CHƯA KIỂM TRA ĐƯỢC · v' + localVersion, 'Thử lại', 'error', false);
+            if (manual) hvUpdateToast('Kiểm tra cập nhật chưa thành công: ' + String(error && error.message || error), 'warning');
+            console.debug('Physics Hub update check skipped:', error && error.message || error);
+            return { available: !!hvUpdVersion, error: error, required: !!hvUpdVersion, localVersion: localVersion };
+        }
+    })();
+    hvUpdPromise = request;
+    try { return await request; }
+    finally { hvUpdPromise = null; hvUpdChecking = false; }
 }
-async function hvWaitForServiceWorker(registration,worker,timeoutMs){
-    if(!worker||worker.state==='activated')return true;
-    return new Promise(function(resolve){
-        let finished=false;const sw=navigator.serviceWorker,previousController=sw&&sw.controller;
-        const timer=setTimeout(function(){finish(worker.state==='activated');},timeoutMs||10000);
-        const finish=function(ok){if(finished)return;finished=true;clearTimeout(timer);try{worker.removeEventListener('statechange',onState);}catch(_){}try{sw&&sw.removeEventListener('controllerchange',onControllerChange);}catch(_){}resolve(!!ok);};
-        const onState=function(){if(worker.state==='activated')finish(true);else if(worker.state==='redundant')finish(false);};
-        const onControllerChange=function(){if(sw&&sw.controller&&sw.controller!==previousController)finish(true);};
-        try{worker.addEventListener('statechange',onState);}catch(_){}try{sw&&sw.addEventListener('controllerchange',onControllerChange);}catch(_){}
-        if(registration&&registration.waiting===worker||worker.state==='installed'){try{worker.postMessage('SKIP_WAITING');}catch(_){}}
+function hvWaitForServiceWorker(registration, worker, timeoutMs) {
+    if (!worker) return Promise.resolve(false);
+    if (worker.state === 'activated') return Promise.resolve(true);
+    return new Promise(function (resolve) {
+        let finished = false;
+        const sw = navigator.serviceWorker;
+        const previousController = sw && sw.controller;
+        const finish = function (ok) {
+            if (finished) return;
+            finished = true;
+            clearTimeout(timer);
+            try { worker.removeEventListener('statechange', onState); } catch (_) {}
+            try { sw && sw.removeEventListener('controllerchange', onControllerChange); } catch (_) {}
+            resolve(!!ok);
+        };
+        const requestActivation = function () {
+            if (worker.state === 'installed' && registration && registration.waiting === worker) {
+                try { worker.postMessage('SKIP_WAITING'); } catch (_) {}
+            }
+        };
+        const onState = function () {
+            requestActivation();
+            if (worker.state === 'activated') finish(true);
+            else if (worker.state === 'redundant') finish(false);
+        };
+        const onControllerChange = function () {
+            if (sw && sw.controller && sw.controller !== previousController) finish(true);
+        };
+        const timer = setTimeout(function () { finish(worker.state === 'activated'); }, timeoutMs || 15000);
+        try { worker.addEventListener('statechange', onState); } catch (_) {}
+        try { sw && sw.addEventListener('controllerchange', onControllerChange); } catch (_) {}
+        requestActivation();
         onState();
     });
 }
-async function hvReloadFresh(){
-    if(hvUpdateExamActive()){try{window.showToast&&window.showToast('Đang làm bài thi. Bản cập nhật sẽ chờ đến khi em nộp bài.','warning');}catch(_){}return false;}
-    try{if(typeof hvDraftSave==='function')hvDraftSave();}catch(_){}
-    try{if(window.showToast)window.showToast('Đang tải bản Physics Hub mới nhất...','info');}catch(_){}
-    try{if(navigator.serviceWorker&&typeof navigator.serviceWorker.getRegistration==='function'){
-        const registration=await navigator.serviceWorker.getRegistration();if(registration){try{await registration.update();}catch(_){}const worker=registration.waiting||registration.installing;if(worker)await hvWaitForServiceWorker(registration,worker,12000);}
-    }}catch(_){}
-    const target=new URL(location.href);target.searchParams.set('_hv_refresh',String(Date.now()));location.replace(target.href);return true;
+async function hvPrepareServiceWorkerUpdate() {
+    if (!navigator.serviceWorker || typeof navigator.serviceWorker.getRegistration !== 'function') return { supported: false, activated: false };
+    const registration = await navigator.serviceWorker.getRegistration();
+    if (!registration) return { supported: true, activated: false };
+    let foundWorker = registration.waiting || registration.installing || null;
+    let resolveFound;
+    const found = new Promise(function (resolve) { resolveFound = resolve; });
+    const onUpdateFound = function () { foundWorker = registration.installing || registration.waiting || foundWorker; resolveFound(foundWorker); };
+    try { registration.addEventListener('updatefound', onUpdateFound); } catch (_) {}
+    try { await registration.update(); } catch (_) {}
+    if (!foundWorker) {
+        let foundTimer = 0;
+        await Promise.race([found, new Promise(function (resolve) { foundTimer = setTimeout(function () { resolve(null); }, 2500); })]);
+        if (foundTimer) clearTimeout(foundTimer);
+        foundWorker = foundWorker || registration.waiting || registration.installing || null;
+    }
+    try { registration.removeEventListener('updatefound', onUpdateFound); } catch (_) {}
+    if (!foundWorker) return { supported: true, activated: false, unchanged: true };
+    const activated = await hvWaitForServiceWorker(registration, foundWorker, 15000);
+    return { supported: true, activated: activated, workerState: foundWorker.state };
 }
-window.hvReloadFresh=hvReloadFresh;window.hvCheckUpdate=hvCheckUpdate;window.hvShowUpdateBar=hvShowUpdateBar;window.hvEnforceRequiredUpdate=hvUpdateEnforce;
-function hvShowUpdateBar(version){
-    const candidate=String(version||'').trim();if(!/^\d+(?:\.\d+){1,5}$/.test(candidate))return false;
-    if(hvCompareBuildVersions(candidate,hvGetCurrentBuildVersion())<=0)return false;
-    hvUpdVersion=candidate;hvUpdShown=true;hvUpdateStoreRequiredVersion(candidate);hvUpdateEnforce();return true;
+async function hvReloadFresh() {
+    if (hvUpdateExamActive()) {
+        hvUpdateToast('Đang làm bài thi. Bản cập nhật sẽ chờ đến khi em nộp bài.', 'warning');
+        hvUpdateEnforce();
+        return false;
+    }
+    if (!hvUpdVersion) {
+        const check = await hvCheckUpdate(true, { manual: true });
+        if (!check || !check.available) return false;
+    }
+    try { if (typeof hvDraftSave === 'function') hvDraftSave(); } catch (_) {}
+    const bar = document.getElementById('hvUpdateBar');
+    const label = bar && bar.querySelector('[data-hv-update-label]');
+    const button = bar && bar.querySelector('button');
+    if (label) label.textContent = 'ĐANG CHUẨN BỊ CẬP NHẬT · v' + hvUpdVersion;
+    if (button) { button.disabled = true; button.textContent = 'Đang tải…'; }
+    hvUpdateToast('Đang tải và kích hoạt bản Physics Hub mới…', 'info');
+    try {
+        await hvPrepareServiceWorkerUpdate();
+    } catch (error) { console.warn('Physics Hub service worker update:', error && error.message || error); }
+    const target = new URL(location.href);
+    target.searchParams.set('_hv_refresh', String(Date.now()));
+    target.searchParams.set('_hv_version_probe', String(Date.now()) + '-reload');
+    location.replace(target.href);
+    return true;
 }
-// The text tab is created before the network probe. Thus a blocked/slow probe,
-// offline boot or a client on a nested path never leaves the user without an
-// explicit update entry point; a newer remote build turns it into a forced tab.
-hvUpdateEnsureTab();hvUpdateRestorePending();
-setTimeout(function(){hvCheckUpdate(true);},1200);
-setInterval(function(){if(hvUpdVersion)hvUpdateEnforce();hvCheckUpdate(false);},30000);
-document.addEventListener('visibilitychange',function(){if(!document.hidden)hvCheckUpdate(true);});
-window.addEventListener('online',function(){hvCheckUpdate(true);});
-window.addEventListener('hv-exam-submitted',function(){if(hvUpdVersion)hvUpdateEnforce();});
-if(typeof MutationObserver!=='undefined'){
-    try{
-        let lastExamState=hvUpdateExamActive();const observer=new MutationObserver(function(){
-            const active=hvUpdateExamActive();if(active!==lastExamState){lastExamState=active;if(hvUpdVersion)hvUpdateEnforce();}
+window.hvReloadFresh = hvReloadFresh;
+window.hvCheckUpdate = hvCheckUpdate;
+window.hvShowUpdateBar = hvShowUpdateBar;
+window.hvEnforceRequiredUpdate = hvUpdateEnforce;
+window.hvCheckUpdateNow = function () { return hvCheckUpdate(true, { manual: true }); };
+function hvShowUpdateBar(version) {
+    const candidate = String(version || '').trim();
+    if (!hvIsBuildVersion(candidate) || hvCompareBuildVersions(candidate, hvGetCurrentBuildVersion()) <= 0) return false;
+    hvUpdVersion = candidate;
+    hvUpdateStoreRequiredVersion(candidate);
+    hvUpdateEnforce();
+    return true;
+}
+// Chỉ giữ tab nổi khi có bản mới hoặc khi việc kiểm tra thất bại; bản mới nhất thì ẩn hoàn toàn.
+hvUpdateRestorePending();
+setTimeout(function () { hvCheckUpdate(true); }, 900);
+setInterval(function () { if (hvUpdVersion) hvUpdateEnforce(); hvCheckUpdate(false); }, 60000);
+document.addEventListener('visibilitychange', function () { if (!document.hidden) hvCheckUpdate(true); });
+window.addEventListener('online', function () { hvCheckUpdate(true); });
+window.addEventListener('hv-exam-submitted', function () { if (hvUpdVersion) hvUpdateEnforce(); });
+if (typeof MutationObserver !== 'undefined') {
+    try {
+        let lastExamState = hvUpdateExamActive();
+        const observer = new MutationObserver(function () {
+            const active = hvUpdateExamActive();
+            if (active !== lastExamState) { lastExamState = active; if (hvUpdVersion) hvUpdateEnforce(); }
         });
-        if(document.body)observer.observe(document.body,{attributes:true,attributeFilter:['class']});
-        const examRunner=document.getElementById('hvQuizAttempt');if(examRunner)observer.observe(examRunner,{attributes:true,attributeFilter:['class','style','hidden']});
-    }catch(_){}
+        if (document.body) observer.observe(document.body, { attributes: true, attributeFilter: ['class'] });
+        const examRunner = document.getElementById('hvQuizAttempt');
+        if (examRunner) observer.observe(examRunner, { attributes: true, attributeFilter: ['class', 'style', 'hidden'] });
+    } catch (_) {}
 }
+
 /* ----- Thuộc tính bàn phím cho ô đăng nhập (không tự viết hoa / sửa chính tả / thêm dấu cách) ----- */
 (function(){
     const set=function(id,attrs){const e=document.getElementById(id);if(!e)return;Object.keys(attrs).forEach(function(k){e.setAttribute(k,attrs[k]);});};
