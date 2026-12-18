@@ -146,7 +146,12 @@ assert.equal(parsed.groups[0].questions.length,2,'Shared context group must own 
 assert.deepEqual(Array.from(tf.subitems,s=>s.is_correct),[false,true,true,false]);
 const shorts=parsed.questions.filter(q=>q.type==='SHORT_ANSWER');
 assert.deepEqual(Array.from(shorts,q=>q.correct_answer),['9.63','2.4']);
-assert.deepEqual(Array.from(api.hvExamSplitInlineOptions('Diện tích $S=ab$A. Một B. Hai C. Ba D. Bốn')),['Diện tích $S=ab$','A. Một','B. Hai','C. Ba','D. Bốn']);
+assert.deepEqual(Array.from(api.hvExamSplitInlineOptions('Diện tích $S=ab$  A. Một  B. Hai  C. Ba  D. Bốn')),['Diện tích $S=ab$','A. Một','B. Hai','C. Ba','D. Bốn']);
+assert.equal(api.hvExamSplitInlineOptions('Câu hỏi nói Mr. B. Smith gặp Dr. A. Jones lúc 8 a.m.').length,1,'Abbreviations must not be accepted as option boundaries without a layout separator.');
+assert.deepEqual(Array.from(api.hvExamSplitInlineOptions('A⟦HVSTYLE:color=ff0000⟧. Rapid    B⟦HVSTYLE:bold⟧. Empty')),['A⟦HVSTYLE:color=ff0000⟧. Rapid','B⟦HVSTYLE:bold⟧. Empty'],'Uppercase labels split across Word style runs must still be recognized.');
+assert.deepEqual(Array.from(api.hvExamSplitInlineOptions('a⟦HVSTYLE:color=ff0000⟧) First    b⟦HVU⟧) Second',true)),['a⟦HVSTYLE:color=ff0000⟧) First','b⟦HVU⟧) Second'],'Lowercase TF labels split across Word style/underline runs must remain separate.');
+assert.deepEqual(Array.from(api.hvExamSplitInlineOptions('Choose the correct word. A⟦HVSTYLE:color=008000⟧. Rapid  B. Empty')),['Choose the correct word.','A⟦HVSTYLE:color=008000⟧. Rapid','B. Empty'],'An inline option sequence immediately after a sentence boundary should split while abbreviation protection stays active.');
+assert.deepEqual(Array.from(api.hvExamSplitInlineOptions('a) Find the error in Mr. B. Smith    b) pronunciation at 8 a.m.',true)),['a) Find the error in Mr. B. Smith','b) pronunciation at 8 a.m.'],'Ordered lower labels after a visible layout separator should split without cutting abbreviations.');
 assert.equal(api.hvExamTakeTruthMarker('Mệnh đề -> Đúng').content,'Mệnh đề');
 assert.equal(api.hvExamTakeTruthMarker('Mệnh đề -> Đúng').is_correct,true);
 assert.equal(api.hvExamTakeTruthMarker('Mệnh đề (Sai)').content,'Mệnh đề');
@@ -176,7 +181,7 @@ const italicXml=`<w:document xmlns:w="w"><w:body><w:p><w:r><w:t>PHẦN I</w:t></
 <w:p><w:r><w:t>A. A</w:t></w:r></w:p><w:p><w:r><w:t>B. B</w:t></w:r></w:p><w:p><w:r><w:rPr><w:i/></w:rPr><w:t>C. C</w:t></w:r></w:p><w:p><w:r><w:t>D. D</w:t></w:r></w:p></w:body></w:document>`;
 const italic=api.hvDocxXmlToBlocks(italicXml),italicParsed=api.hvExamDeterministicParse(italic.text,{ast:italic.ast,tables:italic.tables});
 assert.deepEqual(Array.from(italicParsed.questions[0].correct_answers),['C'],'Italic-only style outlier should be eligible as an answer signal.');
-const compactOptions=api.hvExamDeterministicParse('PHẦN I\nCâu 1. Chọn một. A. Một B. Hai C. Ba D. Bốn',{ });
+const compactOptions=api.hvExamDeterministicParse('PHẦN I\nCâu 1. Chọn một.  A. Một  B. Hai  C. Ba  D. Bốn',{ });
 assert.equal(compactOptions.questions[0].options.length,4,'A-H options sharing one line must be split into distinct options.');
 
 
@@ -409,7 +414,7 @@ for(let n=1;n<=18;n++){
   if(n===12)fullXml+='<w:p><w:r><w:drawing><wp:anchor><wp:positionH><wp:posOffset>54565558318500</wp:posOffset></wp:positionH><a:blip r:embed="rIdQ12"/></wp:anchor></w:drawing></w:r><w:r><w:t>Câu 12: Thân câu 12.</w:t></w:r></w:p>';
   else if(n===13)fullXml+='<w:p><w:r><w:drawing><wp:anchor><a:blip r:embed="rIdQ13"/></wp:anchor></w:drawing></w:r><w:r><w:t>Câu 13: Thân câu 13.</w:t></w:r></w:p>';
   else fullXml+=pXml('Câu '+n+': Thân câu '+n+'.');
-  fullXml+=pXml('A. Alpha B. Beta C. Gamma D. Delta');
+  fullXml+=pXml('A. Alpha  B. Beta  C. Gamma  D. Delta');
 }
 fullXml+=pXml('PHẦN II. Đúng sai')+pXml('Sử dụng thông tin sau cho Câu 1 và Câu 2:')+pXml('[Hình dùng chung]');
 for(let n=1;n<=4;n++)fullXml+=pXml('Câu '+n+': Đánh giá bốn nhận định.')+pXml('a) Mệnh đề a b) Mệnh đề b c) Mệnh đề c d) Mệnh đề d');
@@ -541,7 +546,7 @@ assert(full.includes('function hvExamBuildAssignmentQuestions()')&&full.includes
 assert(full.includes('var classTeachersData ='),'The assignment page must defensively declare classTeachersData before any class/Realtime callback can run.');
 const indexHtml=fs.readFileSync(path.resolve(here,'../index.html'),'utf8'),serviceWorker=fs.readFileSync(path.resolve(here,'../sw.js'),'utf8');
 assert(indexHtml.includes('js/features/47-assignment-exam-sync.js?v=')&&serviceWorker.includes('47-assignment-exam-sync.js?v='),'The new Exam Runner/Auth/Realtime bridge must be loaded and precached.');
-assert(indexHtml.includes('content="6.2.5.58"')&&serviceWorker.includes("hv-6.2.5.58"),'The service-worker cache version must be bumped for the teacher and student clients.');
+assert(indexHtml.includes('content="6.2.5.60"')&&serviceWorker.includes("hv-6.2.5.60"),'The service-worker cache version must be bumped for the teacher and student clients.');
 assert(full.includes('loadStudentAssignments(classId)')&&full.includes('},10000);'),'Student assignments must be refreshed periodically from the same secured Supabase view fallback.');
 // Suite 25 — Student visibility must distinguish an empty class from a legacy/stale Auth session.
 const accessCheckStart=full.indexOf('async function hvCheckStudentAssignmentAccess');

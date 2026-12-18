@@ -11,6 +11,7 @@ import {fileURLToPath} from 'node:url';
 
 const root=path.resolve(path.dirname(fileURLToPath(import.meta.url)),'..');
 const full=fs.readFileSync(path.join(root,'js/pages/12-teacher-assignments.js'),'utf8');
+const documentIntelligenceSource=fs.readFileSync(path.join(root,'js/features/52-document-intelligence.js'),'utf8');
 function extract(startToken){
   const start=full.indexOf(startToken);assert.ok(start>=0,'Missing source '+startToken);
   const brace=full.indexOf('{',start);assert.ok(brace>start,'Missing body '+startToken);
@@ -40,6 +41,7 @@ const parserSource=full.slice(parserStart,parserEnd)+'\n'+full.slice(astStart,ru
 const pipelineSource=[
   extract('hvAnalyzeAssignmentSource = function(options) {'),
   extract('function hvExamNormalizeParserQuestionKeys(parsed){'),
+  extract('function hvExamAllocatePoints10(questions){'),
   extract('hvApplyParsedQuestions = function(parsed) {'),
   extract('function hvOpenExamImportWorkspace(parsed){')
 ].join('\n');
@@ -47,6 +49,11 @@ const pipelineSource=[
 function escapeHtml(value){return String(value??'').replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;').replace(/'/g,'&#39;');}
 function xmlEscape(value){return String(value??'').replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;');}
 function paragraph(text){return `<w:p><w:r><w:t>${xmlEscape(text)}</w:t></w:r></w:p>`;}
+function textRun(text){return `<w:r><w:t xml:space="preserve">${xmlEscape(text)}</w:t></w:r>`;}
+function tabRun(){return '<w:r><w:tab/></w:r>';}
+function underlineBlankRun(){return '<w:r><w:rPr><w:u w:val="single"/></w:rPr><w:t xml:space="preserve">   </w:t></w:r>';}
+function underlineTextRun(text){return `<w:r><w:rPr><w:u w:val="single"/></w:rPr><w:t xml:space="preserve">${xmlEscape(text)}</w:t></w:r>`;}
+function paragraphRuns(...runs){return `<w:p>${runs.join('')}</w:p>`;}
 function table(rows){return `<w:tbl>${rows.map(row=>`<w:tr>${row.map(cell=>`<w:tc><w:p><w:r><w:t>${xmlEscape(cell)}</w:t></w:r></w:p></w:tc>`).join('')}</w:tr>`).join('')}</w:tbl>`;}
 function docx(nodes){return `<w:document xmlns:w="http://schemas.openxmlformats.org/wordprocessingml/2006/main"><w:body>${nodes.join('')}</w:body></w:document>`;}
 
@@ -85,6 +92,7 @@ function makeHarness({throwOnText='',throwOnApply=false,throwOnWorkspace=false,t
     mcqList:[],tfList:[],hvShortAnswerList:[]
   };
   vm.createContext(context);
+  vm.runInContext(documentIntelligenceSource,context,{filename:'52-document-intelligence.js'});
   vm.runInContext(parserSource,context,{filename:'physics-hub-parser.js'});
   const realPreview=context.hvExamPreviewStemHTML;
   context.hvExamPreviewStemHTML=function(q,images){if(throwOnText&&String(q?.text||'').includes(throwOnText))throw new Error('SIMULATED_CARD_RENDER_FAILURE');return realPreview(q,images);};
@@ -200,8 +208,145 @@ assert.equal(parseFailure.parsed.questions[0].confidence,.1);
 assert.equal(parseFailure.parsed.source_error.stage,'parse');
 assert.equal(parseFailure.h.logs.error[0]?.[0],'[PhysicsHub][parse]');
 
+// 6. English: 18 MCQs, DOCX tabbed two-column option pairs, preserved underline blanks, and exact 10-point allocation.
+const english18Nodes=[paragraph('PHẦN I. English multiple choice'),paragraph('Question 1. Complete the sentence:') ,paragraphRuns(underlineBlankRun()),paragraphRuns(textRun('A. rapid'),tabRun(),textRun('C. crowded')),paragraphRuns(textRun('B. empty'),tabRun(),textRun('D. busy'))];
+english18Nodes.push(paragraph('Question 2. Select the option from a borderless table.'),table([['A. swift\tC. slow'],['B. idle\tD. fast']]));
+for(let n=3;n<=18;n++)english18Nodes.push(paragraph(`Question ${n}. Select the correct option.`),paragraph('A. first  B. second  C. third  D. fourth'));
+const english18=runPipeline(docx(english18Nodes)),english18Qs=english18.parsed.questions;
+assert.equal(english18Qs.length,18,'English multiple-choice source must yield 18/18 questions');
+assert(english18Qs.every(q=>q.type==='SINGLE_CHOICE'),'All 18 English questions should remain MCQ');
+assert.deepEqual(Array.from(english18Qs[0].options.map(o=>o.label)),['A','B','C','D'],'Tabbed A/C and B/D layout must be restored into A/B/C/D order');
+assert.match(english18Qs[0].options[0].content,/rapid/,'Option A must retain rapid');
+assert.match(english18Qs[0].options[2].content,/crowded/,'Option C must retain crowded');
+assert.match(english18Qs[0].text,/_{6}/,'A DOCX underline whitespace run must be preserved as six underscores');
+const english18Total=english18Qs.reduce((sum,q)=>sum+Number(q.points||0),0);
+assert.equal(Number(english18Total.toFixed(2)),10,'18 MCQs must total exactly 10.00 points');
+assert(english18Qs.slice(0,17).every(q=>Number(q.points)===.56),'First 17 questions should receive 0.56 points');
+assert.equal(Number(english18Qs[17].points),.48,'Rounding remainder should be placed on the final question');
+assert.deepEqual(Array.from(english18Qs[1].options.map(o=>o.label)),['A','B','C','D'],'Two-column borderless table cells must split every inline option label');
+assert.match(english18Qs[1].options[0].content,/swift/,'Table option A text must remain attached');
+assert.match(english18Qs[1].options[2].content,/slow/,'Table option C text must remain attached');
+assert.match(english18.h.list.innerHTML,/0\.56 điểm/,'Import workspace cards must display per-question points');
+assert.match(english18.h.elements.get('hvImportStats').textContent,/10\.00\/10 điểm/,'Import workspace must display the total 10.00/10');
+
+// 7. English underlined-part / find-the-error / pronunciation: underlines remain visible but never guess a key.
+const englishUnderlineXml=docx([
+  paragraph('PHẦN I. English'),paragraph('Question 1. Find the error in the underlined part. Mr. B. Smith met Dr. A. Jones at 8 a.m. in the U.S.'),paragraph('A. She'),paragraphRuns(textRun('B. '),underlineTextRun('has')),paragraph('C. went'),paragraph('D. yesterday'),
+  paragraph('Question 2. Choose the word with a different sound in the underlined part.'),paragraph('A. cat'),paragraphRuns(textRun('B. '),underlineTextRun('school')),paragraph('C. call'),paragraph('D. cake')
+]);
+const englishUnderline=runPipeline(englishUnderlineXml);
+assert.equal(englishUnderline.parsed.questions.length,2,'Find-error and pronunciation questions must remain separate');
+assert(englishUnderline.parsed.questions.every(q=>q.type==='SINGLE_CHOICE'),'Underlined-part questions should remain MCQ');
+assert(englishUnderline.parsed.questions.every(q=>(q.correct_answers||[]).length===0),'Underline in an English error/pronunciation prompt must not be treated as an answer key');
+assert.match(englishUnderline.h.list.innerHTML,/<u class="hv-exam-preserved-underline">has<\/u>/,'Underlined text inside an option must render as underline');
+assert.match(englishUnderline.h.list.innerHTML,/<u class="hv-exam-preserved-underline">school<\/u>/,'Pronunciation underline must remain visible');
+assert.equal(englishUnderline.h.context.hvExamSplitInlineOptions('Mr. B. Smith met Dr. A. Jones at 8 a.m. in the U.S.').length,1,'Abbreviations must not be split as option labels');
+
+// 8. English cloze: inline (1), [2], and ___(2)___ markers remain inside shared reading context.
+const cloze=runPipeline(docx([
+  paragraph('Read the passage and complete the text.'),paragraph('Many animals adapt to climate. The missing words are (1) ______ and [2] ___(2)___ in the final sentence.'),
+  paragraph('Question 1. Choose the best word for blank (1).'),paragraph('A. rapid  B. slowly  C. crowded  D. empty')
+]));
+assert.equal(cloze.parsed.questions.length,1,'Cloze tokens (1), [2], and ___(2)___ must not be split into phantom questions');
+assert.match(cloze.parsed.questions[0].shared_context,/\(1\) ______/,'Cloze blank (1) should remain in shared context');
+assert.match(cloze.parsed.questions[0].shared_context,/\[2\] ___\(2\)___/,'Indexed cloze blank should remain intact in shared context');
+
+// 9. Math/physics mixed exam with explicit section quotas, a TF group, short-answer table and inline formula.
+const mathPhysics=runPipeline(docx([
+  paragraph('PHẦN I. Trắc nghiệm (3,0 điểm)'),paragraph('Câu 1. Chọn định luật phù hợp.'),paragraph('A. Định luật A'),paragraph('B. Định luật B'),paragraph('C. Định luật C'),paragraph('D. Định luật D'),
+  paragraph('Câu 2. Chọn biểu thức đúng.'),paragraph('A. F = ma  B. F = mv  C. F = m/a  D. F = a/m'),
+  paragraph('PHẦN II. Đúng/Sai (4,0 điểm)'),paragraph('Câu 3. Xác định các nhận định sau.'),paragraph('a) Lực là đại lượng vectơ. -> Đúng'),paragraph('b) Công thức F = ma luôn đúng trong cơ học cổ điển. -> Đúng'),paragraph('c) Đơn vị lực là jun. -> Sai'),paragraph('d) Khối lượng có đơn vị kg. -> Đúng'),
+  paragraph('PHẦN III. Trả lời ngắn (3,0 điểm)'),paragraph('Câu 4. Dựa vào bảng số liệu, tính giá trị cần tìm theo công thức $F=ma$.'),table([['Khối lượng (kg)','Gia tốc (m/s²)','Lực (N)'],['2','3','6'],['4','2','8']]),paragraph('Đáp án: 6')
+]));
+assert.equal(mathPhysics.parsed.questions.length,4,'Mixed math/physics question count must be retained');
+assert.deepEqual(Array.from(mathPhysics.parsed.questions.map(q=>q.type)),['SINGLE_CHOICE','SINGLE_CHOICE','TRUE_FALSE','SHORT_ANSWER']);
+assert.equal(mathPhysics.parsed.questions[0].points,1.5,'Part I 3.0 points must be split over two MCQs');
+assert.equal(mathPhysics.parsed.questions[1].points,1.5);
+assert.equal(mathPhysics.parsed.questions[2].points,4,'True/false statements must be scored as one grouped question');
+assert.equal(mathPhysics.parsed.questions[3].points,3,'Short-answer part should keep its explicit 3-point quota');
+assert.equal(Number(mathPhysics.parsed.questions.reduce((sum,q)=>sum+Number(q.points||0),0).toFixed(2)),10);
+assert.equal(mathPhysics.parsed.questions[3].tables.length,1,'Physics data table must remain attached to its question');
+assert.match(mathPhysics.parsed.questions[3].text,/F=ma/,'Inline formula must remain in the question text');
+
+// 10. Chemistry/biology: experimental data tables are retained as academic data, not misread as answer-key tables.
+const chemBio=runPipeline(docx([
+  paragraph('Câu 1. Hóa học: Dựa vào bảng thí nghiệm và phương trình 2H₂ + O₂ → 2H₂O, điền giá trị ______.'),
+  table([['Lần đo','Nồng độ (mol/L)','Thể tích (mL)'],['1','0,2','100'],['2','0,4','100']]),paragraph('Đáp án: 0,4'),
+  paragraph('Câu 2. Sinh học: Dựa vào bảng sinh trưởng, hoàn thành kết luận ______.'),
+  table([['Ngày','Chiều cao (cm)','Khối lượng (g)'],['1','3','1,2'],['2','5','1,8']]),paragraph('Đáp án: tăng')
+]));
+assert.equal(chemBio.parsed.questions.length,2,'Chemistry and biology questions must both survive');
+assert(chemBio.parsed.questions.every(q=>q.tables.length===1),'Both experimental tables must remain attached to their questions');
+assert.equal(chemBio.blocks.tablesAfterDapAn.length,0,'Experimental tables must not be reclassified as answer tables');
+assert.match(chemBio.parsed.questions[0].text,/2H₂ \+ O₂/,'Chemical equation must be preserved');
+assert.match(chemBio.parsed.questions[0].text,/______/, 'Fill-in blank must be preserved');
+
+// 11. Literature/history/geography shared reading context with a), b), c) remains ESSAY, never TF.
+const readingEssay=runPipeline(docx([
+  paragraph('Đọc đoạn trích sau và trả lời các câu hỏi:'),paragraph('Đoạn trích: Tư liệu lịch sử và bối cảnh địa lí được trình bày trong văn bản này.'),
+  paragraph('Câu 1. Phân tích nội dung đoạn trích.'),paragraph('a) Xác định phương thức biểu đạt chính.'),paragraph('b) Nêu nội dung lịch sử được phản ánh.'),paragraph('c) Liên hệ đặc điểm địa lí của khu vực.')
+]));
+assert.equal(readingEssay.parsed.questions.length,1);
+assert.equal(readingEssay.parsed.questions[0].type,'ESSAY','a), b), c) in reading comprehension must remain essay sub-ideas');
+assert.equal(readingEssay.parsed.questions[0].subitems.length,0,'Essay sub-ideas must not be converted into TF statements');
+assert.match(readingEssay.parsed.questions[0].shared_context,/Tư liệu lịch sử/,'Shared reading passage must remain attached');
+assert.match(readingEssay.parsed.questions[0].text,/a\) Xác định[\s\S]*b\) Nêu nội dung[\s\S]*c\) Liên hệ/,'All three essay sub-ideas must remain in their original question');
+assert(readingEssay.parsed.questions[0].warnings.includes('PARSER_STRUCTURE_UNCERTAIN_REVIEW_REQUIRED'),'Uncertain free-form structure must receive a review flag');
+
+// 12b. Word emits label text and punctuation in different styled runs. The labels
+// must survive style markers; the original style metadata must remain available
+// to the answer resolver, including the truth marker attached to a TF statement.
+const splitRunLabels=runPipeline(docx([
+  paragraph('PHẦN II. Đúng/Sai'),paragraph('Câu 1. Xét các nhận định sau.'),
+  paragraphRuns(textRun('a'),'<w:r><w:rPr><w:color w:val="FF0000"/></w:rPr><w:t>) Nước sôi ở 100 độ C ở áp suất chuẩn. -&gt; Đúng</w:t></w:r>'),
+  paragraphRuns(textRun('b'),'<w:r><w:rPr><w:b/></w:rPr><w:t>) Nước đóng băng ở 10 độ C. -&gt; Sai</w:t></w:r>'),
+  paragraph('PHẦN I. Trắc nghiệm'),paragraph('Câu 2. Chọn từ đúng.'),
+  paragraphRuns(textRun('A'),'<w:r><w:rPr><w:color w:val="008000"/></w:rPr><w:t>. rapid</w:t></w:r>'),
+  paragraph('B. empty'),paragraph('C. crowded'),paragraph('D. busy')
+]));
+assert.equal(splitRunLabels.parsed.questions.length,2,'Split Word runs must not lose or merge adjacent questions.');
+const splitTf=splitRunLabels.parsed.questions.find(q=>q.type==='TRUE_FALSE');
+assert(splitTf,'Lowercase a)/b) labels split across Word runs must still become a TF card inside PHẦN II.');
+assert.deepEqual(Array.from(splitTf.subitems.map(x=>x.label)),['a','b']);
+assert.deepEqual(Array.from(splitTf.subitems.map(x=>x.is_correct)),[true,false],'Inline Đúng/Sai markers must auto-select the respective statements.');
+assert(splitTf.subitems.some(x=>(x.styles||[]).includes('color=ff0000')),'Run styling must survive label-marker normalization.');
+const splitMcq=splitRunLabels.parsed.questions.find(q=>q.type==='SINGLE_CHOICE');
+assert(splitMcq,'Uppercase A. label split across Word runs must remain a multiple-choice question.');
+assert.deepEqual(Array.from(splitMcq.options.map(x=>x.label)),['A','B','C','D']);
+assert.match(splitMcq.options[0].content,/rapid/,'Option text after a split styled label must remain attached.');
+assert(splitMcq.options[0].styles.includes('color=008000'),'Option color style must be retained after the label marker is removed.');
+
+// A Word run-split a)/b) inside an essay section must remain essay prose, not be promoted to TF.
+const splitEssayRuns=runPipeline(docx([
+  paragraph('PHẦN III. Tự luận'),paragraph('Câu 3. Đọc đoạn trích và trả lời.'),
+  paragraph('Đoạn trích: Một tư liệu lịch sử có nội dung độc lập.'),
+  paragraphRuns(textRun('a'),'<w:r><w:rPr><w:color w:val="FF0000"/></w:rPr><w:t>) Xác định nội dung chính của tư liệu.</w:t></w:r>'),
+  paragraphRuns(textRun('b'),'<w:r><w:rPr><w:i/></w:rPr><w:t>) Phân tích ý nghĩa của sự kiện.</w:t></w:r>')
+]));
+assert.equal(splitEssayRuns.parsed.questions.length,1,'Split essay sublabels must stay in a single question.');
+assert.equal(splitEssayRuns.parsed.questions[0].type,'ESSAY','Split Word sublabels in a free-response section must not become TRUE_FALSE.');
+assert.match(splitEssayRuns.parsed.questions[0].text,/a\) Xác định[\s\S]*b\) Phân tích/,'Both Word-split essay subideas must be retained.');
+assert.equal(splitEssayRuns.parsed.questions[0].subitems.length,0,'Essay subideas must not create TF subitems.');
+
+// 12. Legacy assignment scoring: raw max 18 points is displayed as 10-point normalized per-question scores.
+function extractFrom(source,startToken){
+  const start=source.indexOf(startToken);assert.ok(start>=0,'Missing helper '+startToken);const brace=source.indexOf('{',start);let depth=0,quote=null,escaped=false,line=false,block=false;
+  for(let i=brace;i<source.length;i++){const c=source[i],n=source[i+1];if(line){if(c==='\n')line=false;continue;}if(block){if(c==='*'&&n==='/'){block=false;i++;}continue;}if(quote){if(escaped){escaped=false;continue;}if(c==='\\'){escaped=true;continue;}if(c===quote)quote=null;continue;}if(c==='/'&&n==='/'){line=true;i++;continue;}if(c==='/'&&n==='*'){block=true;i++;continue;}if(c==='"'||c==="'"||c==='`'){quote=c;continue;}if(c==='{')depth++;else if(c==='}'&&--depth===0)return source.slice(start,i+1);}
+  throw new Error('Unclosed helper '+startToken);
+}
+const syncSource=fs.readFileSync(path.join(root,'js/features/47-assignment-exam-sync.js'),'utf8');
+const syncContext={window:{},Map,Math,Number,String,Array,Object};vm.createContext(syncContext);vm.runInContext(extractFrom(syncSource,'function hv47AssignmentRawMaxPoints(assignment)')+'\n'+extractFrom(syncSource,'function hv47ScalePointsToTen(assignment,rawPoints)')+'\nwindow.hv47AssignmentRawMaxPoints=hv47AssignmentRawMaxPoints;window.hv47ScalePointsToTen=hv47ScalePointsToTen;',syncContext);
+const legacy18={questions:Array.from({length:18},()=>({type:'SINGLE_CHOICE',points:1}))};
+assert.equal(syncContext.window.hv47AssignmentRawMaxPoints(legacy18),18,'Legacy 18×1 assignment must retain raw max for normalization');
+assert.equal(Number(syncContext.window.hv47ScalePointsToTen(legacy18,1).toFixed(2)),.56,'Each legacy question point must display as 0.56/10');
+const reviewSource=fs.readFileSync(path.join(root,'js/pages/11-student-submit.js'),'utf8');
+const reviewContext={Map,Math,Number,String,Array,Object};vm.createContext(reviewContext);vm.runInContext(extractFrom(reviewSource,'function hvStudentReviewRawMaxPoints(assignment)')+'\n'+extractFrom(reviewSource,'function hvStudentReviewScoreFactor(assignment)')+'\n'+extractFrom(reviewSource,'function hvStudentReviewScaledPoint(value,assignment)'),reviewContext);
+assert.equal(Number(reviewContext.hvStudentReviewScaledPoint(1,legacy18).toFixed(2)),.56,'Legacy student review must scale each question earned point to 0.56');
+const serverGrading=fs.readFileSync(path.join(root,'supabase/migrations/20261213190000_exam_engine_server_grading.sql'),'utf8');
+assert.match(serverGrading,/round\(10\s*\*\s*v_earned\s*\/\s*v_max,\s*2\)/i,'Server grading must normalize total legacy raw points to a score out of 10');
+
 for(const [name,result] of Object.entries({mixed,answerTable,multiCode,academic})){assert.equal(result.h.logs.error.length,0,`${name} pipeline must have zero stage/console errors`);}
 assert.equal(cardError.h.logs.error.length,0,'Card-level failures must not leak as console errors');
 const summaries={mixed:mixedStats,answerTable:answerTableStats,multiCode:multiCodeStats,academic:academicStats,cardError:cardErrorStats};
-console.log('PASS E2E: 5 generic DOCX scenarios + parse/apply/workspace fault injection; only parse failure creates ESSAY fallback; isolated card failure retains every other question.');
+console.log('PASS E2E: generic import coverage + 7 required multi-subject/legacy scoring scenarios + parse/apply/workspace fault injection; only parse failure creates ESSAY fallback; isolated card failure retains every other question.');
 console.log(JSON.stringify({...summaries,stageFailures:{applyRetained:applyFailure.parsed.questions.length,workspaceRetained:workspaceFailure.parsed.questions.length,parseFallback:parseFailure.parsed.questions.length}},null,2));

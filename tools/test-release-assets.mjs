@@ -6,7 +6,7 @@ import { fileURLToPath } from 'node:url';
 const root=path.resolve(path.dirname(fileURLToPath(import.meta.url)),'..');
 const read=p=>fs.readFileSync(path.join(root,p),'utf8');
 const index=read('index.html'), sw=read('sw.js');
-const version='6.2.5.58';
+const version='6.2.5.60';
 assert.ok(index.includes(`content="${version}"`),'HTML version must match release');
 assert.ok(sw.includes(`const VERSION = 'hv-${version}'`),'Service Worker namespace must match release');
 const htmlAssets=new Map();
