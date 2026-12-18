@@ -764,35 +764,44 @@ function hvExamOutlierOption(options,question){
     const counts=new Map();signatures.forEach(x=>counts.set(x.style,(counts.get(x.style)||0)+1));const ranked=[...counts.entries()].sort((a,b)=>b[1]-a[1]);
     if(ranked.length<2||ranked[0][1]<2||ranked[0][1]!==options.length-1)return null;const out=signatures.filter(x=>x.style!==ranked[0][0]);return out.length===1?out[0].label:null;
 }
+function hvExamNormalizeSplitLabelLine(value){
+    // Word may split a visible label across runs: `c` + style marker + `)`.
+    // Strip only markers embedded inside the label token; keep the original
+    // fragment untouched so hvExamStyles(fragment) still sees color/bold data.
+    return String(value||'')
+        .replace(/^(?:\s*⟦HVSTYLE:[^⟧]*⟧\s*)+/,'')
+        .replace(/^⟦HVU⟧/,'')
+        .replace(/^(\s*(?:(?:\*\s*|\[\s*[xX]\s*\]\s*|[✓✔]\s*)?[A-Ha-h]))(?:\s*⟦HVSTYLE:[^⟧]*⟧|\s*⟦HVU⟧)+\s*([.)])/,'$1$2');
+}
 function hvExamSplitInlineOptions(line,allowLowerSequence){
     const source=String(line||'').replace(/\u00a0/g,' '),restore=value=>String(value||'').replace(/\u0000/g,' ');
-    // A label is accepted only at line start, after a tab / 2+ spaces, or as
-    // the next ordered label after a sentence-ending punctuation mark. This
-    // avoids splitting abbreviations (Mr., Dr., U.S., a.m., p.m.) and decimals.
+    // Labels are recognized even when Word inserts formatting runs between the
+    // letter and punctuation. Boundaries remain conservative to protect prose,
+    // abbreviations (Mr., Dr., U.S., a.m., p.m.) and decimal numbers.
+    const markerAfterLabel='(?:⟦HVSTYLE:[^⟧]*⟧|⟦HVU⟧)*';
     const splitLabels=(pattern,lower)=>{
         const matches=[];let m,previousLabel='',previousEnd=0;
-        const re=new RegExp(pattern,'g'+(lower?'i':''));
+        const re=new RegExp(pattern,'g');
         const isAbbreviation=text=>/(?:\b(?:mr|mrs|ms|dr|prof|st|rev|no|fig|eq|vs|etc|inc|jr|sr|u\.s|a\.m|p\.m)\.|\b\d+\.)$/i.test(String(text||'').trim());
         while((m=re.exec(source))){
-            const index=m.index,markerPrefix=(m[0].match(/^(?:(?:⟦HVSTYLE:[^⟧]*⟧|⟦HVU⟧)\s*)*/)||[''])[0],labelIndex=index+markerPrefix.length;
+            const index=m.index,markerPrefix=(m[0].match(/^(?:(?:⟦HVSTYLE:[^⟧]*⟧|⟦HVU⟧)\s*)*/)||[''])[0];
             const label=String(m[1]||'').toUpperCase(),prefix=source.slice(previousEnd,index),before=source.slice(0,index);
             const atStart=!before.trim();
             const visualBoundary=/(?:\t+| {2,})$/.test(prefix);
-            const sentenceBoundary=/[.!?;:]\s+$/.test(prefix)&&previousLabel&&label===String.fromCharCode(previousLabel.charCodeAt(0)+1)&&!isAbbreviation(prefix.replace(/[.!?;:]\s+$/,'' )+'.');
+            const sentenceBoundary=/[.!?;:]\s+$/.test(prefix)&&(!previousLabel?label==='A':label===String.fromCharCode(previousLabel.charCodeAt(0)+1))&&!isAbbreviation(prefix.replace(/[.!?;:]\s+$/,'' )+'.');
             const orderedLowerSequence=lower&&allowLowerSequence===true&&previousLabel&&label===String.fromCharCode(previousLabel.charCodeAt(0)+1);
-            // [x]/✓ is an explicit visual choice marker, so it can start a
-            // choice even when a PDF extractor emits only one separator.
             const explicit=/^(?:\*\s*|\[\s*[xX]\s*\]\s*|[✓✔]\s*)/.test(m[0].slice(markerPrefix.length));
-            if(!(atStart||visualBoundary||sentenceBoundary||orderedLowerSequence||explicit)){continue;}
-            matches.push({index,labelIndex,end:re.lastIndex,label});previousLabel=label;previousEnd=re.lastIndex;
+            if(!(atStart||visualBoundary||sentenceBoundary||orderedLowerSequence||explicit))continue;
+            matches.push({index,end:re.lastIndex,label});previousLabel=label;previousEnd=re.lastIndex;
         }
         if(!matches.length)return [];
-        const parts=[],leading=source.slice(0,matches[0].index).trim();if(leading)parts.push(restore(leading));for(let i=0;i<matches.length;i++){const start=matches[i].index,end=i+1<matches.length?matches[i+1].index:source.length;const piece=source.slice(start,end).trim();if(piece)parts.push(restore(piece));}
+        const parts=[],leading=source.slice(0,matches[0].index).trim();if(leading)parts.push(restore(leading));
+        for(let i=0;i<matches.length;i++){const start=matches[i].index,end=i+1<matches.length?matches[i+1].index:source.length;const piece=source.slice(start,end).trim();if(piece)parts.push(restore(piece));}
         return parts;
     };
-    const upper=splitLabels('(?:(?:⟦HVSTYLE:[^⟧]*⟧|⟦HVU⟧)\\s*)*(?:\\*\\s*|\\[\\s*[xX]\\s*\\]\\s*|[✓✔]\\s*)?([A-H])[.)]\\s+',false);
+    const upper=splitLabels('(?:(?:⟦HVSTYLE:[^⟧]*⟧|⟦HVU⟧)\\s*)*(?:\\*\\s*|\\[\\s*[xX]\\s*\\]\\s*|[✓✔]\\s*)?([A-H])'+markerAfterLabel+'[.)]\\s+',false);
     if(upper.length)return upper;
-    const lower=splitLabels('(?:(?:⟦HVSTYLE:[^⟧]*⟧|⟦HVU⟧)\\s*)*([a-h])[).]\\s+',true);
+    const lower=splitLabels('(?:(?:⟦HVSTYLE:[^⟧]*⟧|⟦HVU⟧)\\s*)*([a-h])'+markerAfterLabel+'[).]\\s+',true);
     return lower.length?lower:[restore(source.trim())].filter(Boolean);
 }
 function hvExamQuestionStart(line){
@@ -1618,8 +1627,8 @@ function hvExamFindKeyRecords(question, records, type, allQuestions) {
 function hvExamResplitBrokenMCQ(q) {
     const raw=String(q.source?.raw||'');const lines=raw.split(/\r?\n/);let found=[];
     lines.forEach(line=>hvExamSplitInlineOptions(line).forEach(part=>{
-        const clean=String(part).replace(/^(?:\s*⟦HVSTYLE:[^⟧]*⟧\s*)+/,'');
-        const m=clean.match(/^\s*(?:\*\s*|\[x\]\s*|[✓✔]\s*)?([A-H])[.)]\s*(.*)$/i);
+        const clean=hvExamNormalizeSplitLabelLine(part);
+        const m=clean.match(/^\s*(?:\*\s*|\[\s*[xX]\s*\]\s*|[✓✔]\s*)?([A-H])[.)]\s*(.*)$/i);
         if(m)found.push({label:m[1].toUpperCase(),content:hvExamCleanRichText(m[2]),raw:part,styles:hvExamStyles(part),explicit:/^\s*(?:\*|\[x\]|[✓✔])/i.test(clean)});
     }));
     // Keep the first continuous A..H run. Any repeated label starts a second accidental card.
@@ -1763,7 +1772,7 @@ function hvExamBuildHierarchicalAST(astOrSource, options) {
             const fragments=hvExamSplitInlineOptions(raw,tfContext);
             fragments.forEach(fragment=>{
                 const leadingUnderline=/^(?:⟦HVSTYLE:[^⟧]*⟧\s*)*⟦HVU⟧/.test(String(fragment));
-                let labelLine=String(fragment).replace(/^(?:\s*⟦HVSTYLE:[^⟧]*⟧\s*)+/,'').replace(/^⟦HVU⟧/,'');const explicit=/^\s*(?:\*|\[x\]|[✓✔])/i.test(labelLine);labelLine=labelLine.replace(/^\s*(?:\*\s*|\[x\]\s*|[✓✔]\s*)/i,'');
+                let labelLine=hvExamNormalizeSplitLabelLine(fragment);const explicit=/^\s*(?:\*|\[\s*[xX]\s*\]|[✓✔])/i.test(labelLine);labelLine=labelLine.replace(/^\s*(?:\*\s*|\[\s*[xX]\s*\]\s*|[✓✔]\s*)/i,'');
                 const upper=labelLine.match(/^\s*([A-H])[.)]\s*(.*)$/);if(upper){mcq.push({label:upper[1].toUpperCase(),content:hvExamCleanRichText((leadingUnderline?'⟦HVU⟧':'')+upper[2]),raw:fragment,explicit,styles:hvExamStyles(fragment)});return;}
                 const lower=labelLine.match(/^\s*([a-h])[).]\s*(.*)$/);if(lower&&tfContext){const truth=hvExamTakeTruthMarker(lower[2]);tf.push({label:lower[1].toLowerCase(),content:hvExamCleanRichText((leadingUnderline?'⟦HVU⟧':'')+truth.content),raw:fragment,styles:hvExamStyles(fragment),is_correct:truth.is_correct});return;}
                 stem.push(hvExamCleanRichText(fragment));
