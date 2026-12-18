@@ -1,0 +1,28 @@
+# Build and verification report — Physics Hub 6.2.5.60
+
+Base: 6.2.5.59
+Release: 6.2.5.60
+Patch type: changed-files overlay
+
+## Automated tests
+- Node test files: 33/33 passed (`tools/test-*.mjs`).
+- Required multi-subject import E2E: all 7 requested scenario groups passed.
+- Word split-run MCQ `A⟦HVSTYLE...⟧.`: split into correct options and retained color style.
+- Word split-run TF `a⟦HVSTYLE...⟧)`: preserved subitems and inline Đúng/Sai markers.
+- Word split-run essay `a)`/`b)`: remained ESSAY with no TF subitems.
+- Update-channel runtime: tab appears before network probe; newer release blocks; no dismiss path; active exam defers blocking; nested routes are preserved; required version persists; failed network probe does not clear pending mandatory release.
+- Release assets test: 69/69 HTML/SW asset paths and MD5 values match actual source bytes.
+
+## Static checks
+- `node --check`: 52/52 JavaScript files passed (including root `sw.js`).
+- `HTMLParser`: index parse passed.
+- HTML IDs: 585 total, 585 unique.
+- Local CSS/JS assets: 69 referenced, all present.
+- App metadata version: 6.2.5.60.
+- Service Worker version: `hv-6.2.5.60`.
+
+## Scope
+Only six production files changed; seven regression-test files were updated/added to cover this release. No SQL migration. No external AI/LLM API is used by the exam parsing pipeline.
+
+## Important verification boundary
+The E2E tests execute the pure-JS parser and workspace adapter in Node DOM harnesses. They do not replace a live-browser acceptance test against the deployed hosting/CDN or a real Supabase account.

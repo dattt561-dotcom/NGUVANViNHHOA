@@ -1,0 +1,26 @@
+PHYSICS HUB 6.2.5.60 PATCH MANIFEST
+Base: 6.2.5.59
+
+PRODUCTION FILES (deploy these 6):
+  index.html
+  sw.js
+  js/pages/12-teacher-assignments.js
+  js/features/30-community.js
+  js/features/41-login-sync-password.js
+  js/features/45-platform-upgrade.js
+
+REGRESSION TEST FILES (development/test workspace only):
+  tools/test-dark-mode-contrast.mjs
+  tools/test-exam-parser-ast.mjs
+  tools/test-import-pipeline-e2e.mjs
+  tools/test-physics-rebrand.mjs
+  tools/test-release-assets.mjs
+  tools/test-update-channel-runtime.mjs
+  tools/test-update-channel.mjs
+
+SUPPORT FILES:
+  README_6.2.5.60_PATCH.txt
+  CHANGELOG_6.2.5.60.md
+  BUILD_REPORT_6.2.5.60.txt
+  PATCH_MANIFEST_6.2.5.60.txt
+  SHA256SUMS_6.2.5.60_PATCH.txt
